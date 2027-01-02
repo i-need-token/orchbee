@@ -71,13 +71,11 @@ pub enum MenuTarget {
     },
     Workspace(crate::workbench_projection::ClientContextLocation),
     WorkspaceProjects(crate::workbench_projection::ClientContextLocation),
-    /// One Workspace's Worktrees submenu under a search: New Worktree… and the Git Worktrees no
-    /// Workspace stands in, which its own checkout always has.
-    WorkspaceWorktrees(crate::workbench_projection::ClientContextLocation),
-    /// The Worktrees submenu of a Project's menu or `+`, or without a Project of the sidebar's
-    /// `+`, under a search: New Worktree… and the Git Worktrees no Workspace stands in, of the
-    /// repository the entry reads.
-    CreationWorktrees(Option<orchbee_workbench_protocol::WorkbenchProjectId>),
+    /// Open Existing Branch ▸ of one Workspace's menu: the branches in reach of it.
+    WorkspaceBranches(crate::workbench_projection::ClientContextLocation),
+    /// Open Existing Branch ▸ of a Project's menu or `+`, or without a Project of the sidebar's
+    /// `+`, the global menu and its key: the branches in reach of the Workspace they start from.
+    Branches(Option<orchbee_workbench_protocol::WorkbenchProjectId>),
     /// One level's Change machine submenu: This computer and every saved machine. It holds the
     /// entry of the level it changes: a Workspace, a Tab, a Pane, an Agent row or a main terminal
     /// row.
@@ -90,8 +88,8 @@ pub enum MenuTarget {
         level: Box<Self>,
         listed: Vec<&'static str>,
     },
-    /// One Project's New Workspace submenu: New Workspace, the directory choice and its folders.
-    WorkspaceCreation(orchbee_workbench_protocol::WorkbenchProjectId),
+    /// Another Workspace in the Same Folder ▸ of a Project that stands in several folders.
+    WorkspaceFolders(orchbee_workbench_protocol::WorkbenchProjectId),
     /// What one row of a Ports & Processes page offers.
     ProcessesRow(DrawnProcessesRow),
     /// What the bars of a usage page can be divided by, and the way to Desktop.
@@ -131,29 +129,38 @@ impl MenuTarget {
     pub(crate) const fn reasons_on_rows(&self) -> bool {
         matches!(self, Self::ContentMoves(_) | Self::TabMoves(_))
     }
+
+    /// Whether the menu is Open Existing Branch ▸, from whichever entry.
+    pub(crate) const fn lists_branches(&self) -> bool {
+        matches!(self, Self::WorkspaceBranches(_) | Self::Branches(_))
+    }
 }
 
 impl crate::machine_picker::Picker {
-    /// Where the drawn Workspace row that `target` names stands, while it shows a branch for it. A
-    /// row without one proves nothing: the Server answers a folder outside Git and a detached HEAD
-    /// alike, with no branch.
+    /// Where the row of `workspace` stands, while it shows a branch or the repositories there. A
+    /// row with neither proves nothing: the Server answers a folder outside Git and a detached
+    /// HEAD alike, with no branch.
     pub(crate) fn sidebar_git_directory(
         &self,
-        target: &MenuTarget,
+        workspace: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
     ) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
-        let MenuTarget::Drawn { source, target } = target else {
-            return None;
-        };
-        let MenuTarget::Workspace(location) = target.as_ref() else {
-            return None;
-        };
-        self.space_checkpoint(&self.current)
-            .filter(|checkpoint| checkpoint.session_id == source.session)?
+        use crate::client_context::ClientContextLocation;
+        self.space_checkpoint(&self.current)?
             .rows
             .iter()
-            .find(|row| &row.target.location == location)
+            .find(|row| {
+                matches!(
+                    &row.target.location,
+                    ClientContextLocation::Workspace { workspace_id, .. }
+                        if workspace_id == workspace
+                )
+            })
             .filter(|row| {
-                !row.git_stale && row.git.as_ref().is_some_and(|git| git.branch.is_some())
+                !row.git_stale
+                    && row
+                        .git
+                        .as_ref()
+                        .is_some_and(|git| git.branch.is_some() || !git.repositories.is_empty())
             })?
             .source_path()
             .cloned()
@@ -246,25 +253,33 @@ pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
     MenuAction::CloseSelectedTabs,
     MenuAction::CloseOtherTabs,
 ];
-/// Worktrees ▸ waits for Git discovery; its submenu holds New Worktree… and the checkouts to open.
-/// Close and Remove Worktree… stands under Close, for a checkout Git proves the Workspace may remove.
+/// The rows that start work from this Workspace lead, those about branches only where it is known
+/// to stand in a repository. Add a Repository… and, under Close, Close and Remove Worktree… join
+/// once Git says that the Workspace has worktrees of its own.
 pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
+    MenuAction::NewWorktree,
+    MenuAction::OpenWorktree,
+    MenuAction::QuickWorkspace,
+    MenuAction::AddRepository,
     MenuAction::WorkspaceProjects,
     MenuAction::ChangeMachine,
     MenuAction::RenameWorkspace,
-    MenuAction::WorkspaceWorktrees,
     MenuAction::OpenProcesses,
     MenuAction::OpenUsage,
     MenuAction::DeleteWorkspace,
     MenuAction::RemoveWorktree,
 ];
-/// Worktrees ▸ waits for Git discovery of the Project's first Workspace, as the Workspace's does.
-pub(crate) const PROJECT_ACTIONS: &[MenuAction] = &[
-    MenuAction::WorkspaceCreation,
-    MenuAction::WorkspaceWorktrees,
-    MenuAction::RenameProject,
-    MenuAction::DeleteProject,
+/// The rows that start work, in the one order every menu lists them. Those about branches stand
+/// only where the Workspace they start from is known to stand in a repository.
+pub(crate) const START_ACTIONS: &[MenuAction] = &[
+    MenuAction::NewWorktree,
+    MenuAction::OpenWorktree,
+    MenuAction::QuickWorkspace,
+    MenuAction::WorkspaceAtDirectory,
 ];
+/// What a Project's menu holds below the rows that start work.
+pub(crate) const PROJECT_ACTIONS: &[MenuAction] =
+    &[MenuAction::RenameProject, MenuAction::DeleteProject];
 /// What an Agent's row shows at its end, listed hidden; a menu opens with what its row does now.
 const SHOW_TIME: MenuAction = MenuAction::SidebarRowEnd {
     part: RowEndPart::Time,
@@ -352,10 +367,10 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::MergeFloatingArea,
     MenuAction::DockFloatingArea,
     MenuAction::CloseFloatingArea,
-    MenuAction::NewWorkspace,
-    MenuAction::WorkspaceAtDirectory,
     MenuAction::NewWorktree,
     MenuAction::OpenWorktree,
+    MenuAction::NewWorkspace,
+    MenuAction::WorkspaceAtDirectory,
     MenuAction::NextWorkspace,
     MenuAction::PreviousWorkspace,
     MenuAction::RenameWorkspace,
@@ -439,9 +454,8 @@ pub(crate) fn menu_binding_action(
     }
 
     let action = match (target, action) {
-        (T::Global | T::Create(None), M::NewWorkspace) => {
-            PrefixAction::Client(A::RequestWorkspaceCreate)
-        }
+        (T::Global, M::NewWorkspace) => PrefixAction::Client(A::RequestWorkspaceCreate),
+        (T::Create(None), M::QuickWorkspace) => PrefixAction::Client(A::RequestQuickWorkspace),
         (T::Global | T::Create(None), M::NewWorktree) => {
             PrefixAction::Client(A::RequestWorktreeCreate)
         }
@@ -665,6 +679,8 @@ pub(crate) struct MenuView<'a> {
     pub(crate) anchor: Option<MenuAnchor>,
     /// The selected row is retained for navigation but painted and admitted as no candidate.
     pub(crate) candidate_hidden: bool,
+    /// The menu's work starts from the Workspace the person is in, as that of the keys does.
+    pub(crate) starts_here: bool,
     pub(crate) transferring: bool,
 }
 
@@ -736,6 +752,8 @@ pub(crate) const MAXIMUM_ACTION_MENU_QUERY_BYTES: usize = 128;
 /// The longest menu: a Tab menu with every group of its Workspace, or the global menu with every
 /// built-in row, every key row and up to 64 configured commands.
 const MAXIMUM_MENU_ROWS: usize = orchbee_workbench_protocol::MAXIMUM_TAB_GROUPS_PER_CONTEXT + 128;
+/// The longest list of branches: what a Server surveys and the checkouts beside them.
+pub(crate) const MAXIMUM_BRANCH_ROWS: usize = 2048;
 /// The rows a submenu's list holds without a query leading it, as in the window. More Agents ▸
 /// shows no more than these at once.
 pub(crate) const ROWS_WITHOUT_QUERY: usize = 12;
@@ -863,20 +881,14 @@ fn heading_before(
         let heading = tab_move_heading(&actions[index])?;
         return (previous.and_then(tab_move_heading) != Some(heading)).then_some(heading);
     }
-    // Each list says what its rows are and what choosing one does.
-    match (source, &actions[index]) {
-        (
-            MenuTarget::WorkspaceCreation(_) | MenuTarget::Create(_),
-            MenuAction::WorkspaceInFolder(_),
-        ) if !matches!(previous, Some(MenuAction::WorkspaceInFolder(_))) => {
-            Some(MenuHeading::Folders)
-        }
-        (
-            MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_),
-            MenuAction::OpenWorktreeAt(_),
-        ) if !matches!(previous, Some(MenuAction::OpenWorktreeAt(_))) => {
-            Some(MenuHeading::OpenWorktree)
-        }
+    // The branches on disk lead Open Existing Branch ▸; without any, its rows need no heading.
+    let on_disk = |action: &MenuAction| match action {
+        MenuAction::OpenBranch(branch) => Some(branch.on_disk),
+        _ => None,
+    };
+    match (previous.and_then(on_disk), on_disk(&actions[index])) {
+        (None, Some(true)) => Some(MenuHeading::OnDisk),
+        (Some(true), Some(false)) => Some(MenuHeading::OtherBranches),
         _ => None,
     }
 }
@@ -907,6 +919,20 @@ fn tab_move_heading(action: &MenuAction) -> Option<MenuHeading> {
     }
 }
 
+/// The rows that start work, which lead the menu of a Workspace or a Project as one group.
+const fn start_row(action: &MenuAction) -> bool {
+    matches!(
+        action,
+        MenuAction::WorkspaceAgents
+            | MenuAction::NewWorktree
+            | MenuAction::OpenWorktree
+            | MenuAction::QuickWorkspace
+            | MenuAction::WorkspaceFolders
+            | MenuAction::WorkspaceAtDirectory
+            | MenuAction::AddRepository
+    )
+}
+
 fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -> bool {
     if index == 0 {
         return false;
@@ -929,17 +955,19 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
     }
     if matches!(source, MenuTarget::Workspace(_)) {
         // The close row forms the trailing section.
-        return matches!(action, MenuAction::DeleteWorkspace);
+        return start_row(previous) && !start_row(action)
+            || matches!(action, MenuAction::DeleteWorkspace);
     }
     match action {
         // The rows of a Ports & Processes page group their actions as the GUI's menus do.
         MenuAction::ProcessesAct(act) => {
             !matches!(previous, MenuAction::ProcessesAct(other) if other.group() == act.group())
         }
-        MenuAction::WorkspaceInFolder(_) => !matches!(previous, MenuAction::WorkspaceInFolder(_)),
+        MenuAction::RenameProject => start_row(previous),
+        // That there are more branches is no branch.
+        MenuAction::BranchesNote(_) => true,
         // What every Agent's row shows is no act on this one.
         MenuAction::SidebarRowEnd { .. } => !matches!(previous, MenuAction::SidebarRowEnd { .. }),
-        MenuAction::OpenWorktreeAt(_) => !matches!(previous, MenuAction::OpenWorktreeAt(_)),
         // A menu's Agents follow its shells as their own section.
         action if agent_row(action) => !agent_row(previous),
         // The pane's copy row is its own group above the split and close commands.
@@ -992,6 +1020,7 @@ struct Menu {
     surface_presented: bool,
     anchor: Option<MenuAnchor>,
     candidate_hidden: bool,
+    starts_here: bool,
 }
 
 /// How many choices the global menu and Search remember, for their ties as well as their rows.
@@ -1116,6 +1145,50 @@ impl Menu {
     }
 }
 
+/// The most rows a menu of `source` holds.
+const fn most_rows(source: &MenuTarget) -> usize {
+    if source.lists_branches() {
+        MAXIMUM_BRANCH_ROWS
+    } else {
+        MAXIMUM_MENU_ROWS
+    }
+}
+
+/// Whether a query leads the rows of a menu wherever it opens.
+fn leads_with_query(source: &MenuTarget, actions: &[MenuAction]) -> bool {
+    match source {
+        MenuTarget::Global | MenuTarget::TabCreate(_) => true,
+        MenuTarget::MoreAgents { .. }
+        | MenuTarget::WorkspaceBranches(_)
+        | MenuTarget::Branches(_) => unsearched(source, actions).len() > ROWS_WITHOUT_QUERY,
+        // Past eight saved machines the list leads with its query row; This computer is the one
+        // row that is no saved machine.
+        MenuTarget::Machines(_) => {
+            actions
+                .iter()
+                .filter(|action| matches!(action, MenuAction::MoveToMachine(_)))
+                .count()
+                > crate::machine_settings::FILTER_THRESHOLD + 1
+        }
+        _ => false,
+    }
+}
+
+/// The rows of a menu that no search chose: those that wait for a search are not among them, as
+/// the renderer shows it.
+fn unsearched(source: &MenuTarget, actions: &[MenuAction]) -> Vec<usize> {
+    (0..actions.len())
+        .filter(|index| !source.waits_for_search(&actions[*index]))
+        .collect()
+}
+
+fn empty_query() -> LineEditor {
+    LineEditor::new(
+        String::new(),
+        LengthLimit::Bytes(MAXIMUM_ACTION_MENU_QUERY_BYTES),
+    )
+}
+
 /// Whether no result names the same action twice.
 fn distinct(results: &[usize]) -> bool {
     let mut seen = results.to_vec();
@@ -1143,6 +1216,7 @@ pub(crate) struct RetainedMenu {
     open_row: usize,
     token: MenuToken,
     anchor: Option<MenuAnchor>,
+    starts_here: bool,
 }
 
 impl RetainedMenu {
@@ -1183,6 +1257,7 @@ impl RetainedMenu {
             token: self.token,
             anchor: self.anchor,
             candidate_hidden: false,
+            starts_here: self.starts_here,
             transferring: false,
         }
     }
@@ -1440,39 +1515,15 @@ impl ActionMenu {
         actions: Vec<MenuAction>,
         anchor: Option<MenuAnchor>,
     ) -> bool {
-        if self.active() || actions.is_empty() || actions.len() > MAXIMUM_MENU_ROWS {
+        if self.active() || actions.is_empty() || actions.len() > most_rows(&source) {
             return false;
         }
         let Some(token) = self.allocate() else {
             return false;
         };
         self.chosen = false;
-        let searchable = match &source {
-            MenuTarget::Global | MenuTarget::TabCreate(_) => true,
-            MenuTarget::MoreAgents { .. }
-            | MenuTarget::WorkspaceWorktrees(_)
-            | MenuTarget::CreationWorktrees(_) => {
-                actions
-                    .iter()
-                    .filter(|action| !source.waits_for_search(action))
-                    .count()
-                    > ROWS_WITHOUT_QUERY
-            }
-            // Past eight saved machines the list leads with its query row; This computer is the
-            // one row that is no saved machine.
-            MenuTarget::Machines(_) => {
-                actions
-                    .iter()
-                    .filter(|action| matches!(action, MenuAction::MoveToMachine(_)))
-                    .count()
-                    > crate::machine_settings::FILTER_THRESHOLD + 1
-            }
-            _ => false,
-        };
-        // Rows that wait for a search are in no unsearched menu, as the renderer shows it.
-        let result_actions = (0..actions.len())
-            .filter(|index| !source.waits_for_search(&actions[*index]))
-            .collect();
+        let searchable = leads_with_query(&source, &actions);
+        let result_actions = unsearched(&source, &actions);
         self.menu = Some(Menu {
             source,
             title,
@@ -1483,12 +1534,7 @@ impl ActionMenu {
             here_color: None,
             unavailable: vec![None; actions.len()],
             result_actions,
-            query: searchable.then(|| {
-                LineEditor::new(
-                    String::new(),
-                    LengthLimit::Bytes(MAXIMUM_ACTION_MENU_QUERY_BYTES),
-                )
-            }),
+            query: searchable.then(empty_query),
             search_children: Vec::new(),
             listing: None,
             pending_selected_action: None,
@@ -1503,11 +1549,19 @@ impl ActionMenu {
             surface_presented: false,
             anchor,
             candidate_hidden: false,
+            starts_here: false,
         });
         self.confirmed = None;
         self.confirmed_by_pointer = false;
         self.presentation = PresentationPhase::Pending;
         true
+    }
+
+    /// Says that the work of the menu that just opened starts where that of the keys does.
+    pub(crate) fn set_starts_here(&mut self, starts_here: bool) {
+        if let Some(menu) = &mut self.menu {
+            menu.starts_here = starts_here;
+        }
     }
 
     /// Starts a menu without a candidate; the first navigation key reveals one.
@@ -1770,6 +1824,7 @@ impl ActionMenu {
             open_row: menu.selected,
             token: menu.token,
             anchor: menu.anchor,
+            starts_here: menu.starts_here,
         })
     }
 
@@ -1783,11 +1838,85 @@ impl ActionMenu {
         if let Some(menu) = &mut self.menu
             && menu.query.is_none()
         {
-            menu.query = Some(LineEditor::new(
-                String::new(),
-                LengthLimit::Bytes(MAXIMUM_ACTION_MENU_QUERY_BYTES),
-            ));
+            menu.query = Some(empty_query());
         }
+    }
+
+    /// Brings the open menu's rows to `actions`, as what it asked about arrives: no frame shows it
+    /// closed, and what was typed stays. The candidate stays on its row, which `same` finds where
+    /// the row itself reads otherwise now.
+    pub(crate) fn set_actions(
+        &mut self,
+        actions: Vec<MenuAction>,
+        same: impl Fn(&MenuAction, &MenuAction) -> bool,
+    ) {
+        let Some(menu) = &self.menu else {
+            return;
+        };
+        if menu.actions == actions {
+            return;
+        }
+        if self.confirmed.is_some() || actions.is_empty() || actions.len() > most_rows(&menu.source)
+        {
+            self.cancel();
+            return;
+        }
+        let candidate = self.selected_action().and_then(|selected| {
+            actions
+                .iter()
+                .position(|action| *action == selected)
+                .or_else(|| actions.iter().position(|action| same(action, &selected)))
+        });
+        let Some(token) = self.allocate() else {
+            self.cancel();
+            return;
+        };
+        let Some(menu) = &mut self.menu else {
+            return;
+        };
+        let named: Vec<_> = std::mem::take(&mut menu.actions)
+            .into_iter()
+            .zip(std::mem::take(&mut menu.labels))
+            .filter_map(|(action, label)| Some((action, label?)))
+            .collect();
+        menu.labels = actions
+            .iter()
+            .map(|action| {
+                named
+                    .iter()
+                    .find(|(known, _)| known == action)
+                    .map(|(_, label)| label.clone())
+            })
+            .collect();
+        menu.notes = vec![None; actions.len()];
+        menu.unavailable = vec![None; actions.len()];
+        menu.result_actions = unsearched(&menu.source, &actions);
+        if menu.query.is_none() && leads_with_query(&menu.source, &actions) {
+            menu.query = Some(empty_query());
+        }
+        let searched = menu
+            .query
+            .as_ref()
+            .is_some_and(|query| !query.text().is_empty());
+        let place = candidate.and_then(|candidate| {
+            menu.result_actions
+                .iter()
+                .position(|index| *index == candidate)
+        });
+        menu.pending_selected_action = candidate
+            .filter(|_| searched)
+            .map(|candidate| actions[candidate].clone());
+        // The renderer finds a searched row among its results.
+        menu.selected = place.filter(|_| !searched).unwrap_or_default();
+        if place.is_none() {
+            menu.first = 0;
+            menu.follow_selection = true;
+        }
+        menu.actions = actions;
+        menu.token = token;
+        menu.drawn = None;
+        menu.refreshed_draw = None;
+        menu.visible_rows = 0;
     }
 
     pub(crate) fn set_query(&mut self, query: Option<&str>) {
@@ -1800,10 +1929,7 @@ impl ActionMenu {
         if editor.text() == query.unwrap_or_default() {
             return;
         }
-        let mut next = LineEditor::new(
-            String::new(),
-            LengthLimit::Bytes(MAXIMUM_ACTION_MENU_QUERY_BYTES),
-        );
+        let mut next = empty_query();
         if let Some(query) = query {
             let _ = next.insert(query);
         }
@@ -2032,6 +2158,7 @@ impl ActionMenu {
             token: menu.token,
             anchor: menu.anchor,
             candidate_hidden: menu.candidate_hidden,
+            starts_here: menu.starts_here,
             transferring: self.confirmed.is_some(),
         })
     }

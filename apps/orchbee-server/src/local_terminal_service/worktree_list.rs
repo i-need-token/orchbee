@@ -600,6 +600,8 @@ fn poll_step(outcome: WorktreeJobPollOutcome) -> PollStep {
         WorktreeJobPollOutcome::Pending => PollStep::Pending,
         WorktreeJobPollOutcome::StatusCompleted { .. }
         | WorktreeJobPollOutcome::StatusWithChangesCompleted { .. }
+        | WorktreeJobPollOutcome::FolderStatusCompleted(_)
+        | WorktreeJobPollOutcome::SurveyPart { .. }
         | WorktreeJobPollOutcome::RemovalFactsCompleted(_) => PollStep::Done(JobTerminal::Failed(
             WorkbenchWorktreeListOutcome::MalformedListing {},
         )),

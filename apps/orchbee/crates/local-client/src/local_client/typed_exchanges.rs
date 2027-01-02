@@ -15,15 +15,15 @@ use orchbee_client_exchange::{
     agent::AgentExchangeError,
     terminal::SubmissionError,
     workbench::{
-        CurrentDirectoryError, GroupCloseExchangeError, LaunchProfileCatalogReadError,
-        MachineReleaseError, ProcessesExchangeError, PublicationReadError, SnapshotReadError,
-        TabSetCloseExchangeError, TerminalRuntimeReadError, WorkbenchTabCloseReadError,
-        WorkbenchTabCloseRequest, WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
+        CurrentDirectoryError, GitFactsReadError, GroupCloseExchangeError,
+        LaunchProfileCatalogReadError, MachineReleaseError, ProcessesExchangeError,
+        PublicationReadError, SnapshotReadError, TabSetCloseExchangeError,
+        TerminalRuntimeReadError, WorkbenchTabCloseReadError, WorkbenchTabCloseRequest,
+        WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
         WorkbenchTabCreateSubmission, WorkbenchTabMoveRequest, WorkbenchTabMoveSubmission,
         WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
         WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
         WorkspaceGitError, WorkspaceIdleReadError, WorktreeExchangeError, WorktreeListReadError,
-        WorktreeRemovalFactsReadError,
         area_command::{WorkbenchAreaCommandRequest, WorkbenchAreaCommandSubmission},
         client_view::ClientViewExchangeError,
         creation::{CreationRequest, CreationSubmission},
@@ -58,12 +58,13 @@ use orchbee_workbench_protocol::{
     PageOperationRequest, PageOperationResult, PagesRequest, PagesResult, PaneGraphicsRequest,
     PaneGraphicsResult, PanelAgentRequest, PanelAgentResult, PanelMetadataRequest,
     PanelMetadataResult, PluginRequest, PluginResult, ProcessesRequest, ProcessesResult,
-    PublicationReadIntent, SemanticEventsRequest, SemanticEventsResult, SnapshotReadIntent,
-    TerminalRuntimeRequest, TerminalRuntimeResult, UsageRequest, UsageResult, WindowTitleRequest,
-    WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult, WorkbenchCommand,
-    WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
-    WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult, WorkbenchPublicationResult,
-    WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
+    PublicationReadIntent, RepositoriesRequest, RepositoriesResult, SemanticEventsRequest,
+    SemanticEventsResult, SnapshotReadIntent, TerminalRuntimeRequest, TerminalRuntimeResult,
+    UsageRequest, UsageResult, WindowTitleRequest, WindowTitleResult, WorkbenchClientViewRequest,
+    WorkbenchClientViewResult, WorkbenchCommand, WorkbenchLaunchProfileCatalogRead,
+    WorkbenchLaunchProfileCatalogResult, WorkbenchMachineReleaseRequest,
+    WorkbenchMachineReleaseResult, WorkbenchPublicationResult, WorkbenchRequestId,
+    WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome, WorkbenchTabCloseResume, WorkbenchTabSetCloseRequest,
     WorkbenchTabSetCloseResult, WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadOutcome,
     WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceGroupCloseRequest,
@@ -860,9 +861,19 @@ impl LocalClient {
         request: WorktreeRemovalFactsRequest,
         deadline: Instant,
         wake: Option<LocalIo<'_>>,
-    ) -> Result<WorktreeRemovalFactsResult, WorktreeRemovalFactsReadError> {
+    ) -> Result<WorktreeRemovalFactsResult, GitFactsReadError> {
         self.exchanges(wake)
             .worktree_removal_facts_before(request, deadline)
+    }
+
+    /// Runs `Exchanges::repositories_before` over this client, with `wake` joined to every wait.
+    pub fn repositories_before(
+        &mut self,
+        request: RepositoriesRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<RepositoriesResult, GitFactsReadError> {
+        self.exchanges(wake).repositories_before(request, deadline)
     }
 
     /// Runs `Exchanges::query_worktrees` over this client, with `wake` joined to every wait.

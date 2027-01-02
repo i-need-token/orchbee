@@ -289,6 +289,59 @@ impl InputDispatcher {
         }
     }
 
+    /// Opens the menu of `target`, which has every key from then on; false where it does not open.
+    fn open_menu(
+        &mut self,
+        view: &ClientView,
+        port: &mut (impl TerminalInputPort + ?Sized),
+        target: crate::action_menu::MenuTarget,
+        anchor: Option<crate::action_menu::MenuAnchor>,
+    ) -> bool {
+        Self::observe_work_source(view, port, &target);
+        let opened = port.open_action_menu(target, anchor, view.pointer_released());
+        if opened {
+            self.settle_menu_opened(port);
+        }
+        opened
+    }
+
+    /// Opens Search on everything; false where it does not open.
+    fn open_search(
+        &mut self,
+        view: &ClientView,
+        port: &mut (impl TerminalInputPort + ?Sized),
+    ) -> bool {
+        // Search opens on the global menu's actions.
+        Self::observe_work_source(view, port, &crate::action_menu::MenuTarget::Global);
+        let opened = port.open_search(
+            crate::localization::SearchFilter::All,
+            view.pointer_released(),
+        );
+        if opened {
+            self.settle_menu_opened(port);
+        }
+        opened
+    }
+
+    fn settle_menu_opened(&mut self, port: &mut (impl TerminalInputPort + ?Sized)) {
+        self.menu_packet = true;
+        self.keys.capture_pending();
+        self.pointer.invalidate_map_with_port(port);
+    }
+
+    /// Hands the port what the Sidebar shows of Git where the work of the menu about to open
+    /// starts.
+    fn observe_work_source(
+        view: &ClientView,
+        port: &mut (impl TerminalInputPort + ?Sized),
+        target: &crate::action_menu::MenuTarget,
+    ) {
+        let shown = port
+            .menu_work_source(target)
+            .and_then(|workspace| view.machines.sidebar_git_directory(&workspace));
+        port.observe_sidebar_git(shown);
+    }
+
     fn settle_settings_closed(&mut self, port: &mut (impl TerminalInputPort + ?Sized)) {
         self.settings_clicks.clear();
         self.settings_packet = true;
@@ -2125,14 +2178,8 @@ impl InputDispatcher {
                     }
                     // Search opens over the sidebar, which has the keys again once it closes.
                     crate::machine_picker::SidebarIntent::Search => {
-                        if port.open_search(
-                            crate::localization::SearchFilter::All,
-                            view.pointer_released(),
-                        ) {
+                        if self.open_search(view, port) {
                             self.search_over_sidebar = true;
-                            self.menu_packet = true;
-                            self.keys.capture_pending();
-                            self.pointer.invalidate_map_with_port(port);
                         }
                     }
                     crate::machine_picker::SidebarIntent::None => {
@@ -2180,12 +2227,7 @@ impl InputDispatcher {
                                     row,
                                 });
                         if let Some(target) = self.pointer.sidebar_menu_target(view, &target) {
-                            port.observe_sidebar_git(view.machines.sidebar_git_directory(&target));
-                            if port.open_action_menu(target, anchor, view.pointer_released()) {
-                                self.menu_packet = true;
-                                self.keys.capture_pending();
-                                self.pointer.invalidate_map_with_port(port);
-                            }
+                            self.open_menu(view, port, target, anchor);
                         }
                     }
                 }
@@ -2520,30 +2562,11 @@ impl InputDispatcher {
                                     use crate::machine_picker::SidebarFixedActivation;
 
                                     match view.machines.sidebar_fixed_activation(&drawn) {
-                                        Some(SidebarFixedActivation::NewWorkspace) => {
-                                            let transition = view
-                                                .decide_action(ClientAction::RequestQuickWorkspace);
-                                            return self.apply_transition(
-                                                view,
-                                                port,
-                                                now,
-                                                transition,
-                                                None,
-                                                after_layout,
-                                                mode,
-                                            );
-                                        }
                                         // Search opens over the sidebar and gives the keys back
                                         // to what had them once it closes.
                                         Some(SidebarFixedActivation::Search) => {
-                                            if port.open_search(
-                                                crate::localization::SearchFilter::All,
-                                                view.pointer_released(),
-                                            ) {
+                                            if self.open_search(view, port) {
                                                 self.search_over_sidebar = true;
-                                                self.menu_packet = true;
-                                                self.keys.capture_pending();
-                                                self.pointer.invalidate_map_with_port(port);
                                             }
                                             self.reconcile(view, port, now);
                                             after_layout(view, port)?;
@@ -2596,16 +2619,9 @@ impl InputDispatcher {
                             button,
                         } = &outcome
                         {
-                            port.observe_sidebar_git(view.machines.sidebar_git_directory(target));
-                            if port.open_action_menu(
-                                target.clone(),
-                                Some(crate::action_menu::MenuAnchor::from(*anchor)),
-                                view.pointer_released(),
-                            ) {
-                                self.menu_packet = true;
+                            let anchor = crate::action_menu::MenuAnchor::from(*anchor);
+                            if self.open_menu(view, port, target.clone(), Some(anchor)) {
                                 self.menu_release = Some(*button);
-                                self.keys.capture_pending();
-                                self.pointer.invalidate_map_with_port(port);
                             }
                         }
                         if outcome == PointerOutcome::RegionsChanged {
@@ -2831,25 +2847,15 @@ impl InputDispatcher {
                 } else {
                     ClientActionDisposition::KeepNavigator
                 };
-                let admitted = self.pointer.can_open_action_menu()
+                if self.pointer.can_open_action_menu()
                     && !port.copy_mode_active()
-                    && Self::projected_capture(view, port).is_none();
-                let opened = admitted
-                    && match action {
-                        ClientAction::OpenSearch => port.open_search(
-                            crate::localization::SearchFilter::All,
-                            view.pointer_released(),
-                        ),
-                        _ => port.open_action_menu(
-                            crate::action_menu::MenuTarget::Global,
-                            None,
-                            view.pointer_released(),
-                        ),
-                    };
-                if opened {
-                    self.menu_packet = true;
-                    self.keys.capture_pending();
-                    self.pointer.invalidate_map_with_port(port);
+                    && Self::projected_capture(view, port).is_none()
+                {
+                    if action == ClientAction::OpenSearch {
+                        self.open_search(view, port);
+                    } else {
+                        self.open_menu(view, port, crate::action_menu::MenuTarget::Global, None);
+                    }
                 }
                 return Some(disposition);
             }
@@ -2858,18 +2864,12 @@ impl InputDispatcher {
                 if self.pointer.can_open_action_menu()
                     && !port.copy_mode_active()
                     && Self::projected_capture(view, port).is_none()
-                    && port.open_action_menu(
-                        crate::action_menu::MenuTarget::AgentConfirmations {
-                            presentation: None,
-                            offer: false,
-                        },
-                        None,
-                        view.pointer_released(),
-                    )
                 {
-                    self.menu_packet = true;
-                    self.keys.capture_pending();
-                    self.pointer.invalidate_map_with_port(port);
+                    let confirmations = crate::action_menu::MenuTarget::AgentConfirmations {
+                        presentation: None,
+                        offer: false,
+                    };
+                    self.open_menu(view, port, confirmations, None);
                 }
                 return Some(ClientActionDisposition::KeepNavigator);
             }
@@ -3154,7 +3154,8 @@ impl InputDispatcher {
         });
         let choice_keys = choice_keys
             || worktree.is_some_and(|context| {
-                context.stage == crate::workbench_state::worktree_launch::WorktreeStage::Checkout
+                use crate::workbench_state::worktree_launch::WorktreeStage;
+                matches!(context.stage, WorktreeStage::Form | WorktreeStage::Remove)
             });
         self.decoder.choice_keys(choice_keys);
         {
@@ -3180,15 +3181,13 @@ impl InputDispatcher {
             let events = self.decoder.cancel(now);
             self.apply_events(view, port, events, now);
         }
-        let capacity = if setup.is_some_and(|context| context.stage == SetupStage::QuickDirectory) {
+        // A worktree form holds a folder too, and each of its fields says what it still takes.
+        let capacity = if matches!(current, Some(ModalEpoch::Worktree(_)))
+            || setup.is_some_and(|context| context.stage == SetupStage::QuickDirectory)
+        {
             ModalCapacity::Bytes4096
         } else {
             ModalCapacity::Scalars512
-        };
-        let capacity = if matches!(current, Some(ModalEpoch::Worktree(_))) {
-            ModalCapacity::Bytes1024
-        } else {
-            capacity
         };
         if let Some(token) = current
             && self.decoder.start_with_capacity(capacity)
@@ -3348,7 +3347,7 @@ impl InputDispatcher {
         event: ModalInputEvent,
     ) {
         use crate::workbench_client::{CaptureContext, CaptureReadiness};
-        use crate::workbench_state::worktree_launch::{WorktreeEdit as E, WorktreeStage as S};
+        use crate::workbench_state::worktree_launch::WorktreeEdit as E;
         let Some(CaptureContext::Worktree(context)) =
             port.native_capture_context(WorkbenchCaptureOwner::Worktree)
         else {
@@ -3363,59 +3362,10 @@ impl InputDispatcher {
             }
             return;
         }
-        // The removal decision's keys move among its box and buttons, Space turns the box over,
-        // and Enter takes the action of the control holding them.
-        if context.stage == S::Remove {
-            let edit = match event {
-                ModalInputEvent::Submit => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Activate(token)));
-                    return;
-                }
-                ModalInputEvent::Cancel => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Dismiss(token)));
-                    return;
-                }
-                ModalInputEvent::NextField => E::NextField,
-                ModalInputEvent::Left => E::Left,
-                ModalInputEvent::Right => E::Right,
-                ModalInputEvent::Append(ref text) if text == " " => E::Append(" "),
-                _ => return,
-            };
-            if port.surface_input(SurfaceInput::Worktree { token, edit })
-                && let Some(CaptureContext::Worktree(context)) =
-                    port.native_capture_context(WorkbenchCaptureOwner::Worktree)
-            {
-                self.epoch = Some(ModalEpoch::Worktree(context.token));
-            }
-            return;
-        }
-        if matches!(context.stage, S::ResumeRemove | S::AbandonRemove) {
-            match event {
-                ModalInputEvent::Submit => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Submit(token)));
-                }
-                ModalInputEvent::Cancel => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Dismiss(token)));
-                }
-                _ => {}
-            }
-            return;
-        }
-        let selecting = matches!(context.stage, S::Checkout);
-        // Choice lists own framed reports in the decoder and have no partial
-        // text to submit. A mouse/focus CSI must not revoke its own painted token.
-        if selecting && matches!(event, ModalInputEvent::Completeness(_)) {
-            return;
-        }
         let edit = match event {
             ModalInputEvent::NextField => E::NextField,
             ModalInputEvent::PreviousChoice => E::Previous,
             ModalInputEvent::NextChoice => E::Next,
-            ModalInputEvent::Append(ref text) if selecting => match text.as_str() {
-                "[" => E::Previous,
-                "]" => E::Next,
-                _ => return,
-            },
             ModalInputEvent::Append(ref text) => E::Append(text),
             ModalInputEvent::Paste(ref text) => E::Paste(text),
             ModalInputEvent::Backspace => E::Backspace,
@@ -3428,7 +3378,7 @@ impl InputDispatcher {
             ModalInputEvent::Fault => E::Fault,
             ModalInputEvent::Completeness(complete) => E::Completeness(complete),
             ModalInputEvent::Submit => {
-                port.surface_action(SurfaceAction::Worktree(WorktreeAction::Submit(token)));
+                port.surface_action(SurfaceAction::Worktree(WorktreeAction::Activate(token)));
                 return;
             }
             ModalInputEvent::Cancel => {

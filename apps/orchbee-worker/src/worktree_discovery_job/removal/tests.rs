@@ -86,8 +86,12 @@ fn facts_say_whether_a_branch_is_merged_what_only_it_holds_and_whether_it_may_go
     let open = facts.branch.unwrap();
     assert!(!open.merged && open.deletable);
     assert_eq!(open.unique_commits, Some(1));
-    // A configured base is compared first.
+    // What the main checkout has is merged, also where its branch is not the one usually merged into.
     fixture.git(&["merge", "open"]);
+    let held = fixture.facts(7, "open", None).branch.unwrap();
+    assert_eq!(held.target.as_ref().map(GitReference::as_str), Some("side"));
+    assert!(held.merged);
+    // A configured base is compared first.
     let based = fixture.facts(4, "open", GitReference::new("side").ok());
     let based = based.branch.unwrap();
     assert_eq!(

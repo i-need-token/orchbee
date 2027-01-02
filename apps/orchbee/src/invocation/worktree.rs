@@ -8,12 +8,16 @@ use super::{
     WorkbenchTerminalGeometry, check_scope, geometry_option, label_option, missing_required,
     target, usage_with, wait_timeout_option,
 };
-use orchbee_workbench_protocol::{WorkbenchClientId, WorktreeReference};
+use orchbee_workbench_protocol::{
+    MAXIMUM_WORKTREE_SET_MEMBERS, WorkbenchClientId, WorktreeReference,
+};
 
 mod resolution;
 
 type ParsedWorktreePath = super::user_path::ParsedUserPath;
-pub(crate) type ParsedWorktreeCommand = WorktreeCommand<ParsedWorktreePath>;
+/// A `--repository` operand stays as it was typed: which `:` splits it depends on the folders of the
+/// computer that runs the command.
+pub(crate) type ParsedWorktreeCommand = WorktreeCommand<ParsedWorktreePath, String>;
 pub(crate) type ParsedWorktreeQueryCommand = WorktreeQueryCommand<ParsedWorktreePath>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -21,29 +25,52 @@ pub(crate) enum WorktreeOpenSelector<P = WorkbenchDirectoryPath> {
     Path { path: P },
     Branch { branch: WorktreeReference },
 }
+/// One `--repository` of `worktree create`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum WorktreeStartKind<P = WorkbenchDirectoryPath> {
+pub(crate) struct WorktreeRepository {
+    pub(crate) place: WorktreeRepositoryPlace,
+    /// What its new branch starts at, where the operand says so.
+    pub(crate) base: Option<WorktreeReference>,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum WorktreeRepositoryPlace {
+    /// The name `repository list` gives it.
+    Name(String),
+    /// A folder in it.
+    Folder(WorkbenchDirectoryPath),
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum WorktreeStartKind<P = WorkbenchDirectoryPath, R = WorktreeRepository> {
     Create {
         branch: Option<WorktreeReference>,
         base: Option<WorktreeReference>,
         path: Option<P>,
+        /// A worktree of each goes into one folder; empty for the source's own repository alone.
+        repositories: Vec<R>,
+        /// The source Workspace takes them beside the worktrees it has (`--into-workspace`).
+        into_workspace: bool,
     },
     Open {
         selector: WorktreeOpenSelector<P>,
     },
-    Remove {
-        force: bool,
-        /// Also delete the checkout's local branch once the checkout is gone.
-        delete_branch: bool,
-    },
+    Remove(WorktreeRemoval<P>),
+}
+/// What `worktree remove` deletes: a Workspace with its worktrees, unless it names their folder.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct WorktreeRemoval<P = WorkbenchDirectoryPath> {
+    /// The folder of worktrees that no Workspace has (`--path`).
+    pub(crate) folder: Option<P>,
+    pub(crate) force: bool,
+    /// Also delete each checkout's local branch once the checkout is gone.
+    pub(crate) delete_branch: bool,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct WorktreeStartCommand<P = WorkbenchDirectoryPath> {
+pub(crate) struct WorktreeStartCommand<P = WorkbenchDirectoryPath, R = WorktreeRepository> {
     pub(crate) project: Option<Target>,
     pub(crate) workspace: Option<Target>,
     pub(crate) cwd: Option<P>,
     pub(crate) client: Option<WorkbenchClientId>,
-    pub(crate) kind: WorktreeStartKind<P>,
+    pub(crate) kind: WorktreeStartKind<P, R>,
     pub(crate) label: Option<WorkbenchLabel>,
     pub(crate) geometry: WorkbenchTerminalGeometry,
     pub(crate) trust_repository: bool,
@@ -53,8 +80,8 @@ pub(crate) struct WorktreeStartCommand<P = WorkbenchDirectoryPath> {
     pub(crate) timeout_ms: u32,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum WorktreeCommand<P = WorkbenchDirectoryPath> {
-    Start(Box<WorktreeStartCommand<P>>),
+pub(crate) enum WorktreeCommand<P = WorkbenchDirectoryPath, R = WorktreeRepository> {
+    Start(Box<WorktreeStartCommand<P, R>>),
     Status {
         operation_id: WorkbenchRequestId,
     },
@@ -118,10 +145,31 @@ pub(super) fn start(
     let workspace = options
         .workspace
         .as_ref()
+        .or(options.into_workspace.as_ref())
         .map(|value| target(value.clone(), Resource::Workspace, envelope))
         .transpose()?;
-    if remove && workspace.is_none() {
-        return Err(missing_required(context, "'--workspace'", envelope));
+    if remove && workspace.is_none() && options.path.is_none() {
+        return Err(missing_required(
+            context,
+            "'--workspace' or '--path'",
+            envelope,
+        ));
+    }
+    if options.into_workspace.is_some() && options.repositories.is_empty() {
+        return Err(missing_required(
+            context,
+            "'--repository' with '--into-workspace'",
+            envelope,
+        ));
+    }
+    if let Some(over) = options.repositories.get(MAXIMUM_WORKTREE_SET_MEMBERS) {
+        return Err(invalid(
+            context,
+            "--repository",
+            over,
+            ExpectedValue::WorktreeRepositories,
+            envelope,
+        ));
     }
     let reference = |value: &str, option| {
         WorktreeReference::parse(value).map_err(|_| {
@@ -150,7 +198,13 @@ pub(super) fn start(
         .map(|value| worktree_path(value, context, "--path", envelope))
         .transpose()?;
     let kind = match verb {
-        "create" => WorktreeStartKind::Create { branch, base, path },
+        "create" => WorktreeStartKind::Create {
+            branch,
+            base,
+            path,
+            repositories: options.repositories.clone(),
+            into_workspace: options.into_workspace.is_some(),
+        },
         "open" => {
             let selector = match (path, branch) {
                 (Some(path), None) => WorktreeOpenSelector::Path { path },
@@ -175,10 +229,11 @@ pub(super) fn start(
             };
             WorktreeStartKind::Open { selector }
         }
-        _ => WorktreeStartKind::Remove {
+        _ => WorktreeStartKind::Remove(WorktreeRemoval {
+            folder: path,
             force: options.force,
             delete_branch: options.delete_branch,
-        },
+        }),
     };
     let command = WorktreeStartCommand {
         project: options
@@ -257,6 +312,7 @@ fn invalid(
     )
 }
 
+/// Where a read of checkouts or repositories starts from.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WorktreeQueryCommand<P = WorkbenchDirectoryPath> {
     pub(crate) workspace: Option<Target>,
@@ -276,6 +332,18 @@ pub(super) fn list(options: &Options, envelope: FailureEnvelope) -> Result<Reque
             options,
         ));
     }
+    Ok(Request::WorktreeQuery {
+        command: read_source(options, context, envelope)?,
+        format: options.format.unwrap_or(OutputFormat::Text),
+    })
+}
+
+/// The source that `context`'s own options name.
+pub(super) fn read_source(
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<ParsedWorktreeQueryCommand, ParseFailure> {
     check_scope(options, context, envelope)?;
     if options.workspace.is_some() && options.cwd.is_some() {
         return Err(usage_with(
@@ -287,22 +355,19 @@ pub(super) fn list(options: &Options, envelope: FailureEnvelope) -> Result<Reque
             envelope,
         ));
     }
-    Ok(Request::WorktreeQuery {
-        command: WorktreeQueryCommand {
-            client: super::client_control::client_id(options, context, envelope)?,
-            workspace: options
-                .workspace
-                .as_ref()
-                .map(|value| target(value.clone(), Resource::Workspace, envelope))
-                .transpose()?,
-            cwd: options
-                .cwd
-                .as_deref()
-                .map(|value| worktree_path(value, context, "--cwd", envelope))
-                .transpose()?,
-            trust_repository: options.trust_repository,
-        },
-        format: options.format.unwrap_or(OutputFormat::Text),
+    Ok(WorktreeQueryCommand {
+        client: super::client_control::client_id(options, context, envelope)?,
+        workspace: options
+            .workspace
+            .as_ref()
+            .map(|value| target(value.clone(), Resource::Workspace, envelope))
+            .transpose()?,
+        cwd: options
+            .cwd
+            .as_deref()
+            .map(|value| worktree_path(value, context, "--cwd", envelope))
+            .transpose()?,
+        trust_repository: options.trust_repository,
     })
 }
 

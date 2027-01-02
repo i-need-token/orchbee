@@ -17,7 +17,7 @@ const fn list_words(list: ListKey) -> Words {
         ListKey::Members(Dimension::Agent) => words("Agents", "Agent"),
         ListKey::Members(Dimension::Model) => words("Models", "模型"),
         ListKey::Members(Dimension::Project) => words("Folders", "文件夹"),
-        ListKey::Members(Dimension::Worktree) => words("Worktrees", "工作树"),
+        ListKey::Members(Dimension::Worktree) => words("Worktrees", "Worktree"),
         ListKey::Members(Dimension::Conversation) => words("Conversations", "对话"),
         ListKey::Members(Dimension::Machine) => words("Machines", "机器"),
         ListKey::Members(Dimension::Account) => words("Accounts", "账号"),
@@ -413,7 +413,7 @@ impl Locale {
         Some(self.words(match (dimension, key) {
             (Dimension::Model, _) => words("Unnamed model", "未注明的模型"),
             (Dimension::Project, _) => words("No folder", "没有文件夹"),
-            (Dimension::Worktree, _) => words("Outside worktrees", "工作树以外"),
+            (Dimension::Worktree, _) => words("Outside worktrees", "Worktree 以外"),
             (Dimension::Writer, "main") => words("Main Agent", "主 Agent"),
             (Dimension::Writer, _) => words("Sub-agents", "子 Agent"),
             (Dimension::Speed, "standard") => words("Standard", "标准"),

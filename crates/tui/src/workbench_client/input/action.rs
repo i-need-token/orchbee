@@ -3,7 +3,7 @@
 
 use crate::client_view::ClientAction;
 use crate::workbench_state::workspace_close::WorkspaceDeleteRequest;
-use crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest;
+use crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest;
 use crate::workbench_state::workspace_setup::{ProjectRenameRequest, WorkspaceOrganizationRequest};
 
 /// An input action carries either a plain view intent or an opaque Workbench-owned capture.
@@ -19,8 +19,8 @@ pub struct CapturedClientAction(CapturedRequest);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::workbench_client) enum CapturedRequest {
-    WorkspaceAtDirectory(Box<ProjectQuickWorkspaceRequest>),
-    ProjectQuickWorkspace(Box<ProjectQuickWorkspaceRequest>),
+    WorkspaceAtDirectory(Box<QuickWorkspaceRequest>),
+    ProjectQuickWorkspace(Box<QuickWorkspaceRequest>),
     SidebarWorkspaceDelete(Box<WorkspaceDeleteRequest>),
     TargetedProjectRename(Box<ProjectRenameRequest>),
     WorkspaceOrganization(Box<WorkspaceOrganizationRequest>),
@@ -55,14 +55,14 @@ impl InputAction {
     }
 
     pub(in crate::workbench_client) fn workspace_at_directory(
-        request: Box<ProjectQuickWorkspaceRequest>,
+        request: Box<QuickWorkspaceRequest>,
     ) -> Self {
         Self::Captured(CapturedClientAction(CapturedRequest::WorkspaceAtDirectory(
             request,
         )))
     }
 
-    pub(crate) fn project_quick_workspace(request: Box<ProjectQuickWorkspaceRequest>) -> Self {
+    pub(crate) fn project_quick_workspace(request: Box<QuickWorkspaceRequest>) -> Self {
         Self::Captured(CapturedClientAction(
             CapturedRequest::ProjectQuickWorkspace(request),
         ))

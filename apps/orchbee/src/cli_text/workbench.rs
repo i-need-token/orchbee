@@ -63,7 +63,7 @@ impl super::CliText {
     pub(crate) const fn cli_workspace_worktrees_heading(self) -> &'static str {
         match self.locale {
             Locale::EnUs => "Workspace worktrees",
-            Locale::ZhCn => "工作区工作树",
+            Locale::ZhCn => "工作区的 worktree",
         }
     }
 

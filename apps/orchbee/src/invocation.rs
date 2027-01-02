@@ -90,6 +90,8 @@ mod guide;
 pub(crate) mod handles;
 mod launch_options;
 mod option_scope;
+mod repository;
+pub(crate) use repository::{ParsedRepositoryListCommand, RepositoryListCommand};
 mod scan;
 mod send_input;
 mod server_stop;
@@ -137,8 +139,11 @@ use workbench_options::{
 pub(crate) use worktree::WORKTREE_WAIT_MS;
 pub(crate) use worktree::WorktreeCommand;
 pub(crate) use worktree::WorktreeQueryCommand;
+pub(crate) use worktree::WorktreeRepositoryPlace;
 pub(crate) use worktree::{ParsedWorktreeCommand, ParsedWorktreeQueryCommand};
-pub(crate) use worktree::{WorktreeOpenSelector, WorktreeStartCommand, WorktreeStartKind};
+pub(crate) use worktree::{
+    WorktreeOpenSelector, WorktreeRemoval, WorktreeStartCommand, WorktreeStartKind,
+};
 
 use orchbee_agent_observation_protocol::{AgentSafeInteger, AgentSessionId};
 use orchbee_workbench_protocol::{
@@ -965,6 +970,10 @@ pub(crate) enum Request {
         command: ParsedWorktreeQueryCommand,
         format: OutputFormat,
     },
+    RepositoryList {
+        command: ParsedRepositoryListCommand,
+        format: OutputFormat,
+    },
     Worktree {
         command: ParsedWorktreeCommand,
         format: OutputFormat,
@@ -1183,6 +1192,10 @@ struct Options {
     maximize_toggle: bool,
     branch: Option<String>,
     base: Option<String>,
+    /// Every `--repository` occurrence of `worktree create` in argv order.
+    repositories: Vec<String>,
+    /// `worktree create --into-workspace <w>`: the Workspace whose worktrees the repositories join.
+    into_workspace: Option<String>,
     force: bool,
     delete_branch: bool,
     takeover: bool,

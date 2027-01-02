@@ -26,9 +26,9 @@ fn every_creation_entry_projects_immediately_without_changing_canonical_selectio
             "create" => ClientAction::RequestWorkspaceCreate.into(),
             "quick" => ClientAction::RequestQuickWorkspace.into(),
             _ => crate::workbench_client::InputAction::project_quick_workspace(Box::new(
-                crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest::capture(
+                crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest::capture(
                     ui.state.as_ref().unwrap(),
-                    &snapshot.navigation.projects[0],
+                    Some(&snapshot.navigation.projects[0]),
                     None,
                     clock.now() + crate::workbench_state::OPERATION_TOTAL,
                 )

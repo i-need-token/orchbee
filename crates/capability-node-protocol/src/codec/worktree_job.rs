@@ -6,12 +6,13 @@ use std::num::NonZeroU64;
 
 use super::PayloadReader;
 use crate::{
-    GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
+    AbsoluteCwd, GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
+    WorktreeSurveyScope,
     worktree_job::{
         WorktreeJobAction, WorktreeJobActionKind, WorktreeJobCancelOutcome, WorktreeJobOutcome,
         WorktreeJobPollOutcome, WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage,
-        WorktreeJobStartOutcome, WorktreeLineChanges, WorktreeRemovalBranch, WorktreeRemovalFacts,
-        WorktreeUncommittedFiles,
+        WorktreeJobStartOutcome, WorktreeLineChanges, WorktreeMemberStatus, WorktreeRemovalBranch,
+        WorktreeRemovalFacts, WorktreeUncommittedFiles,
     },
 };
 
@@ -23,6 +24,9 @@ const ACTION_CANCEL: u8 = 3;
 const ACTION_START_STATUS: u8 = 5;
 const ACTION_START_STATUS_WITH_CHANGES: u8 = 6;
 const ACTION_START_REMOVAL_FACTS: u8 = 7;
+const ACTION_START_FOLDER_STATUS: u8 = 8;
+const ACTION_START_SURVEY: u8 = 9;
+const ACTION_POLL_PART: u8 = 10;
 
 const START_ACCEPTED: u8 = 1;
 const START_BUSY: u8 = 2;
@@ -46,6 +50,8 @@ const POLL_SOURCE_COMPLETED: u8 = 13;
 const POLL_STATUS_COMPLETED: u8 = 14;
 const POLL_STATUS_WITH_CHANGES_COMPLETED: u8 = 15;
 const POLL_REMOVAL_FACTS_COMPLETED: u8 = 16;
+const POLL_FOLDER_STATUS_COMPLETED: u8 = 17;
+const POLL_SURVEY_PART: u8 = 18;
 
 const UNCOMMITTED_COUNTED: u8 = 1;
 const UNCOMMITTED_MANY: u8 = 2;
@@ -102,9 +108,28 @@ pub(super) fn encode_request(request: &WorktreeJobRequest) -> Vec<u8> {
                 write_field(&mut bytes, base.as_str().as_bytes());
             }
         }
+        WorktreeJobAction::StartFolderStatus {
+            folder,
+            directory,
+            counted,
+        } => {
+            bytes.push(ACTION_START_FOLDER_STATUS);
+            bytes.push(u8::from(*counted));
+            write_field(&mut bytes, folder);
+            write_field(&mut bytes, directory);
+        }
+        WorktreeJobAction::StartSurvey(scope) => {
+            bytes.push(ACTION_START_SURVEY);
+            write_scope(&mut bytes, scope);
+        }
         WorktreeJobAction::Poll { job_id } => {
             bytes.push(ACTION_POLL);
             bytes.extend_from_slice(&job_id.as_bytes());
+        }
+        WorktreeJobAction::PollPart { job_id, offset } => {
+            bytes.push(ACTION_POLL_PART);
+            bytes.extend_from_slice(&job_id.as_bytes());
+            bytes.extend_from_slice(&offset.to_be_bytes());
         }
         WorktreeJobAction::Cancel { job_id } => {
             bytes.push(ACTION_CANCEL);
@@ -154,8 +179,19 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<WorktreeJobRequest, Protoco
             let length = usize::from(reader.read_u16()?);
             WorktreeJobAction::start(reader.read_slice(length)?.to_vec(), trust)?
         }
+        ACTION_START_FOLDER_STATUS => {
+            let counted = read_bool(&mut reader)?;
+            let folder = read_field(&mut reader)?.to_vec();
+            let directory = read_field(&mut reader)?.to_vec();
+            WorktreeJobAction::start_folder_status(folder, directory, counted)?
+        }
+        ACTION_START_SURVEY => WorktreeJobAction::StartSurvey(read_scope(&mut reader)?),
         ACTION_POLL => WorktreeJobAction::Poll {
             job_id: OperationId::from_bytes(reader.read_array()?)?,
+        },
+        ACTION_POLL_PART => WorktreeJobAction::PollPart {
+            job_id: OperationId::from_bytes(reader.read_array()?)?,
+            offset: reader.read_u32()?,
         },
         ACTION_CANCEL => WorktreeJobAction::Cancel {
             job_id: OperationId::from_bytes(reader.read_array()?)?,
@@ -235,11 +271,21 @@ fn encode_poll_outcome(bytes: &mut Vec<u8>, outcome: &WorktreeJobPollOutcome) {
                 bytes.extend_from_slice(&(field.len() as u16).to_be_bytes());
                 bytes.extend_from_slice(field);
             }
-            bytes.push(u8::from(changes.is_some()));
-            if let Some(changes) = changes {
-                bytes.extend_from_slice(&changes.added.to_be_bytes());
-                bytes.extend_from_slice(&changes.removed.to_be_bytes());
+            write_changes(bytes, changes.as_ref());
+        }
+        WorktreeJobPollOutcome::FolderStatusCompleted(members) => {
+            bytes.push(POLL_FOLDER_STATUS_COMPLETED);
+            bytes.push(u8::try_from(members.len()).expect("members that fit one result"));
+            for member in members {
+                write_field(bytes, member.folder.as_bytes());
+                write_field(bytes, &member.status);
+                write_changes(bytes, member.changes.as_ref());
             }
+        }
+        WorktreeJobPollOutcome::SurveyPart { total, part } => {
+            bytes.push(POLL_SURVEY_PART);
+            bytes.extend_from_slice(&total.to_be_bytes());
+            write_field(bytes, part);
         }
         WorktreeJobPollOutcome::RemovalFactsCompleted(facts) => {
             bytes.push(POLL_REMOVAL_FACTS_COMPLETED);
@@ -419,16 +465,25 @@ fn decode_poll_outcome(
         POLL_STATUS_WITH_CHANGES_COMPLETED => {
             let status = read_field(reader)?.to_vec();
             let stderr = read_field(reader)?.to_vec();
-            let changes = match reader.read_u8()? {
-                0 => None,
-                1 => Some(WorktreeLineChanges {
-                    added: reader.read_u32()?,
-                    removed: reader.read_u32()?,
-                }),
-                _ => return Err(ProtocolError::InvalidPayload),
-            };
+            let changes = read_changes(reader)?;
             WorktreeJobPollOutcome::status_with_changes_completed(status, stderr, changes)?
         }
+        POLL_FOLDER_STATUS_COMPLETED => {
+            let members = (0..reader.read_u8()?)
+                .map(|_| {
+                    Ok(WorktreeMemberStatus {
+                        folder: read_text(reader)?.to_owned(),
+                        status: read_field(reader)?.to_vec(),
+                        changes: read_changes(reader)?,
+                    })
+                })
+                .collect::<Result<Vec<_>, ProtocolError>>()?;
+            WorktreeJobPollOutcome::folder_status_completed(members)?
+        }
+        POLL_SURVEY_PART => WorktreeJobPollOutcome::SurveyPart {
+            total: reader.read_u32()?,
+            part: read_field(reader)?.to_vec(),
+        },
         POLL_REMOVAL_FACTS_COMPLETED => {
             WorktreeJobPollOutcome::RemovalFactsCompleted(decode_removal_facts(reader)?)
         }
@@ -470,6 +525,27 @@ fn decode_poll_outcome(
     Ok(outcome)
 }
 
+fn write_changes(bytes: &mut Vec<u8>, changes: Option<&WorktreeLineChanges>) {
+    bytes.push(u8::from(changes.is_some()));
+    if let Some(changes) = changes {
+        bytes.extend_from_slice(&changes.added.to_be_bytes());
+        bytes.extend_from_slice(&changes.removed.to_be_bytes());
+    }
+}
+
+fn read_changes(
+    reader: &mut PayloadReader<'_>,
+) -> Result<Option<WorktreeLineChanges>, ProtocolError> {
+    Ok(if read_bool(reader)? {
+        Some(WorktreeLineChanges {
+            added: reader.read_u32()?,
+            removed: reader.read_u32()?,
+        })
+    } else {
+        None
+    })
+}
+
 fn decode_optional_stage(
     reader: &mut PayloadReader<'_>,
 ) -> Result<Option<WorktreeJobStage>, ProtocolError> {
@@ -479,12 +555,12 @@ fn decode_optional_stage(
     }
 }
 
-fn read_field<'a>(reader: &mut PayloadReader<'a>) -> Result<&'a [u8], ProtocolError> {
+pub(super) fn read_field<'a>(reader: &mut PayloadReader<'a>) -> Result<&'a [u8], ProtocolError> {
     let length = usize::from(reader.read_u16()?);
     reader.read_slice(length)
 }
 
-fn write_field(bytes: &mut Vec<u8>, value: &[u8]) {
+pub(super) fn write_field(bytes: &mut Vec<u8>, value: &[u8]) {
     bytes.extend_from_slice(
         &u16::try_from(value.len())
             .expect("checked field bound")
@@ -493,18 +569,75 @@ fn write_field(bytes: &mut Vec<u8>, value: &[u8]) {
     bytes.extend_from_slice(value);
 }
 
-fn read_text<'a>(reader: &mut PayloadReader<'a>) -> Result<&'a str, ProtocolError> {
+pub(super) fn read_text<'a>(reader: &mut PayloadReader<'a>) -> Result<&'a str, ProtocolError> {
     std::str::from_utf8(read_field(reader)?).map_err(|_| ProtocolError::InvalidPayload)
 }
 
-fn read_reference(reader: &mut PayloadReader<'_>) -> Result<GitReference, ProtocolError> {
+pub(super) fn read_reference(
+    reader: &mut PayloadReader<'_>,
+) -> Result<GitReference, ProtocolError> {
     GitReference::new(read_text(reader)?)
 }
 
-fn read_bool(reader: &mut PayloadReader<'_>) -> Result<bool, ProtocolError> {
+pub(super) fn read_bool(reader: &mut PayloadReader<'_>) -> Result<bool, ProtocolError> {
     match reader.read_u8()? {
         0 => Ok(false),
         1 => Ok(true),
         _ => Err(ProtocolError::InvalidPayload),
+    }
+}
+
+pub(super) fn write_optional(bytes: &mut Vec<u8>, value: Option<&GitReference>) {
+    bytes.push(u8::from(value.is_some()));
+    if let Some(value) = value {
+        write_field(bytes, value.as_str().as_bytes());
+    }
+}
+
+pub(super) fn read_optional(
+    reader: &mut PayloadReader<'_>,
+) -> Result<Option<GitReference>, ProtocolError> {
+    read_bool(reader)?
+        .then(|| read_reference(reader))
+        .transpose()
+}
+
+pub(super) fn read_path(reader: &mut PayloadReader<'_>) -> Result<AbsoluteCwd, ProtocolError> {
+    AbsoluteCwd::new(read_text(reader)?)
+}
+
+fn write_scope(bytes: &mut Vec<u8>, scope: &WorktreeSurveyScope) {
+    bytes.push(u8::from(scope.trust_repository));
+    write_optional(bytes, scope.like.as_ref());
+    write_optional(bytes, scope.base.as_ref());
+    bytes.push(u8::try_from(scope.own.len()).expect("checked number of own folders"));
+    bytes.extend(
+        u16::try_from(scope.others.len())
+            .expect("folders that fit one request")
+            .to_be_bytes(),
+    );
+    for folder in scope.own.iter().chain(&scope.others) {
+        write_field(bytes, folder.as_str().as_bytes());
+    }
+}
+
+fn read_scope(reader: &mut PayloadReader<'_>) -> Result<WorktreeSurveyScope, ProtocolError> {
+    let trust_repository = read_bool(reader)?;
+    let like = read_optional(reader)?;
+    let base = read_optional(reader)?;
+    let own = usize::from(reader.read_u8()?);
+    let others = usize::from(reader.read_u16()?);
+    let mut folders = |count: usize| {
+        (0..count)
+            .map(|_| read_path(reader))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let (own, others) = (folders(own)?, folders(others)?);
+    let asked = others.len();
+    let scope = WorktreeSurveyScope::new(own, others, like, base, trust_repository)?;
+    if scope.others.len() == asked {
+        Ok(scope)
+    } else {
+        Err(ProtocolError::InvalidPayload)
     }
 }

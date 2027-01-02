@@ -1,11 +1,15 @@
 //! Bounded native Worktree operation requests and independently observable partial outcomes.
-use super::json_fields::{deserialize_i32 as deserialize_status, deserialize_nullable};
+use super::json_fields::{
+    deserialize_filled, deserialize_i32 as deserialize_status, deserialize_nullable,
+    deserialize_present,
+};
 use crate::{
     AgentStartSelector, ContractError, ProtocolVersion, SessionId, WorkbenchDirectoryPath,
     WorkbenchLabel, WorkbenchProjectId, WorkbenchRequestId, WorkbenchTerminalGeometry,
-    WorkbenchTerminalOutcome, WorkbenchWorkspaceId,
+    WorkbenchTerminalOutcome, WorkbenchWorkspaceId, worktree_path::is_repository_name,
 };
 use serde::{Deserialize, Deserializer, Serialize, de};
+use std::collections::BTreeSet;
 
 pub const MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES: usize = 384 * 1024;
 pub const MAXIMUM_WORKTREE_OPERATION_ATTEMPTS: u32 = 64;
@@ -14,6 +18,8 @@ pub const MAXIMUM_WORKTREE_OPERATION_ATTEMPTS: u32 = 64;
 pub const MAXIMUM_WORKTREE_FILE_IN_USE_PATH_BYTES: usize = 1024;
 /// The longest program name that `WorktreeOperationFailure::FileInUse` carries, in UTF-8 bytes.
 pub const MAXIMUM_WORKTREE_FILE_IN_USE_PROGRAM_BYTES: usize = 256;
+/// The most repositories whose worktrees one operation makes or removes together.
+pub const MAXIMUM_WORKTREE_SET_MEMBERS: usize = 16;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
@@ -118,6 +124,37 @@ pub enum WorktreeSource {
         path: WorkbenchDirectoryPath,
     },
 }
+/// One of the repositories a create makes the same branch in, each with a worktree of its own in
+/// one folder.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorktreeSetRepository {
+    /// A checkout of the repository, or its own folder where it is bare. A branch that starts at
+    /// `HEAD` starts at the one of this checkout.
+    pub directory: WorkbenchDirectoryPath,
+    /// Where its new branch starts, before the create's own `base`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub base: Option<WorktreeReference>,
+}
+
+/// One of the worktrees a removal deletes from the Workspace's folder.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorktreeSetRemoval {
+    pub path: WorkbenchDirectoryPath,
+    /// The branch to delete once this checkout is gone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub delete_branch: Option<WorktreeBranchDeletion>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum WorktreeSelector {
@@ -152,6 +189,16 @@ pub enum WorktreeIntent {
             deserialize_with = "deserialize_present"
         )]
         path: Option<WorkbenchDirectoryPath>,
+        /// The repositories to make the branch in, all or none of them. Each gets a worktree named
+        /// as the repository's folder in the folder that `path` names, and a Workspace already in
+        /// that folder takes them. Empty, the branch is made in the source's repository alone and
+        /// `path` names the worktree itself. Sent only to a Server that lists `worktree-sets`.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "deserialize_filled::<_, _, MAXIMUM_WORKTREE_SET_MEMBERS>"
+        )]
+        repositories: Vec<WorktreeSetRepository>,
         #[serde(
             default,
             skip_serializing_if = "Option::is_none",
@@ -210,11 +257,104 @@ pub enum WorktreeIntent {
             deserialize_with = "deserialize_present"
         )]
         delete_branch: Option<WorktreeBranchDeletion>,
+        /// The worktrees the Workspace's folder holds, each with its own branch to delete, where
+        /// the folder is no checkout itself; the folder goes too once nothing is left in it. Sent
+        /// only to a Server that lists `worktree-sets`.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "deserialize_filled::<_, _, MAXIMUM_WORKTREE_SET_MEMBERS>"
+        )]
+        members: Vec<WorktreeSetRemoval>,
         /// A person in a window confirmed leaving those of the Workspace's pages known to ask
         /// before they are left; sent only to a Server that lists `workbench-web-pages`.
         #[serde(default, skip_serializing_if = "crate::model::is_false")]
         leave_confirmed: bool,
     },
+    /// Deletes worktrees that no Workspace has, as a Close leaves them on disk. Sent only to a
+    /// Server that lists `worktree-sets`.
+    Delete {
+        /// The worktree, or with `members` the folder that holds them.
+        path: WorkbenchDirectoryPath,
+        force: bool,
+        trust_repository: bool,
+        /// The branch to delete once the worktree is gone.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        delete_branch: Option<WorktreeBranchDeletion>,
+        /// As a `Remove` names them.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "deserialize_filled::<_, _, MAXIMUM_WORKTREE_SET_MEMBERS>"
+        )]
+        members: Vec<WorktreeSetRemoval>,
+    },
+}
+
+/// What an intent deletes: a Workspace with its worktrees, or worktrees that no Workspace has.
+#[derive(Clone, Copy, Debug)]
+pub struct WorktreeRemoval<'a> {
+    /// The Workspace that closes first; none for a `Delete`.
+    pub workspace_id: Option<&'a WorkbenchWorkspaceId>,
+    pub force: bool,
+    pub delete_branch: Option<&'a WorktreeBranchDeletion>,
+    pub members: &'a [WorktreeSetRemoval],
+}
+
+impl WorktreeIntent {
+    /// What the intent deletes; none for one that opens a worktree.
+    #[must_use]
+    pub fn removal(&self) -> Option<WorktreeRemoval<'_>> {
+        match self {
+            Self::Create { .. } | Self::Open { .. } => None,
+            Self::Remove {
+                workspace_id,
+                force,
+                delete_branch,
+                members,
+                ..
+            } => Some(WorktreeRemoval {
+                workspace_id: Some(workspace_id),
+                force: *force,
+                delete_branch: delete_branch.as_ref(),
+                members,
+            }),
+            Self::Delete {
+                force,
+                delete_branch,
+                members,
+                ..
+            } => Some(WorktreeRemoval {
+                workspace_id: None,
+                force: *force,
+                delete_branch: delete_branch.as_ref(),
+                members,
+            }),
+        }
+    }
+
+    /// Whether Git runs in a repository of another owner.
+    #[must_use]
+    pub const fn trusts_repository(&self) -> bool {
+        match self {
+            Self::Create {
+                trust_repository, ..
+            }
+            | Self::Open {
+                trust_repository, ..
+            }
+            | Self::Remove {
+                trust_repository, ..
+            }
+            | Self::Delete {
+                trust_repository, ..
+            } => *trust_repository,
+        }
+    }
 }
 #[allow(
     clippy::large_enum_variant,
@@ -267,6 +407,10 @@ impl WorkbenchWorktreeAction {
                         S::Removed { .. } | S::Failed { .. })
                         || matches!(status.as_ref(), S::Pending { phase, .. }
                             if matches!(phase, P::InspectingRemove | P::Closing | P::Removing)),
+                    WorktreeIntent::Delete { .. } => matches!(status.as_ref(),
+                        S::Deleted { .. } | S::Failed { .. })
+                        || matches!(status.as_ref(), S::Pending { phase, .. }
+                            if matches!(phase, P::InspectingRemove | P::Removing)),
                     WorktreeIntent::Create { .. } | WorktreeIntent::Open { .. } => matches!(status.as_ref(),
                         S::Opened { .. } | S::Failed { .. })
                         || matches!(status.as_ref(), S::Pending { phase, .. }
@@ -340,6 +484,11 @@ impl WorkbenchWorktreeRequest {
         {
             return Err(ContractError::InvalidDocument);
         }
+        if let WorkbenchWorktreeAction::Start { intent, .. } = &self.action
+            && !members_consistent(intent)
+        {
+            return Err(ContractError::InvalidDocument);
+        }
         if let WorkbenchWorktreeAction::Resume {
             expected_attempt, ..
         } = self.action
@@ -348,6 +497,18 @@ impl WorkbenchWorktreeRequest {
         }
         Ok(())
     }
+}
+
+/// Each worktree of a removal is named once, and its branch beside it.
+fn members_consistent(intent: &WorktreeIntent) -> bool {
+    intent.removal().is_none_or(|removal| {
+        let mut paths = BTreeSet::new();
+        removal
+            .members
+            .iter()
+            .all(|member| paths.insert(&member.path))
+            && (removal.members.is_empty() || removal.delete_branch.is_none())
+    })
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -406,6 +567,14 @@ pub struct WorktreeProgress {
         deserialize_with = "deserialize_present"
     )]
     pub files: Option<WorktreeFileCount>,
+    /// The folder name of the repository the operation is at or stopped at, where it has several
+    /// and only for a Client that lists `worktree-sets`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub repository: Option<String>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -516,6 +685,16 @@ pub enum WorktreeOperationFailure {
         #[serde(deserialize_with = "deserialize_nullable")]
         program: Option<String>,
     },
+    /// Another checkout has the branch, and Git keeps a branch in one at a time. A Client that
+    /// does not list `worktree-sets` reads Git's own refusal instead.
+    BranchCheckedOut {
+        path: WorkbenchDirectoryPath,
+    },
+    /// Something else is where the worktree goes. A Client that does not list `worktree-sets` reads
+    /// Git's own refusal instead.
+    FolderTaken {
+        path: WorkbenchDirectoryPath,
+    },
     AssociationFailed {},
     CloseIncomplete {},
     #[serde(rename = "session-stopping")]
@@ -540,6 +719,14 @@ pub enum WorktreeOperationStatus {
         reused: bool,
         #[serde(deserialize_with = "deserialize_nullable")]
         terminal_outcome: Option<WorkbenchTerminalOutcome>,
+        /// Every worktree the create asked for, in its order, where it named its `repositories`;
+        /// `checkout` is the first. Only for a Client that lists `worktree-sets`.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "deserialize_filled::<_, _, MAXIMUM_WORKTREE_SET_MEMBERS>"
+        )]
+        members: Vec<WorktreeCheckoutFacts>,
     },
     Removed {
         path: WorkbenchDirectoryPath,
@@ -551,12 +738,54 @@ pub enum WorktreeOperationStatus {
             deserialize_with = "deserialize_present"
         )]
         branch: Option<WorktreeBranchOutcome>,
+        /// Every worktree the removal named; `path` is then the folder that held them. Only for a
+        /// Client that lists `worktree-sets`.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "deserialize_filled::<_, _, MAXIMUM_WORKTREE_SET_MEMBERS>"
+        )]
+        members: Vec<WorktreeMemberRemoval>,
+        /// Something else is in the folder that held them, so the folder was kept.
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        folder_kept: bool,
+    },
+    /// What a `Delete` took away, as `Removed` says it, without a Workspace.
+    Deleted {
+        path: WorkbenchDirectoryPath,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        branch: Option<WorktreeBranchOutcome>,
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "deserialize_filled::<_, _, MAXIMUM_WORKTREE_SET_MEMBERS>"
+        )]
+        members: Vec<WorktreeMemberRemoval>,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        folder_kept: bool,
     },
     Failed {
         reason: WorktreeOperationFailure,
         progress: WorktreeProgress,
         resumable: bool,
     },
+}
+/// One worktree a removal deleted.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorktreeMemberRemoval {
+    pub path: WorkbenchDirectoryPath,
+    /// What became of its branch, present only when the removal was asked to delete it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub branch: Option<WorktreeBranchOutcome>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -626,17 +855,36 @@ impl WorkbenchWorktreeResult {
                     validate_failure(reason)?;
                 }
                 WorktreeOperationStatus::Opened {
+                    checkout,
                     reused,
                     terminal_outcome,
+                    members,
                     ..
                 } => {
-                    if *reused != terminal_outcome.is_none() {
+                    if *reused != terminal_outcome.is_none()
+                        || members.first().is_some_and(|first| first != checkout)
+                    {
                         return Err(ContractError::InvalidDocument);
                     }
                 }
-                WorktreeOperationStatus::Removed { branch, .. } => {
-                    if let Some(WorktreeBranchOutcome::Failed { diagnostics }) = branch
-                        && diagnostics.len() > 2048
+                WorktreeOperationStatus::Removed {
+                    branch,
+                    members,
+                    folder_kept,
+                    ..
+                }
+                | WorktreeOperationStatus::Deleted {
+                    branch,
+                    members,
+                    folder_kept,
+                    ..
+                } => {
+                    let branches = members.iter().map(|member| &member.branch);
+                    if branches.chain([branch]).any(|branch| {
+                        matches!(branch, Some(WorktreeBranchOutcome::Failed { diagnostics })
+                            if diagnostics.len() > 2048)
+                    }) || (!members.is_empty() && branch.is_some())
+                        || (members.is_empty() && *folder_kept)
                     {
                         return Err(ContractError::InvalidDocument);
                     }
@@ -719,6 +967,13 @@ fn validate_progress(progress: &WorktreeProgress) -> Result<(), ContractError> {
     if progress.files.is_some_and(|files| files.done > files.total) {
         return Err(ContractError::InvalidDocument);
     }
+    if progress
+        .repository
+        .as_deref()
+        .is_some_and(|name| !is_repository_name(name))
+    {
+        return Err(ContractError::InvalidDocument);
+    }
     if let Some(checkout) = &progress.checkout
         && progress.path.as_ref() != Some(&checkout.path)
     {
@@ -743,10 +998,4 @@ fn deserialize_file_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
     } else {
         Err(de::Error::custom("invalid Worktree file count"))
     }
-}
-
-fn deserialize_present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(deserializer).map(Some)
 }

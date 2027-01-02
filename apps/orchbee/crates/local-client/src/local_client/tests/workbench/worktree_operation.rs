@@ -31,6 +31,7 @@ fn start() -> R {
             agent_start: None,
             agent_choices: None,
             agent_message: None,
+            repositories: vec![],
         },
     })
 }
@@ -51,6 +52,7 @@ fn pending(request: &R) -> Reply {
                     files: None,
                     restoration: None,
                     workspace: WorktreeWorkspaceDisposition::Unassociated {},
+                    repository: None,
                 },
             }),
         },

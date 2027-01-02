@@ -1,23 +1,27 @@
-//! Addressed read-only discovery shares the bounded Worktree lane: the Server says where the first
-//! terminal stands, then Git lists the repository there. Nothing attaches to a terminal.
+//! What a Server without `worktree-sets` has for a branch list and a form: it says where the
+//! Workspace stands, then Git lists the checkouts of the repository there. Nothing attaches to a
+//! terminal.
 use super::{
-    AddressedWorktreeSource, AsLocalIo, Discovery, Duration, Instant, LocalClient,
-    LocalOperationClock, LocalStream, ProtocolVersion, SidebarDiscovery, WorkbenchRequestId,
-    WorkbenchWorktreeQuery, WorkbenchWorktreeQueryOutcome, WorktreeNotice, listing_failure,
-    snapshot,
+    AsLocalIo, Duration, Instant, LocalClient, LocalOperationClock, LocalStream, ProtocolVersion,
+    WorkbenchRequestId, WorktreeNotice, snapshot,
 };
+use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
+use crate::workbench_state::worktree_launch::{Discovery, Survey};
+use orchbee_tui::workbench_client::worktree_port::listing_failure;
 use orchbee_workbench_protocol::{
-    CurrentDirectoryOutcome, CurrentDirectoryRequest, WorkbenchDirectoryPath, WorktreeSource,
+    CurrentDirectoryOutcome, CurrentDirectoryRequest, WorkbenchDirectoryPath,
+    WorkbenchWorktreeQuery, WorkbenchWorktreeQueryOutcome, WorktreeSource,
 };
 
-pub(super) struct DiscoveryRequest {
-    pub(crate) addressed: AddressedWorktreeSource,
-    pub(crate) requests: [WorkbenchRequestId; 4],
-    pub(crate) expected: Option<WorktreeSource>,
+pub(super) struct Listing {
+    pub(super) addressed: AddressedWorktreeSource,
+    /// What Git reads; absent, the directory in which the Workspace stands.
+    pub(super) source: Option<WorktreeSource>,
+    pub(super) requests: [WorkbenchRequestId; 4],
 }
 
-/// The Server's `workbench.current-directory` answer for the first Workspace, the read the Web and
-/// Desktop Clients make before their Worktree discovery. A refused read is no answer; a lost or
+/// The Server's `workbench.current-directory` answer for the addressed Workspace, the read the Web
+/// and Desktop Clients make before they list its worktrees. A refused read is no answer; a lost or
 /// malformed exchange has already retired this lane's connection.
 fn current_directory(
     client: &mut LocalClient,
@@ -27,17 +31,14 @@ fn current_directory(
     clock: &LocalOperationClock,
     wake: &LocalStream,
 ) -> Result<Option<WorkbenchDirectoryPath>, WorktreeNotice> {
-    let workspace_id = addressed
-        .first_workspace()
-        .ok_or(WorktreeNotice::SourceUnavailable)?;
     let result = client
         .current_directory(
             CurrentDirectoryRequest {
                 protocol_version: ProtocolVersion,
                 request_id,
                 session_id: addressed.cache.session_id().clone(),
-                workspace_id: workspace_id.clone(),
-                // A sidebar row names a Workspace, not a Panel: its first terminal answers.
+                workspace_id: addressed.workspace_id().clone(),
+                // A row names a Workspace, not a Panel: its first terminal answers.
                 panel: None,
                 new_workspace: false,
             },
@@ -51,39 +52,34 @@ fn current_directory(
     })
 }
 
-pub(super) fn discover(
+pub(super) fn list(
     slot: &mut Option<LocalClient>,
-    input: DiscoveryRequest,
+    listing: Listing,
     deadline: Instant,
     clock: &LocalOperationClock,
     wake: &LocalStream,
-) -> Result<SidebarDiscovery, WorktreeNotice> {
-    let DiscoveryRequest {
+) -> Result<Survey, WorktreeNotice> {
+    let Listing {
         addressed,
+        source,
         requests,
-        expected,
-    } = input;
+    } = listing;
     let client = slot.as_mut().ok_or(WorktreeNotice::SourceUnavailable)?;
     let [before, directory, query, after] = requests;
-    // Discovery ends a second early, so a Start that follows it keeps time to submit.
-    let cutoff = deadline
-        .checked_sub(Duration::from_secs(1))
-        .ok_or(WorktreeNotice::SourceUnavailable)?;
     let fresh =
-        snapshot(client, before, cutoff, clock, wake).ok_or(WorktreeNotice::SourceUnavailable)?;
+        snapshot(client, before, deadline, clock, wake).ok_or(WorktreeNotice::SourceUnavailable)?;
     if !addressed.unchanged(&fresh) {
         return Err(WorktreeNotice::SourceChanged);
     }
-    let observed = current_directory(client, &addressed, directory, cutoff, clock, wake)?;
-    let source = addressed
-        .resolve(observed.as_ref())
-        .ok_or(WorktreeNotice::SourceUnavailable)?;
-    if expected
-        .as_ref()
-        .is_some_and(|expected| expected != &source)
-    {
-        return Err(WorktreeNotice::SourceChanged);
-    }
+    let source = match source {
+        Some(source) => source,
+        None => {
+            let observed = current_directory(client, &addressed, directory, deadline, clock, wake)?;
+            addressed
+                .resolve(observed.as_ref())
+                .ok_or(WorktreeNotice::SourceUnavailable)?
+        }
+    };
     let reply = client
         .query_worktrees(
             WorkbenchWorktreeQuery {
@@ -93,7 +89,7 @@ pub(super) fn discover(
                 source: source.clone(),
                 trust_repository: false,
             },
-            cutoff.min(clock.now() + Duration::from_secs(5)),
+            deadline.min(clock.now() + Duration::from_secs(5)),
             Some(wake.as_local_io()),
         )
         .map_err(|_| WorktreeNotice::ListingUnavailable)?;
@@ -114,22 +110,18 @@ pub(super) fn discover(
         return Err(WorktreeNotice::SourceChanged);
     }
     let fresh =
-        snapshot(client, after, cutoff, clock, wake).ok_or(WorktreeNotice::SourceUnavailable)?;
+        snapshot(client, after, deadline, clock, wake).ok_or(WorktreeNotice::SourceUnavailable)?;
     if !addressed.unchanged(&fresh) {
         return Err(WorktreeNotice::SourceChanged);
     }
-    let discovered = SidebarDiscovery {
+    Survey::listed(
         addressed,
-        observed,
         source,
-        discovery: Discovery {
+        Discovery {
             source: found,
             worker: worker_id,
             entries,
         },
-    };
-    discovered
-        .valid(&fresh)
-        .then_some(discovered)
-        .ok_or(WorktreeNotice::SourceChanged)
+    )
+    .ok_or(WorktreeNotice::SourceChanged)
 }

@@ -12,14 +12,16 @@ use crate::action_menu::{
 };
 use crate::tui_capabilities::Capabilities;
 use crate::workbench_projection::{ClientContextLocation, ClientTab, MenuContextSource};
-use crate::workbench_state::worktree_launch::addressed::{
-    AddressedWorktreeSource, SidebarDiscovery,
-};
+use crate::workbench_state::worktree_launch::Survey;
+use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
 use crate::workbench_state::{PaneKey, PaneRef, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_server_protocol::Geometry;
-use std::time::Duration;
+use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchWorkspaceId};
+mod discovery;
 mod tab_source;
+use discovery::Remembered;
+pub(super) use discovery::{Answer, Discovery};
 pub(super) use tab_source::TabResolverSource;
 
 /// The Client facts a menu opened against; a changed origin retires an unconfirmed menu.
@@ -163,6 +165,8 @@ pub(super) struct Intent {
     stage: Stage,
     zoomed: bool,
     pointer_released: bool,
+    /// The Workspace that the menu's new work starts from; none where it starts none.
+    work: Option<WorkbenchWorkspaceId>,
     project_choices: Option<Vec<orchbee_workbench_protocol::Project>>,
     machines: Option<MachineChoices>,
 }
@@ -185,9 +189,20 @@ impl Intent {
             stage: Stage::Open,
             zoomed: state.is_some_and(WorkbenchClientState::zoom_active),
             pointer_released,
+            work: None,
             project_choices,
             machines: None,
         }
+    }
+
+    /// The intent of a menu whose new work starts from `workspace`.
+    pub(super) fn with_work(mut self, workspace: Option<WorkbenchWorkspaceId>) -> Self {
+        self.work = workspace;
+        self
+    }
+
+    pub(super) const fn work(&self) -> Option<&WorkbenchWorkspaceId> {
+        self.work.as_ref()
     }
 
     /// The intent of a Change machine list, which acts on these rows by their place.
@@ -275,145 +290,6 @@ pub(super) struct ParentMenu {
     pub(super) retained: Option<RetainedMenu>,
 }
 
-/// The worktree discovery that a sidebar menu waits on, correlated by its own identity.
-pub(super) struct Discovery {
-    id: u64,
-    source: AddressedWorktreeSource,
-    deadline: Instant,
-    state: DiscoveryState,
-    /// The last success for this source the rows show until `state` is answered, kept only while
-    /// the first terminal stands in the checkout it describes.
-    earlier: Option<DiscoveryState>,
-    /// The menu's row showed a branch for this directory or one above it, so New Worktree… stays
-    /// enabled until the first answer.
-    known_git: bool,
-}
-
-pub(super) enum DiscoveryState {
-    Waiting,
-    Querying,
-    Ready(Box<SidebarDiscovery>),
-    /// Git's probe refused the directory: it is not in a repository, or Git does not trust it.
-    NotGit,
-    /// No usable answer for this source: a failure, a timeout, or an answer that no longer fits it.
-    /// Never reused, so the next opening of the menu asks Git again.
-    Absent,
-}
-
-impl Discovery {
-    pub(super) const fn id(&self) -> u64 {
-        self.id
-    }
-
-    pub(super) const fn source(&self) -> &AddressedWorktreeSource {
-        &self.source
-    }
-
-    pub(super) const fn deadline(&self) -> Instant {
-        self.deadline
-    }
-
-    pub(super) const fn state(&self) -> &DiscoveryState {
-        &self.state
-    }
-
-    /// Whether New Worktree… stays enabled until the first answer.
-    pub(super) const fn known_git(&self) -> bool {
-        self.known_git
-    }
-
-    /// Git actions require positive evidence for the currently addressed directory.
-    pub(super) fn git_known(&self) -> bool {
-        self.recognized().is_some()
-            || (self.known_git
-                && matches!(
-                    self.shown(),
-                    DiscoveryState::Waiting | DiscoveryState::Querying
-                ))
-    }
-
-    /// The answer about where the first terminal stands now, which an action runs against.
-    pub(super) fn ready(&self) -> Option<&SidebarDiscovery> {
-        match &self.state {
-            DiscoveryState::Ready(discovery) => Some(discovery),
-            _ => None,
-        }
-    }
-
-    /// What the rows show: the current answer or, until it arrives, the earlier one.
-    pub(super) fn shown(&self) -> &DiscoveryState {
-        match (&self.state, &self.earlier) {
-            (DiscoveryState::Waiting | DiscoveryState::Querying, Some(earlier)) => earlier,
-            (state, _) => state,
-        }
-    }
-
-    /// The checkouts the rows list, under the same rule as `shown`.
-    pub(super) fn recognized(&self) -> Option<&SidebarDiscovery> {
-        match self.shown() {
-            DiscoveryState::Ready(discovery) => Some(discovery),
-            _ => None,
-        }
-    }
-
-    /// Whether the seed still speaks for `next`, where the first terminal moved.
-    fn known_git_for(&self, next: &AddressedWorktreeSource) -> bool {
-        self.known_git
-            && self
-                .source
-                .stands_in()
-                .is_some_and(|seeded| next.stands_under(seeded))
-    }
-
-    fn settle(&mut self, state: DiscoveryState) {
-        self.state = state;
-        self.earlier = None;
-    }
-}
-
-/// Recent sources whose last success a later menu may show, across menus and moves.
-const REMEMBERED_ANSWERS: usize = 16;
-
-/// A settled answer a later menu may start from.
-enum Remembered {
-    Found(Box<SidebarDiscovery>),
-    /// Git refused the directory the source stood in.
-    NotGit(Box<AddressedWorktreeSource>),
-}
-
-impl Remembered {
-    const fn source(&self) -> &AddressedWorktreeSource {
-        match self {
-            Self::Found(answer) => &answer.addressed,
-            Self::NotGit(source) => source,
-        }
-    }
-
-    /// What `next` shows until Git answers: a success while `next` stands in the checkout it
-    /// describes, and a refusal only in the very directory it was read for, since a folder outside
-    /// Git may hold a repository below it. Another failure speaks for nothing, so it is never kept.
-    fn speaks_for(&self, next: &AddressedWorktreeSource) -> Option<DiscoveryState> {
-        if !self.source().moved_to(next) {
-            return None;
-        }
-        match self {
-            Self::Found(answer) => next
-                .stands_under(&answer.discovery.source.checkout_path)
-                .then(|| DiscoveryState::Ready(answer.clone())),
-            Self::NotGit(source) => (next.stands_in().is_some()
-                && source.stands_in() == next.stands_in())
-            .then_some(DiscoveryState::NotGit),
-        }
-    }
-}
-
-/// How the lane's discovery ended.
-pub(super) enum Answer {
-    Found(Box<SidebarDiscovery>),
-    NotGit,
-    Failed,
-}
-
 #[derive(Default)]
 pub(in crate::workbench_client::ui) struct MenuEpisode {
     pub(super) menu: ActionMenu,
@@ -421,11 +297,10 @@ pub(in crate::workbench_client::ui) struct MenuEpisode {
     geometry: Option<Geometry>,
     parents: Vec<ParentMenu>,
     discovery: Option<Discovery>,
-    next_discovery: u64,
-    /// The newest success or refusal for each of the most recent sources, newest first.
-    remembered: Vec<Remembered>,
-    /// Where the sidebar row of the menu about to open stands, while it shows a branch for it.
-    sidebar_git: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+    remembered: Remembered,
+    /// Where the Workspace that the menu about to open starts from stands, while its sidebar row
+    /// shows a branch or the repositories there.
+    sidebar_git: Option<WorkbenchDirectoryPath>,
 }
 
 impl MenuEpisode {
@@ -647,123 +522,101 @@ impl MenuEpisode {
         self.discovery = None;
     }
 
-    pub(super) fn observe_sidebar_git(
-        &mut self,
-        directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
-    ) {
+    pub(super) fn observe_sidebar_git(&mut self, directory: Option<WorkbenchDirectoryPath>) {
         self.sidebar_git = directory;
     }
 
-    /// Starts discovering `source`, keeping from before its first terminal moved only what still
-    /// speaks for where it stands; false when its identity or deadline is unrepresentable. The
-    /// clock is read only once a new identity exists.
+    /// Begins to read what is in reach of `source`, keeping from before its first terminal moved
+    /// only what still speaks for where it stands. The menu waits for the answer until `deadline`;
+    /// one that only takes a `hint` from it waits where nothing known gives one.
     pub(super) fn begin_discovery(
         &mut self,
         source: AddressedWorktreeSource,
-        now: impl FnOnce() -> Instant,
-    ) -> bool {
-        let Some(id) = self.next_discovery.checked_add(1) else {
-            return false;
-        };
-        let Some(deadline) = now().checked_add(Duration::from_secs(10)) else {
-            return false;
-        };
-        self.next_discovery = id;
-        let moved = self
-            .discovery
-            .take()
-            .filter(|discovery| discovery.source.moved_to(&source));
-        let seeded = self
+        deadline: Instant,
+        hint: bool,
+    ) {
+        let known_git = self
             .sidebar_git
             .take()
-            .is_some_and(|directory| source.stands_in() == Some(&directory));
-        let known_git = seeded
-            || moved
-                .as_ref()
-                .is_some_and(|moved| moved.known_git_for(&source));
-        // A branch the sidebar shows now outweighs an older refusal.
-        let earlier = self
-            .remembered
-            .iter()
-            .find_map(|answer| answer.speaks_for(&source))
-            .filter(|earlier| !(known_git && matches!(earlier, DiscoveryState::NotGit)));
-        self.discovery = Some(Discovery {
-            id,
+            .is_some_and(|directory| source.stands_in() == Some(&directory))
+            || self
+                .discovery
+                .take()
+                .is_some_and(|discovery| discovery.known_git_for(&source));
+        let earlier = self.remembered.recall(&source);
+        let waits = !hint || (!known_git && earlier.is_none());
+        self.discovery = Some(Discovery::begin(
             source,
-            deadline,
-            state: DiscoveryState::Waiting,
-            earlier,
+            waits.then_some(deadline),
             known_git,
-        });
-        true
+            earlier,
+        ));
     }
 
     /// Gives up a discovery still pending at its deadline; reports whether it did.
     pub(super) fn expire_discovery(&mut self, now: Instant) -> bool {
-        let Some(discovery) = self.discovery.as_mut().filter(|discovery| {
-            now >= discovery.deadline
-                && matches!(
-                    discovery.state,
-                    DiscoveryState::Waiting | DiscoveryState::Querying
-                )
-        }) else {
-            return false;
-        };
-        discovery.settle(DiscoveryState::Absent);
-        true
+        self.discovery
+            .as_mut()
+            .is_some_and(|discovery| discovery.expire(now))
     }
 
-    /// Records that the worktree lane accepted the discovery query.
-    pub(super) fn mark_discovery_querying(&mut self) {
-        if let Some(discovery) = self.discovery.as_mut() {
-            discovery.state = DiscoveryState::Querying;
-        }
+    /// The Workspace whose reach the open menu waits for.
+    pub(in crate::workbench_client::ui) fn survey_wanted(
+        &self,
+    ) -> Option<&AddressedWorktreeSource> {
+        self.discovery.as_ref()?.wanted()
     }
 
-    /// Settles the querying discovery `id`: a result for its source, before its deadline, that
-    /// `valid` admits becomes ready; a refusal before the deadline, while `unchanged` still admits
-    /// the source, means outside Git; anything else absent. The outcome replaces what is
-    /// remembered for the source. Reports whether `id` was current.
+    /// Gives the discovery that waits for `source` what was found there, and remembers it for
+    /// later menus. Reports whether there was one.
     pub(super) fn settle_discovery(
         &mut self,
-        id: u64,
+        source: &AddressedWorktreeSource,
         answer: Answer,
-        now: impl Fn() -> Instant,
-        valid: impl Fn(&SidebarDiscovery) -> bool,
-        unchanged: impl Fn(&AddressedWorktreeSource) -> bool,
     ) -> bool {
-        let Some(discovery) = self.discovery.as_mut().filter(|discovery| {
-            discovery.id == id && matches!(discovery.state, DiscoveryState::Querying)
-        }) else {
+        self.remembered.keep(source, &answer);
+        self.discovery
+            .as_mut()
+            .is_some_and(|discovery| discovery.settle(source, answer))
+    }
+
+    /// Follows the text typed into the open list of branches; reports whether other rows stand.
+    pub(super) fn follow_branches(&mut self, now: Instant) -> bool {
+        let Some(menu) = self.menu.view().filter(|menu| menu.source.lists_branches()) else {
             return false;
         };
-        let settled = match answer {
-            Answer::Found(found)
-                if now() < discovery.deadline
-                    && found.addressed == discovery.source
-                    && valid(&found) =>
-            {
-                DiscoveryState::Ready(found)
-            }
-            Answer::NotGit if now() < discovery.deadline && unchanged(&discovery.source) => {
-                DiscoveryState::NotGit
-            }
-            _ => DiscoveryState::Absent,
-        };
-        let target = &discovery.source.target;
-        self.remembered
-            .retain(|answer| &answer.source().target != target);
-        let kept = match &settled {
-            DiscoveryState::Ready(found) => Some(Remembered::Found(found.clone())),
-            DiscoveryState::NotGit => Some(Remembered::NotGit(Box::new(discovery.source.clone()))),
-            _ => None,
-        };
-        if let Some(kept) = kept {
-            self.remembered.insert(0, kept);
-            self.remembered.truncate(REMEMBERED_ANSWERS);
-        }
-        discovery.settle(settled);
-        true
+        let text = menu.query.unwrap_or_default();
+        self.discovery
+            .as_mut()
+            .is_some_and(|discovery| discovery.follow(text, now))
+    }
+
+    /// The text to ask the Server for more branches with, once the person paused.
+    pub(in crate::workbench_client::ui) fn typed_wanted(
+        &self,
+        now: Instant,
+    ) -> Option<(
+        &AddressedWorktreeSource,
+        &orchbee_workbench_protocol::WorktreeReference,
+    )> {
+        self.discovery.as_ref()?.typed_wanted(now)
+    }
+
+    /// When the typed text is asked about.
+    pub(in crate::workbench_client::ui) fn typed_wake(&self) -> Option<Instant> {
+        self.discovery.as_ref()?.typed_wake()
+    }
+
+    /// Takes the branches whose names hold `text`; `None` when nobody said which.
+    pub(super) fn settle_typed(
+        &mut self,
+        source: &AddressedWorktreeSource,
+        text: &orchbee_workbench_protocol::WorktreeReference,
+        found: Option<Survey>,
+    ) -> bool {
+        self.discovery
+            .as_mut()
+            .is_some_and(|discovery| discovery.settle_typed(source, text, found))
     }
 
     #[cfg(test)]

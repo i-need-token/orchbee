@@ -239,6 +239,13 @@ pub const WORKTREE_BRANCH_REMOVAL: &str = "worktree-branch-removal";
 /// Git's `io`, as its own release did.
 pub const WORKTREE_PROGRESS: &str = "worktree-progress";
 
+/// The `client-server` capability before a Client may send `workbench.repositories`, which reads
+/// the repositories in reach with their checkouts and branches, a create that names its
+/// `repositories`, or a removal that names its `members`; the Server then names the repository an
+/// operation is at, every checkout a set ended with, and a set's repositories in a Workspace's Git
+/// answer. A Client whose Server lacks it makes, opens and removes one worktree at a time.
+pub const WORKTREE_SETS: &str = "worktree-sets";
+
 /// The `client-server` capability before a Server's `workbench.workspace-git` answer adds
 /// `changes`, the lines a Workspace's uncommitted changes add and remove. A Client without it
 /// reads the answer without them, as its own release did.
@@ -679,6 +686,7 @@ impl ConnectionKind {
                 WORKTREE_BRANCH_REMOVAL,
                 WORKTREE_PROGRESS,
                 WORKTREE_REPOSITORIES,
+                WORKTREE_SETS,
                 WORKTREES_PATH,
             ],
             Self::WorkerHost => &[
@@ -790,6 +798,7 @@ impl ConnectionKind {
                 WORKTREE_BRANCH_REMOVAL,
                 WORKTREE_PROGRESS,
                 WORKTREE_REPOSITORIES,
+                WORKTREE_SETS,
                 WORKTREES_PATH,
             ]),
             Self::WorkerHost => capability_set(&[

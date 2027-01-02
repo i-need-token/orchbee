@@ -3,39 +3,28 @@ use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::tests::{
     context_selection, membership, viewport, worktree_launch,
 };
-use crate::workbench_state::worktree_launch::{Plan, WorktreeMode, WorktreeStage};
+use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
+use crate::workbench_state::worktree_launch::test_support::cat_repository;
+use crate::workbench_state::worktree_launch::{Plan, Survey, WorktreeWork};
 use orchbee_workbench_protocol::{
     Directory, PanelNode, PresentationBinding, Project, TerminalContext, TerminalId,
     TerminalPresentationId, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchPanelId,
-    WorkbenchRequestId, WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTerminalContextId,
-    WorkbenchWorkspaceId, Workspace, WorktreeCheckoutFacts,
+    WorkbenchSnapshotOutcome, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkerId, Workspace, WorktreeCheckoutFacts,
 };
 
-fn case() -> (WorkbenchClientUi, Plan, Snapshot) {
-    case_with_mode(WorktreeMode::Open)
+fn worker() -> WorkerId {
+    WorkerId::parse(&format!("{:032x}", 1003)).unwrap()
 }
 
-fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
-    let mut ui = tests::worktree_launch::ready(mode);
-    let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
-    let token = ui.worktrees.launcher.token().unwrap();
-    ui.worktrees.launcher.draw(Some(token));
-    let operation = WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap();
-    let plan = match mode {
-        WorktreeMode::Create | WorktreeMode::Open => ui.worktrees.launcher.confirm(
-            token,
-            operation,
-            &origin,
-            crate::localization::Locale::EnUs,
-        ),
-        WorktreeMode::Remove => unreachable!("entry is only for Create/Open"),
-    }
-    .unwrap();
+fn case() -> (WorkbenchClientUi, Plan, Snapshot) {
+    let mut ui = worktree_launch::ready();
+    let plan = worktree_launch::submitted(&mut ui, "feature/one");
     let directory = WorkbenchDirectoryId::parse(&format!("{:032x}", 280)).unwrap();
     let workspace = WorkbenchWorkspaceId::parse(&format!("{:032x}", 281)).unwrap();
     let context = WorkbenchTerminalContextId::parse(&format!("{:032x}", 282)).unwrap();
     let path = WorkbenchDirectoryPath::parse("C:/repo").unwrap();
-    let mut snapshot = tests::membership::snapshot(1, 2);
+    let mut snapshot = membership::snapshot(1, 2);
     let mut tab = snapshot.terminal_contexts[0].tabs[0].clone();
     tab.tab_id = WorkbenchTabId::parse(&format!("{:032x}", 283)).unwrap();
     let PanelNode::Panel(found_panel) = &mut tab.root else {
@@ -51,7 +40,7 @@ fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
         TerminalPresentationId::parse(&format!("{:032x}", 285)).unwrap();
     primary_presentation.binding = Some(PresentationBinding {
         terminal_id: TerminalId::parse(&format!("{:032x}", 286)).unwrap(),
-        worker_id: plan.discovery.worker.clone(),
+        worker_id: worker(),
     });
     snapshot.navigation.projects.push(Project {
         project_id: orchbee_workbench_protocol::WorkbenchProjectId::parse(&format!("{:032x}", 279))
@@ -61,7 +50,7 @@ fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
     snapshot.navigation.directories.push(Directory {
         directory_id: directory.clone(),
         path: path.clone(),
-        worker_id: plan.discovery.worker.clone(),
+        worker_id: worker(),
         machine: None,
     });
     snapshot.navigation.workspaces.push(Workspace {
@@ -88,7 +77,7 @@ fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
     assert!(ui.worktrees.launcher.start_settled(
         &plan.operation_id,
         Ok(WorkbenchWorktreeOutcome::Available {
-            project_id: plan.project.clone(),
+            project_id: None,
             attempt: 1,
             status: Box::new(WorktreeOperationStatus::Opened {
                 checkout: WorktreeCheckoutFacts {
@@ -101,19 +90,19 @@ fn case_with_mode(mode: WorktreeMode) -> (WorkbenchClientUi, Plan, Snapshot) {
                 workspace_id: workspace,
                 reused: true,
                 terminal_outcome: None,
+                members: vec![],
             }),
-        },)
+        }),
     ));
     (ui, plan, snapshot)
 }
 
 #[test]
-fn completed_create_entry_accepts_one_fresh_noncurrent_project_checkout_after_dismissal() {
+fn completed_create_entry_accepts_one_fresh_open_beside_another_workspace_after_dismissal() {
     use crate::workbench_client::mailbox::{EventDeadline, UiReply, WorkerEvent};
     use crate::workbench_state::RefreshDecision;
-    use crate::workbench_state::worktree_launch::addressed;
-    use orchbee_workbench_protocol::{WorkbenchProjectId, WorktreeIntent, WorktreeSelector};
-    let (mut ui, created, mut snapshot) = case_with_mode(WorktreeMode::Create);
+    use orchbee_workbench_protocol::WorkbenchProjectId;
+    let (mut ui, created, mut snapshot) = case();
     let old_token = ui.worktrees.launcher.token().unwrap();
     let old_outcome = ui.worktrees.launcher.operation().unwrap().outcome.clone();
     let other = WorkbenchProjectId::parse(&format!("{:032x}", 290)).unwrap();
@@ -214,90 +203,40 @@ fn completed_create_entry_accepts_one_fresh_noncurrent_project_checkout_after_di
     assert_eq!(retained.outcome, old_outcome);
     assert!(retained.focus_allowed);
 
-    let addressed = addressed::AddressedWorktreeSource::capture(
-        &snapshot,
-        &addressed::SidebarWorktreeTarget::Project(other.clone()),
-    )
-    .unwrap();
+    let beside = WorkbenchWorkspaceId::parse(&format!("{:032x}", 291)).unwrap();
+    let addressed = AddressedWorktreeSource::capture(&snapshot, &beside).unwrap();
     let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
     assert_ne!(addressed.cache.location(), origin.cache.location());
-    let sidebar = addressed::SidebarDiscovery {
-        addressed,
-        observed: Some(WorkbenchDirectoryPath::parse("C:/repo").unwrap()),
-        source: created.source.clone(),
-        discovery: created.discovery.clone(),
-    };
-    let checkout = WorkbenchDirectoryPath::parse("C:/trees/猫").unwrap();
-    assert!(sidebar.valid(origin.cache.canonical_snapshot()));
+    let survey = Survey::found(addressed.clone(), None, vec![cat_repository()]).unwrap();
+    let branches = survey.branches();
+    let cat = branches
+        .iter()
+        .find(|branch| branch.name() == "猫")
+        .unwrap();
     assert!(
-        ui.worktrees.launcher.open_sidebar(
-            origin.clone(),
-            sidebar.clone(),
-            WorktreeMode::Open,
-            Some(&checkout),
-        ),
-        "a completed hidden Create must allow a fresh addressed Open"
+        ui.open_branch(origin, &survey, cat),
+        "a completed hidden create allows a fresh open"
     );
     let next = ui.worktrees.launcher.token().unwrap();
     assert_ne!(next, old_token);
-    assert_eq!(
-        ui.worktrees.launcher.view().unwrap().stage(),
-        WorktreeStage::Checkout
-    );
-    assert!(!ui.worktrees.launcher.sidebar_open_ready());
-    assert!(
-        mailbox.try_recv().unwrap().is_none(),
-        "no Start before draw"
-    );
-    let operation = WorkbenchRequestId::parse(&format!("{:032x}", 91)).unwrap();
     ui.worktrees.launcher.draw(Some(old_token));
     assert!(
-        ui.worktrees
-            .launcher
-            .confirm(
-                next,
-                operation.clone(),
-                &origin,
-                crate::localization::Locale::EnUs
-            )
-            .is_none()
+        ui.worktrees.launcher.take_unsent().is_none(),
+        "nothing starts before its own frame"
     );
     ui.worktrees.launcher.draw(Some(next));
-    assert!(ui.worktrees.launcher.sidebar_open_ready());
-    let opened = ui
-        .worktrees
-        .launcher
-        .confirm(
-            next,
-            operation.clone(),
-            &origin,
-            crate::localization::Locale::EnUs,
-        )
-        .unwrap();
-    assert_eq!(opened.operation_id, operation);
+    let opened = ui.worktrees.launcher.take_unsent().unwrap();
     assert_ne!(opened.operation_id, created.operation_id);
-    assert_eq!(opened.project.as_ref(), Some(&other));
-    assert_eq!(
-        opened.sidebar.as_ref().unwrap().addressed,
-        sidebar.addressed
-    );
-    assert_eq!(opened.discovery.worker, sidebar.discovery.worker);
-    assert!(matches!(opened.intent, WorktreeIntent::Open {
-        source: ref selected_source,
-        selector: WorktreeSelector::Path { path: ref selected }, ..
-    } if selected_source == &sidebar.source && selected == &checkout));
-    assert!(
-        ui.worktrees
-            .launcher
-            .confirm(next, operation, &origin, crate::localization::Locale::EnUs)
-            .is_none()
-    );
+    assert_eq!(opened.addressed, addressed);
     assert!(
         !ui.worktrees
             .launcher
             .start_settled(&created.operation_id, Ok(old_outcome.unwrap()))
     );
-    assert_eq!(ui.worktrees.launcher.notice(), WorktreeNotice::Pending);
+    assert_eq!(
+        ui.worktrees.launcher.notice(),
+        WorktreeNotice::Pending(WorktreeWork::Opening)
+    );
 }
 
 #[test]
@@ -325,8 +264,7 @@ fn worktree_entry_waits_for_inflight_publication_refresh_then_enters_exact_conte
 
 #[test]
 fn a_retained_entry_owner_prevents_success_replacement_from_both_routes() {
-    use crate::workbench_state::worktree_launch::addressed;
-    let (mut ui, created, snapshot) = case_with_mode(WorktreeMode::Create);
+    let (mut ui, created, snapshot) = case();
     ui.begin_worktree_entry(Some(snapshot.clone()));
     assert!(ui.worktrees.entry.is_some());
     let state = ui.state.as_mut().unwrap();
@@ -338,21 +276,8 @@ fn a_retained_entry_owner_prevents_success_replacement_from_both_routes() {
         },
     );
     state.apply_prepared_refresh(refresh, ui.clock.now());
-    let origin = state.worktree_origin().unwrap();
-    let addressed = addressed::AddressedWorktreeSource::capture(
-        &snapshot,
-        &addressed::SidebarWorktreeTarget::Project(
-            snapshot.navigation.projects[0].project_id.clone(),
-        ),
-    )
-    .unwrap();
-    let sidebar = addressed::SidebarDiscovery {
-        addressed,
-        observed: Some(WorkbenchDirectoryPath::parse("C:/repo").unwrap()),
-        source: created.source.clone(),
-        discovery: created.discovery.clone(),
-    };
-    assert!(sidebar.valid(origin.cache.canonical_snapshot()));
+    let beside = WorkbenchWorkspaceId::parse(&format!("{:032x}", 281)).unwrap();
+    let addressed = AddressedWorktreeSource::capture(&snapshot, &beside).unwrap();
     // Keep the coordinator's entry owner independently of the launcher's known
     // success projection; the coordinator must not infer entryNone from notice.
     ui.worktrees.launcher.entry_started();
@@ -360,14 +285,14 @@ fn a_retained_entry_owner_prevents_success_replacement_from_both_routes() {
     assert!(ui.worktrees.launcher.hidden_opened_result());
     assert!(
         !ui.worktrees
-            .open_sidebar(origin.clone(), sidebar.clone(), None)
+            .open_new_branch(&snapshot, addressed.clone(), None)
     );
     assert_eq!(
         ui.worktrees.launcher.operation().unwrap().plan.operation_id,
         created.operation_id
     );
     assert_eq!(
-        ui.request_worktree(WorktreeMode::Create),
+        ui.request_worktree(None, None),
         crate::client_view::ClientActionDisposition::DismissNavigator
     );
     assert_eq!(
@@ -378,7 +303,7 @@ fn a_retained_entry_owner_prevents_success_replacement_from_both_routes() {
     assert!(ui.mailbox.as_ref().unwrap().try_recv().unwrap().is_none());
     ui.worktrees.launcher.dismiss();
     ui.worktrees.entry = None;
-    assert!(ui.worktrees.open_sidebar(origin, sidebar, None));
+    assert!(ui.worktrees.open_new_branch(&snapshot, addressed, None));
     assert!(ui.worktrees.launcher.operation().is_none());
 }
 
@@ -388,7 +313,7 @@ fn a_settled_opened_result_states_its_notice_for_the_transient_lifetime_only() {
         Arc,
         atomic::{AtomicU64, Ordering},
     };
-    let (mut ui, _, _) = case_with_mode(WorktreeMode::Create);
+    let (mut ui, _, _) = case();
     let elapsed = Arc::new(AtomicU64::new(0));
     ui.clock = crate::time::TestClock::new(Arc::clone(&elapsed)).clock();
     ui.worktrees.launcher.entry_started();
@@ -463,17 +388,48 @@ fn worktree_entry_small_draw_during_refresh_cancels_focus_and_keeps_canonical_re
 }
 
 #[test]
-fn worktree_entry_matches_server_directory_spelling_without_relaxing_worker_or_path() {
+fn worktree_entry_matches_server_directory_spelling_without_relaxing_the_path() {
     let (ui, _, mut snapshot) = case();
     snapshot.navigation.directories[0].path = WorkbenchDirectoryPath::parse(r"c:\REPO\").unwrap();
     let op = ui.worktrees.launcher.operation().unwrap();
     assert!(entry(op, &snapshot, ui.clock.now()).is_some());
     snapshot.navigation.directories[0].path = WorkbenchDirectoryPath::parse("C:/foreign").unwrap();
     assert!(entry(op, &snapshot, ui.clock.now()).is_none());
-    snapshot.navigation.directories[0].path = WorkbenchDirectoryPath::parse("C:/repo").unwrap();
-    snapshot.navigation.directories[0].worker_id =
-        orchbee_workbench_protocol::WorkerId::parse(&format!("{:032x}", 9999)).unwrap();
-    assert!(entry(op, &snapshot, ui.clock.now()).is_none());
+}
+
+#[test]
+fn worktree_entry_accepts_the_folder_that_holds_all_the_worktrees_or_one_of_them() {
+    let (ui, _, mut snapshot) = case();
+    let mut op = ui.worktrees.launcher.operation().unwrap().clone();
+    let Some(WorkbenchWorktreeOutcome::Available { status, .. }) = &mut op.outcome else {
+        panic!("one opened receipt");
+    };
+    let WorktreeOperationStatus::Opened {
+        checkout, members, ..
+    } = status.as_mut()
+    else {
+        panic!("one opened receipt");
+    };
+    *members = ["C:/trees/one/api", "C:/trees/one/web"]
+        .map(|path| WorktreeCheckoutFacts {
+            path: WorkbenchDirectoryPath::parse(path).unwrap(),
+            ..checkout.clone()
+        })
+        .to_vec();
+    *checkout = members[0].clone();
+    for (directory, entered) in [
+        ("C:/trees/one", true),
+        ("C:/trees/one/web", true),
+        ("C:/trees/one/docs", false),
+        ("C:/trees/on", false),
+    ] {
+        snapshot.navigation.directories[0].path = WorkbenchDirectoryPath::parse(directory).unwrap();
+        assert_eq!(
+            entry(&op, &snapshot, ui.clock.now()).is_some(),
+            entered,
+            "{directory}"
+        );
+    }
 }
 
 #[test]
@@ -485,9 +441,6 @@ fn worktree_entry_accepts_a_workspace_whose_first_terminal_stands_at_the_checkou
     let workspace = snapshot.navigation.workspaces.last_mut().unwrap();
     workspace.terminal_directory = Some(WorkbenchDirectoryPath::parse(r"c:\REPO\").unwrap());
     assert!(entry(op, &snapshot, ui.clock.now()).is_some());
-    snapshot.navigation.directories[0].worker_id =
-        orchbee_workbench_protocol::WorkerId::parse(&format!("{:032x}", 9999)).unwrap();
-    assert!(entry(op, &snapshot, ui.clock.now()).is_none());
 }
 
 fn publish_snapshot(
@@ -829,7 +782,7 @@ fn worktree_entry_current_context_child_uses_existing_primary_presentation_switc
         custom_label: None,
         binding: Some(PresentationBinding {
             terminal_id: TerminalId::parse(&format!("{:032x}", 9901)).unwrap(),
-            worker_id: op.plan.discovery.worker.clone(),
+            worker_id: worker(),
         }),
         launch_failure: None,
         agent_draft: None,

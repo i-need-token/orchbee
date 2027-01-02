@@ -15,7 +15,7 @@ use super::controls::{
     render_action,
 };
 use crate::tui_hit_map::{
-    HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer,
+    HitLayer, HitMapBuilder, InteractionSpec, InteractionTarget, ProjectedPointer,
 };
 use crate::tui_theme::{Role, Theme};
 
@@ -100,10 +100,11 @@ pub(super) fn paint_action(
     if hit.is_empty() || frame.area().intersection(hit) != hit {
         return None;
     }
+    let contract = target.fixed_contract();
     let interaction = if enabled {
-        InteractionSpec::enabled(PrimaryContract::ActivateOnRelease)
+        InteractionSpec::enabled(contract)
     } else {
-        InteractionSpec::disabled(PrimaryContract::ActivateOnRelease)
+        InteractionSpec::disabled(contract)
     };
     let pointer = hits.as_deref().map_or(PointerPresentation::Rest, |hits| {
         pointer_presentation(hits.projected_pointer(layer, hit, hit, &target, interaction))

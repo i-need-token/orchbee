@@ -1,54 +1,48 @@
-//! The removal of a sidebar Workspace's linked checkout.
+//! The question before a Workspace closes with its worktrees, and the removal it confirms.
 
-use super::super::{Launcher, Origin, Plan, WorktreeMode, WorktreeSource, addressed};
-use super::{confirm, discovery, path};
-use crate::workbench_projection::project_preferred_workspace;
-use crate::workbench_state::test_support::ready_with_cache;
+use super::super::addressed::{self, AddressedWorktreeSource};
+use super::super::{Launcher, Origin, Plan, Survey};
+use super::{confirm, origin, path};
 use orchbee_workbench_protocol::{
-    WorkbenchLabel, WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeGitEffect,
-    WorktreeGitError, WorktreeGitStage, WorktreeOperationFailure, WorktreeOperationStatus,
-    WorktreeProgress, WorktreeWorkspaceAssociation, WorktreeWorkspaceDisposition,
+    SurveyedRepository, WorkbenchWorktreeOutcome, WorktreeGitEffect, WorktreeGitError,
+    WorktreeGitStage, WorktreeOperationFailure, WorktreeOperationStatus, WorktreeProgress,
+    WorktreeWorkspaceDisposition,
 };
 
-/// A launcher removing the linked checkout of the sidebar's second Workspace, with the origin and
-/// discovery it was opened from.
-pub(crate) fn fixture() -> (Launcher, Origin, addressed::SidebarDiscovery) {
-    let mut snapshot = addressed::test_support::fixture();
-    snapshot.navigation.directories[0].path = path("C:/trees/猫");
-    snapshot.navigation.workspaces[1].label = "Task 猫".into();
-    let state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
-    let origin = state.worktree_origin().unwrap();
-    let workspace = &snapshot.navigation.workspaces[1];
-    let addressed = addressed::AddressedWorktreeSource::capture(
-        &snapshot,
-        &addressed::SidebarWorktreeTarget::Workspace(workspace.workspace_id.clone()),
-    )
-    .unwrap();
-    let mut discovery = discovery();
-    discovery.worker = addressed.primary.as_ref().unwrap().worker_id().clone();
-    discovery.source.workspace_id = Some(workspace.workspace_id.clone());
-    discovery.entries[1]
-        .workspaces
-        .push(WorktreeWorkspaceAssociation {
-            workspace_id: workspace.workspace_id.clone(),
-            project_id: workspace.project_id.clone(),
-            label: WorkbenchLabel::parse(&workspace.label).unwrap(),
-        });
-    let sidebar = addressed::SidebarDiscovery {
-        addressed,
-        observed: Some(path("C:/repo")),
-        source: WorktreeSource::WorkspaceDirectory {
-            workspace_id: workspace.workspace_id.clone(),
-            path: path("C:/repo"),
-        },
-        discovery,
-    };
-    assert!(sidebar.valid(&snapshot));
-    let mut launcher = Launcher::default();
-    assert!(launcher.open_sidebar(origin.clone(), sidebar.clone(), WorktreeMode::Remove, None));
-    (launcher, origin, sidebar)
+/// The question over the Workspace `Task 猫`, whose folder is the linked checkout `C:/trees/猫`,
+/// with the Client's view and what the Server found there.
+pub(crate) fn fixture() -> (Launcher, Origin, Survey) {
+    let mut cat = super::cat_repository();
+    cat.checkout = Some(path("C:/trees/猫"));
+    asked("C:/trees/猫", vec![cat])
 }
-/// The confirmed plan that removes the linked checkout of the sidebar's second Workspace.
+/// The question over that Workspace whose folder `C:/trees/feature` holds a worktree of `api` and
+/// one of `web`, both on `feature`.
+#[cfg(test)]
+pub(crate) fn several() -> (Launcher, Origin, Survey) {
+    let repositories = ["api", "web"]
+        .map(|name| {
+            let worktree = format!("C:/trees/feature/{name}");
+            let mut repository =
+                super::repository(&format!("C:/code/{name}"), &[(&worktree, "feature")]);
+            repository.checkout = Some(path(&worktree));
+            repository
+        })
+        .to_vec();
+    asked("C:/trees/feature", repositories)
+}
+fn asked(directory: &str, repositories: Vec<SurveyedRepository>) -> (Launcher, Origin, Survey) {
+    let mut snapshot = addressed::test_support::fixture();
+    snapshot.navigation.directories[0].path = path(directory);
+    snapshot.navigation.workspaces[1].label = "Task 猫".into();
+    let workspace = addressed::test_support::workspace(80);
+    let addressed = AddressedWorktreeSource::capture(&snapshot, &workspace).unwrap();
+    let survey = Survey::found(addressed, None, repositories).unwrap();
+    let mut launcher = Launcher::default();
+    assert!(launcher.ask_removal(&snapshot, &survey));
+    (launcher, origin(&snapshot), survey)
+}
+/// The confirmed plan that closes the Workspace `Task 猫` and removes its checkout.
 pub fn plan() -> Plan {
     let (mut launcher, origin, _) = fixture();
     confirm(&mut launcher, &origin).unwrap()
@@ -69,10 +63,11 @@ pub fn failure(attempt: u32, resumable: bool) -> WorkbenchWorktreeOutcome {
                 path: Some(path("C:/trees/猫")),
                 checkout: None,
                 workspace: WorktreeWorkspaceDisposition::Open {
-                    workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
+                    workspace_id: addressed::test_support::workspace(80),
                 },
                 git_effect: WorktreeGitEffect::None,
                 files: None,
+                repository: None,
                 restoration: None,
             },
             resumable,

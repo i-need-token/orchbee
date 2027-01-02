@@ -286,7 +286,7 @@ after a restart without a hook:
 A picker start in a new Tab, split or Worktree types nothing, nor does a CLI start in a new Tab,
 split or child terminal without arguments. The Client sends the ordinary
 `tab.create`, or the split keys' `panel.split` of the focused Panel, with `options.agentStart`, or
-the New Worktree form's create with `agentStart`, the provider's canonical id from the closed
+the worktree form's create with `agentStart`, the provider's canonical id from the closed
 startable Agent catalog; no request carries command text. A Worktree create hands the id to the
 launch of its new Workspace's first shell; a reused Workspace starts nothing. The Server resolves the catalog's command name and fixed arguments,
 adds a fresh launch-time conversation id where the provider takes one, and attaches the command to

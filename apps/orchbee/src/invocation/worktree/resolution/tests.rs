@@ -5,7 +5,11 @@ fn parse(words: &[&str]) -> Request {
     parse_request(words.iter().map(OsString::from)).unwrap()
 }
 
-fn start_operand<P>(command: &WorktreeCommand<P>, source: bool) -> &P {
+fn unasked(_: &WorkbenchDirectoryPath) -> bool {
+    panic!("only a repository with a base asks whether a folder is there")
+}
+
+fn start_operand<P, R>(command: &WorktreeCommand<P, R>, source: bool) -> &P {
     let WorktreeCommand::Start(command) = command else {
         panic!("start command")
     };
@@ -46,6 +50,7 @@ fn all_four_path_slots_retain_spelling_and_resolve_only_needed_execution_context
                     assert_eq!(command.cwd.as_ref().unwrap().as_str(), operand);
                     let resolved = command
                         .into_resolved(
+                            UsageContext::Path("worktree list"),
                             format,
                             UserPathGrammar::Windows,
                             environment,
@@ -62,6 +67,7 @@ fn all_four_path_slots_retain_spelling_and_resolve_only_needed_execution_context
                             UserPathGrammar::Windows,
                             environment,
                             current_directory,
+                            unasked,
                         )
                         .unwrap();
                     assert_eq!(
@@ -107,6 +113,7 @@ fn resolution_preserves_launch_selection_identity_geometry_and_wait_policy() {
             UserPathGrammar::Windows,
             |_| Some(OsString::from(r"E:\home")),
             || Ok(PathBuf::from(r"D:\executor")),
+            unasked,
         )
         .unwrap();
     let WorktreeCommand::Start(after) = resolved else {
@@ -124,7 +131,7 @@ fn resolution_preserves_launch_selection_identity_geometry_and_wait_policy() {
     assert_eq!(after.timeout_ms, before.timeout_ms);
     assert_eq!(after.cwd.as_ref().unwrap().as_str(), r"D:\executor\source");
     assert!(
-        matches!(&after.kind, WorktreeStartKind::Create { branch: Some(branch), base: Some(base), path: Some(path) }
+        matches!(&after.kind, WorktreeStartKind::Create { branch: Some(branch), base: Some(base), path: Some(path), .. }
         if branch.as_str() == "feature" && base.as_str() == "HEAD~2" && path.as_str() == r"E:\home\target")
     );
 }
@@ -154,6 +161,7 @@ fn commands_without_explicit_paths_never_read_path_context() {
                 UserPathGrammar::Windows,
                 |_| panic!("no home operand"),
                 || panic!("no relative operand"),
+                unasked,
             )
             .unwrap();
         assert_eq!(format!("{resolved:?}"), before);
@@ -170,6 +178,7 @@ fn commands_without_explicit_paths_never_read_path_context() {
     let before = format!("{command:?}");
     let resolved = command
         .into_resolved(
+            UsageContext::Path("worktree list"),
             format,
             UserPathGrammar::Windows,
             |_| panic!("no home operand"),
@@ -202,6 +211,7 @@ fn target_context_failure_precedes_source_context_and_redacts_environment() {
                     assert_eq!(target, "relative");
                     Err(std::io::ErrorKind::NotFound.into())
                 },
+                unasked,
             )
             .unwrap_err();
         assert!(matches!(failure.usage, Some(UsageReason::InvalidValue {
@@ -229,10 +239,16 @@ fn every_path_slot_preserves_usage_context_format_and_input_vs_context_failure()
                 }
                 let failure = match parse(&words) {
                     Request::Worktree { command, .. } => command
-                        .into_resolved(format, UserPathGrammar::Windows, environment, cwd)
+                        .into_resolved(format, UserPathGrammar::Windows, environment, cwd, unasked)
                         .unwrap_err(),
                     Request::WorktreeQuery { command, .. } => command
-                        .into_resolved(format, UserPathGrammar::Windows, environment, cwd)
+                        .into_resolved(
+                            UsageContext::Path(context),
+                            format,
+                            UserPathGrammar::Windows,
+                            environment,
+                            cwd,
+                        )
                         .unwrap_err(),
                     _ => panic!("Worktree request"),
                 };
@@ -259,5 +275,101 @@ fn every_path_slot_preserves_usage_context_format_and_input_vs_context_failure()
                 }
             }
         }
+    }
+}
+
+fn repositories(
+    grammar: UserPathGrammar,
+    words: &[&str],
+) -> Result<Vec<WorktreeRepository>, ParseFailure> {
+    let (home, cwd) = match grammar {
+        UserPathGrammar::Windows => (r"E:\home", r"D:\work"),
+        UserPathGrammar::Posix => ("/home/me", "/work"),
+    };
+    let mut line = vec!["worktree", "create"];
+    line.extend(words.iter().flat_map(|word| ["--repository", word]));
+    let Request::Worktree { command, format } = parse(&line) else {
+        panic!("start")
+    };
+    let resolved = command.into_resolved(
+        format,
+        grammar,
+        |_| Some(OsString::from(home)),
+        || Ok(PathBuf::from(cwd)),
+        |folder| folder.as_str() == "/work/odd:name",
+    )?;
+    let WorktreeCommand::Start(command) = resolved else {
+        panic!("start")
+    };
+    let WorktreeStartKind::Create { repositories, .. } = command.kind else {
+        panic!("create")
+    };
+    Ok(repositories)
+}
+
+#[test]
+fn a_repository_operand_is_a_name_or_a_path_and_its_base_follows_the_last_colon() {
+    let name = |name: &str| WorktreeRepositoryPlace::Name(name.to_owned());
+    let folder =
+        |path| WorktreeRepositoryPlace::Folder(WorkbenchDirectoryPath::parse(path).unwrap());
+    let (windows, posix) = (UserPathGrammar::Windows, UserPathGrammar::Posix);
+    for (grammar, operand, place, base) in [
+        (windows, "shop", name("shop"), None),
+        (windows, "shop:main", name("shop"), Some("main")),
+        (windows, "shop:feat/login", name("shop"), Some("feat/login")),
+        (windows, r"C:\code\shop", folder(r"C:\code\shop"), None),
+        (windows, "C:/code/shop", folder("C:/code/shop"), None),
+        (
+            windows,
+            r"C:\code\shop:v1.2",
+            folder(r"C:\code\shop"),
+            Some("v1.2"),
+        ),
+        (
+            windows,
+            "./shop:main",
+            folder(r"D:\work\shop"),
+            Some("main"),
+        ),
+        (windows, ".:main", folder(r"D:\work"), Some("main")),
+        (windows, "~/shop", folder(r"E:\home\shop"), None),
+        (posix, "./odd:name", folder("/work/odd:name"), None),
+        (posix, "./odd:main", folder("/work/odd"), Some("main")),
+    ] {
+        let resolved = repositories(grammar, &[operand]).unwrap();
+        let [repository] = resolved.as_slice() else {
+            panic!("one repository")
+        };
+        assert_eq!(repository.place, place, "{operand}");
+        assert_eq!(
+            repository.base.as_ref().map(WorktreeReference::as_str),
+            base,
+            "{operand}"
+        );
+    }
+}
+
+#[test]
+fn a_repository_operand_without_a_place_or_base_or_given_twice_is_refused() {
+    for (operands, refused, expected) in [
+        (vec![":main"], ":main", ExpectedValue::WorktreeRepository),
+        (vec!["shop:"], "shop:", ExpectedValue::WorktreeRepository),
+        (
+            vec!["shop:-x"],
+            "shop:-x",
+            ExpectedValue::WorktreeRepository,
+        ),
+        (
+            vec!["shop:main", "shop:dev"],
+            "shop:dev",
+            ExpectedValue::WorktreeRepositories,
+        ),
+    ] {
+        let failure = repositories(UserPathGrammar::Windows, &operands).unwrap_err();
+        assert!(matches!(
+            failure.usage,
+            Some(UsageReason::InvalidValue { option: "--repository", value, expected: found, .. })
+            if value == refused && found == expected
+        ));
     }
 }

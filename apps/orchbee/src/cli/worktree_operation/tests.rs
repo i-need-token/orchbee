@@ -19,6 +19,7 @@ fn command(words: &[&str]) -> WorktreeCommand {
             orchbee_local_runtime::UserPathGrammar::Windows,
             |_| panic!("absolute test operand"),
             || panic!("absolute test operand"),
+            |_| panic!("no repository operand"),
         )
         .unwrap()
 }
@@ -41,6 +42,14 @@ fn grammar_rejects_destructive_or_conflicting_intents_before_runtime_access() {
     for words in [
         vec!["worktree", "remove", "--workspace=work"],
         vec!["worktree", "remove", "--confirm"],
+        vec!["worktree", "remove", "--path=C:/trees/old"],
+        vec![
+            "worktree",
+            "remove",
+            "--workspace=work",
+            "--path=C:/trees/old",
+            "--confirm",
+        ],
         vec!["worktree", "create", "--confirm"],
         vec!["worktree", "create", "--workspace=work", "--cwd=C:/repo"],
         vec!["worktree", "open"],
@@ -88,6 +97,23 @@ fn grammar_rejects_destructive_or_conflicting_intents_before_runtime_access() {
     assert_eq!(create.operation_id.unwrap().as_str(), id(1));
 }
 
+/// The Project and intent of a create whose source its own options name.
+fn sourced(
+    command: &WorktreeStartCommand,
+    snapshot: &Snapshot,
+) -> (Option<WorkbenchProjectId>, WorktreeIntent) {
+    let (project, source) = crate::cli::worktree_source::resolve(
+        &command.project,
+        &command.workspace,
+        &command.cwd,
+        snapshot,
+        || panic!("explicit source must not read cwd"),
+    )
+    .unwrap();
+    let intent = selection::intent(command, source, vec![]).unwrap();
+    (project, intent)
+}
+
 #[test]
 fn canonical_workspace_source_keeps_identity_and_directory_source_has_optional_project() {
     for grouped in [true, false] {
@@ -96,10 +122,7 @@ fn canonical_workspace_source_keeps_identity_and_directory_source_has_optional_p
             snapshot.navigation.workspaces[1].project_id = None;
         }
         let explicit = start(&["worktree", "create", "--workspace=work"]);
-        let (project, intent) = selection::intent(&explicit, &snapshot, || {
-            panic!("explicit source must not read cwd")
-        })
-        .unwrap();
+        let (project, intent) = sourced(&explicit, &snapshot);
         assert_eq!(project, None);
         assert!(
             matches!(intent, WorktreeIntent::Create { source: WorktreeSource::Workspace { workspace_id }, .. } if workspace_id.as_str() == id(4))
@@ -118,10 +141,7 @@ fn canonical_workspace_source_keeps_identity_and_directory_source_has_optional_p
         ),
     ] {
         let explicit = start(&words);
-        let (project, intent) = selection::intent(&explicit, &snapshot, || {
-            panic!("explicit source must not read cwd")
-        })
-        .unwrap();
+        let (project, intent) = sourced(&explicit, &snapshot);
         assert_eq!(
             project.as_ref().map(|project| project.to_string()),
             expected
@@ -133,11 +153,9 @@ fn canonical_workspace_source_keeps_identity_and_directory_source_has_optional_p
 }
 
 fn answer(status: WorktreeOperationStatus) -> Answer {
-    Answer {
-        operation_id: WorkbenchRequestId::parse(&id(12)).unwrap(),
-        wait: None,
-        post_open: None,
-        observation: Observation::Server {
+    Answer::new(
+        WorkbenchRequestId::parse(&id(12)).unwrap(),
+        Observation::Server {
             reply: WorkbenchWorktreeResult {
                 protocol_version: ProtocolVersion,
                 request_id: WorkbenchRequestId::parse(&id(13)).unwrap(),
@@ -149,7 +167,7 @@ fn answer(status: WorktreeOperationStatus) -> Answer {
                 },
             },
         },
-    }
+    )
 }
 
 #[test]
@@ -172,6 +190,7 @@ fn partial_git_failure_keeps_closed_truth_escapes_diagnostics_and_matches_schema
                 workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
                 close_request_id: WorkbenchRequestId::parse(&id(15)).unwrap(),
             },
+            repository: None,
         },
     };
     let output = emit(
@@ -199,7 +218,7 @@ fn partial_git_failure_keeps_closed_truth_escapes_diagnostics_and_matches_schema
         .unwrap();
         assert!(!text.contains('\u{1b}'));
         assert!(text.contains("--generation 2 --confirm"));
-        assert!(text.contains("C:/trees/work"));
+        assert!(text.contains(&crate::native_path::display("C:/trees/work")));
     }
     let mut retained = answer(status);
     retained.wait = Some(Wait::TransportLost);
@@ -225,6 +244,7 @@ fn counted_files_and_a_file_in_use_match_the_schema() {
         workspace: WorktreeWorkspaceDisposition::Open {
             workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
         },
+        repository: None,
     };
     let held = |path: Option<&str>, program: Option<&str>| WorktreeOperationStatus::Failed {
         reason: WorktreeOperationFailure::FileInUse {
@@ -249,7 +269,7 @@ fn counted_files_and_a_file_in_use_match_the_schema() {
     ] {
         let answer = answer(status);
         assert_eq!(answer.exit_code(), exit);
-        let text = CliText::new(Locale::EnUs).cli_worktree_result(&answer.document());
+        let text = answer.text(Locale::EnUs);
         assert!(words.iter().all(|word| text.contains(word)), "{text}");
         let output = emit(None, answer, OutputFormat::Json, Locale::EnUs);
         let document = serde_json::from_slice(&output.stdout).unwrap();
@@ -279,6 +299,7 @@ fn opening_a_workspace_does_not_turn_a_failed_terminal_launch_into_success() {
             workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
             reused: false,
             terminal_outcome: Some(terminal_outcome),
+            members: vec![],
         });
         assert_eq!(opened.exit_code(), expected);
         assert_eq!(
@@ -287,10 +308,10 @@ fn opening_a_workspace_does_not_turn_a_failed_terminal_launch_into_success() {
         );
         // Only an invocation that asked to focus a TUI reports its focus stage.
         for locale in [Locale::EnUs, Locale::ZhCn] {
-            let unfocused = CliText::new(locale).cli_worktree_result(&opened.document());
+            let unfocused = opened.text(locale);
             let mut focused = opened.document();
             focused["postOpen"] = post_open::Receipt::new().document();
-            let focused = CliText::new(locale).cli_worktree_result(&focused);
+            let focused = CliText::new(locale).cli_worktree_result(&focused, None);
             assert!(
                 focused.len() > unfocused.len() && focused.starts_with(&unfocused),
                 "{unfocused}"
@@ -325,6 +346,7 @@ fn restoration_receipt_has_localized_counts_without_losing_git_failure() {
                 unknown: 1,
                 failure: Some(WorktreeOperationFailure::WorkerUnavailable {}),
             }),
+            repository: None,
         },
     };
     let output = emit(
@@ -370,5 +392,50 @@ fn restoration_receipt_has_localized_counts_without_losing_git_failure() {
             !text.contains("--generation"),
             "unknown launch has no Resume recommendation"
         );
+    }
+}
+
+/// The schema is kept by hand beside the protocol's types.
+#[test]
+fn a_removal_of_several_ends_as_its_worst_branch_and_names_every_worktree() {
+    use WorktreeBranchOutcome::{Deleted, Failed, Moved, Unknown};
+    let schema: Value =
+        serde_json::from_str(include_str!("../schemas/orchbee.worktree.operation.json")).unwrap();
+    let schema = jsonschema::draft202012::new(&schema).unwrap();
+    let refused = || Failed {
+        diagnostics: b"error: cannot lock ref".to_vec(),
+    };
+    for (branches, exit) in [
+        ([None, Some(Deleted {})], 0),
+        ([Some(Moved {}), Some(Deleted {})], 3),
+        ([Some(Deleted {}), Some(refused())], 3),
+        ([Some(Unknown {}), Some(refused())], 8),
+    ] {
+        let mut members = vec![];
+        for (path, branch) in ["C:/trees/login/shop", "C:/trees/login/api"]
+            .into_iter()
+            .zip(branches)
+        {
+            members.push(WorktreeMemberRemoval {
+                path: WorkbenchDirectoryPath::parse(path).unwrap(),
+                branch,
+            });
+        }
+        let removed = answer(WorktreeOperationStatus::Removed {
+            path: WorkbenchDirectoryPath::parse("C:/trees/login").unwrap(),
+            workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
+            branch: None,
+            members,
+            folder_kept: true,
+        });
+        assert_eq!(removed.exit_code(), exit);
+        let text = removed.text(Locale::EnUs);
+        for path in ["C:/trees/login/shop", "C:/trees/login/api"] {
+            assert!(text.contains(&crate::native_path::display(path)), "{text}");
+        }
+        let output = emit(None, removed, OutputFormat::Json, Locale::EnUs);
+        assert_eq!(output.status, exit);
+        let document = serde_json::from_slice(&output.stdout).unwrap();
+        schema.validate(&document).unwrap();
     }
 }

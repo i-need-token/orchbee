@@ -135,7 +135,7 @@ mod worktree_launch;
 pub(crate) use workspace_close::WorkspaceCloseStatus;
 pub use workspace_close::WorkspaceCloseToken;
 pub(crate) use workspace_setup::{LocationLabelTarget, SetupStatus, SetupToken};
-pub(crate) use worktree_launch::{WorktreeMode, WorktreeNotice, WorktreeToken};
+pub(crate) use worktree_launch::{WorktreeNotice, WorktreeToken};
 mod copy_mode;
 mod find_bar;
 mod projection_resync;
@@ -2170,7 +2170,8 @@ impl WorkbenchClientUi {
             .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
             .chain(self.find_wake())
-            .chain(self.worktrees.facts_wake(self.clock.now()))
+            .chain(self.worktrees.reads_wake(self.clock.now()))
+            .chain(self.menus.typed_wake())
             .chain(self.image_pastes.wake(self.clock.now()))
             .min()
             .map(|at| at.saturating_duration_since(self.clock.now()))
@@ -4082,8 +4083,8 @@ impl WorkbenchClientUi {
             | ClientAction::OpenNotificationTarget
             | ClientAction::AgentConfirmations
             | ClientAction::Update => ClientActionDisposition::KeepNavigator,
-            ClientAction::RequestWorktreeCreate => self.request_worktree(WorktreeMode::Create),
-            ClientAction::RequestWorktreeOpen => self.request_worktree(WorktreeMode::Open),
+            ClientAction::RequestWorktreeCreate => self.request_worktree(None, None),
+            ClientAction::RequestWorktreeOpen => self.request_branches(),
             ClientAction::RequestQuickWorkspace | ClientAction::RequestWorkspaceCreate => {
                 if self.request_quick_workspace() {
                     ClientActionDisposition::LayoutChanged

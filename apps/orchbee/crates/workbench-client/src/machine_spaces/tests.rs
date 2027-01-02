@@ -111,6 +111,7 @@ fn peer(bad: u8, git_count: Arc<AtomicUsize>) -> io::Result<FakeServer> {
                                 behind: 1,
                             }),
                             changes: None,
+                            repositories: vec![],
                         },
                     };
                     write_workbench_response(

@@ -91,6 +91,12 @@ pub(crate) enum ExpectedValue {
     OutputFilePath,
     ClientId,
     WorktreeReference,
+    /// One `--repository` of `worktree create`: a name or a folder, and the base after a `:`.
+    WorktreeRepository,
+    /// How many `--repository` options one `worktree create` takes.
+    WorktreeRepositories,
+    /// The `--match` of `repository list`: a part of a branch's name.
+    BranchText,
     /// A request or operation ID operand: nonzero 32-character lowercase hexadecimal.
     OperationId,
     Format,

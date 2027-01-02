@@ -4,7 +4,7 @@
 
 use super::{Driver, WORKER_REPLACEMENT_BUDGET, absolute};
 use crate::worker_obcn_carrier::{
-    WorkerOperationRequest, WorkerOperationResult, WorkerRequestHandle,
+    WorkerOperationRequest, WorkerOperationResult, WorkerRequestError, WorkerRequestHandle,
 };
 use orchbee_capability_node_protocol::{
     OperationId, WorkerGeneration, WorkerId, WorktreeCheckout, WorktreeMutation,
@@ -15,8 +15,7 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorktreeCheckoutFacts, WorktreeFileCount, WorktreeGitEffect,
-    WorktreeGitError, WorktreeGitStage, WorktreeIntent, WorktreeOperationFailure as Failure,
-    WorktreeReference,
+    WorktreeGitError, WorktreeGitStage, WorktreeOperationFailure as Failure, WorktreeReference,
 };
 use std::{
     sync::atomic::Ordering,
@@ -98,7 +97,7 @@ impl Driver<'_> {
     pub(super) fn job(&mut self, mutation: WorktreeMutation) -> Result<Completion, Failure> {
         let source = match &self.plan.progress.checkout {
             // The checkout itself may be gone in part.
-            Some(checkout) if matches!(self.plan.intent, WorktreeIntent::Remove { .. }) => {
+            Some(checkout) if self.plan.intent.removal().is_some() => {
                 checkout.repository_root.clone()
             }
             _ => self.plan.source.path.clone(),
@@ -107,7 +106,7 @@ impl Driver<'_> {
     }
 
     /// Runs `mutation` in the repository that Git finds from `source`.
-    fn job_from(
+    pub(super) fn job_from(
         &mut self,
         source: &WorkbenchDirectoryPath,
         mutation: WorktreeMutation,
@@ -118,17 +117,7 @@ impl Driver<'_> {
             mutation,
             WorktreeMutation::Create { .. } | WorktreeMutation::Remove { .. }
         );
-        let trust = match &self.plan.intent {
-            WorktreeIntent::Create {
-                trust_repository, ..
-            }
-            | WorktreeIntent::Open {
-                trust_repository, ..
-            }
-            | WorktreeIntent::Remove {
-                trust_repository, ..
-            } => *trust_repository,
-        };
+        let trust = self.plan.intent.trusts_repository();
         let intent = WorktreeMutationIntent::new(absolute(source)?, trust, mutation)
             .map_err(|_| Failure::Internal {})?;
         let began = Instant::now();
@@ -172,15 +161,20 @@ impl Driver<'_> {
             } else {
                 exchange(handle, Action::Poll { job_id }, None)
             };
-            let Some(outcome) = outcome? else {
-                self.worker()?;
-                if answered.elapsed() >= UNANSWERED_BUDGET {
-                    let _unanswered_too = exchange(handle, Action::Cancel { job_id }, None);
-                    return Err(Failure::TransportUnknown {});
+            let outcome = match outcome? {
+                Answer::Outcome(outcome) => outcome,
+                // A Worker older than the request did nothing for it.
+                Answer::Declined if start => return Err(Failure::Unsupported {}),
+                Answer::Declined | Answer::None => {
+                    self.worker()?;
+                    if answered.elapsed() >= UNANSWERED_BUDGET {
+                        let _unanswered_too = exchange(handle, Action::Cancel { job_id }, None);
+                        return Err(Failure::TransportUnknown {});
+                    }
+                    start = false;
+                    thread::sleep(SLOW_POLL);
+                    continue;
                 }
-                start = false;
-                thread::sleep(SLOW_POLL);
-                continue;
             };
             answered = Instant::now();
             match outcome {
@@ -231,22 +225,21 @@ impl Driver<'_> {
         }
     }
 
-    /// What a removal would meet, asked from inside the checkout and, where nothing answers there
-    /// any more, from the folders its repository may be found from.
-    pub(super) fn inspect_removal(&mut self) -> Result<WorktreeCheckoutFacts, Failure> {
-        let path = self
-            .plan
-            .progress
-            .path
-            .clone()
-            .ok_or(Failure::Internal {})?;
+    /// What the removal of the worktree at `path` would meet, asked from inside the checkout and,
+    /// where nothing answers there any more, from the folders its repository may be found from.
+    /// `known` is what an earlier look at it found.
+    pub(super) fn inspect_removal(
+        &mut self,
+        path: &WorkbenchDirectoryPath,
+        known: Option<WorktreeCheckoutFacts>,
+    ) -> Result<WorktreeCheckoutFacts, Failure> {
         let inspect = || {
             Ok::<_, Failure>(WorktreeMutation::InspectRemove {
-                path: absolute(&path)?,
+                path: absolute(path)?,
             })
         };
-        if let Some(known) = self.plan.progress.checkout.clone() {
-            return match self.job(inspect()?)? {
+        if let Some(known) = known {
+            return match self.job_from(&known.repository_root, inspect()?)? {
                 // Only the Workspace and perhaps the branch are left.
                 Completion::Removed { .. } => Ok(WorktreeCheckoutFacts {
                     dirty: false,
@@ -255,7 +248,7 @@ impl Driver<'_> {
                 completion => facts(completion),
             };
         }
-        let mut sources = vec![self.plan.source.path.clone()];
+        let mut sources = vec![path.clone()];
         let mut refusal = None;
         let mut without_it = None;
         let mut next = 0;
@@ -290,7 +283,7 @@ impl Driver<'_> {
                 Err(reason) => return Err(reason),
             }
             if next == 1 {
-                sources.extend(self.neighbours()?);
+                sources.extend(self.neighbours(path)?);
             }
         }
         if let Some(source) = without_it {
@@ -298,7 +291,7 @@ impl Driver<'_> {
             // perhaps the branch are left, in the repository that was asked.
             let repository = facts(self.job_from(&source, WorktreeMutation::InspectSource)?)?;
             return Ok(WorktreeCheckoutFacts {
-                path,
+                path: path.clone(),
                 branch: None,
                 dirty: false,
                 ..repository
@@ -307,10 +300,11 @@ impl Driver<'_> {
         Err(refusal.unwrap_or(Failure::Internal {}))
     }
 
-    fn neighbours(&self) -> Result<Vec<WorkbenchDirectoryPath>, Failure> {
-        let WorktreeIntent::Remove { workspace_id, .. } = &self.plan.intent else {
-            return Err(Failure::Internal {});
-        };
+    fn neighbours(
+        &self,
+        path: &WorkbenchDirectoryPath,
+    ) -> Result<Vec<WorkbenchDirectoryPath>, Failure> {
+        let removal = self.plan.intent.removal().ok_or(Failure::Internal {})?;
         Ok(self
             .service
             .coordinator
@@ -318,7 +312,7 @@ impl Driver<'_> {
             .map_err(|_| Failure::Internal {})?
             .worktree_authority()
             .ok_or(Failure::Internal {})?
-            .worktree_neighbours(workspace_id))
+            .worktree_neighbours(removal.workspace_id, path))
     }
 
     pub(super) fn checkout_job(
@@ -329,7 +323,7 @@ impl Driver<'_> {
     }
 }
 
-fn facts(completion: Completion) -> Result<WorktreeCheckoutFacts, Failure> {
+pub(super) fn facts(completion: Completion) -> Result<WorktreeCheckoutFacts, Failure> {
     match completion {
         Completion::Checkout(checkout) => public_facts(&checkout).ok_or(Failure::Internal {}),
         Completion::Removed { .. } => Err(Failure::Git {
@@ -339,6 +333,7 @@ fn facts(completion: Completion) -> Result<WorktreeCheckoutFacts, Failure> {
             diagnostics: vec![],
         }),
         Completion::Failed(failure) => Err(git_failure(failure)),
+        Completion::CreateInspected(_) => Err(Failure::Internal {}),
     }
 }
 
@@ -363,12 +358,20 @@ fn operation() -> Result<OperationId, Failure> {
     getrandom::fill(&mut bytes).map_err(|_| Failure::Internal {})?;
     OperationId::from_bytes(bytes).map_err(|_| Failure::Internal {})
 }
-/// One request to the Worker, under `operation_id` or one of its own; none when no answer came.
+/// How the Worker answered one request.
+enum Answer {
+    Outcome(Outcome),
+    /// It did nothing for the request, as a Worker that predates it does.
+    Declined,
+    /// None came.
+    None,
+}
+/// One request to the Worker, under `operation_id` or one of its own.
 fn exchange(
     handle: &WorkerRequestHandle,
     action: Action,
     operation_id: Option<OperationId>,
-) -> Result<Option<Outcome>, Failure> {
+) -> Result<Answer, Failure> {
     let request = WorktreeMutationRequest {
         operation_id: match operation_id {
             Some(operation_id) => operation_id,
@@ -379,10 +382,13 @@ fn exchange(
         worker_generation: WorkerGeneration::new(handle.generation()),
         action,
     };
-    match handle.request(WorkerOperationRequest::WorktreeMutation(request)) {
-        Ok(WorkerOperationResult::WorktreeMutation(result)) => Ok(Some(result.outcome)),
-        _ => Ok(None),
-    }
+    Ok(
+        match handle.request(WorkerOperationRequest::WorktreeMutation(request)) {
+            Ok(WorkerOperationResult::WorktreeMutation(result)) => Answer::Outcome(result.outcome),
+            Err(WorkerRequestError::Declined) => Answer::Declined,
+            _ => Answer::None,
+        },
+    )
 }
 fn git_failure(failure: orchbee_capability_node_protocol::WorktreeMutationFailure) -> Failure {
     use orchbee_capability_node_protocol::{
@@ -397,6 +403,9 @@ fn git_failure(failure: orchbee_capability_node_protocol::WorktreeMutationFailur
         S::Mutate => Stage::Mutate,
         S::Verify => Stage::Verify,
     };
+    let named = |path: &orchbee_capability_node_protocol::AbsoluteCwd| {
+        WorkbenchDirectoryPath::parse(path.as_str()).map_err(|_| Failure::Internal {})
+    };
     let mut exit = None;
     let error = match &failure.error {
         E::InUse(entry) => {
@@ -404,6 +413,14 @@ fn git_failure(failure: orchbee_capability_node_protocol::WorktreeMutationFailur
                 path: entry.path().map(str::to_owned),
                 program: entry.program().map(str::to_owned),
             };
+        }
+        E::BranchCheckedOut(path) => {
+            return named(path)
+                .map_or_else(|failure| failure, |path| Failure::BranchCheckedOut { path });
+        }
+        E::FolderTaken(path) => {
+            return named(path)
+                .map_or_else(|failure| failure, |path| Failure::FolderTaken { path });
         }
         E::GitFailed(status) => {
             exit = *status;

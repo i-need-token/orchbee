@@ -5,11 +5,17 @@ use super::{
     command::Call,
     deletion,
     linked::{Folder, Linked},
+    removal::gone,
 };
-use crate::worktree_listing::{self, Entry};
+use crate::{
+    git_repository::canonical_path,
+    worktree_listing::{self, Entry},
+    worktree_remotes::{self, Remotes},
+};
 use orchbee_capability_node_protocol::{
-    AbsoluteCwd, GitReference, WorktreeCheckout, WorktreeCheckoutSelector,
-    WorktreeMutationError as Error, WorktreeMutationStage as Stage,
+    AbsoluteCwd, GitObjectId, GitReference, WorktreeBranchOrigin as Origin, WorktreeCheckout,
+    WorktreeCheckoutSelector, WorktreeCreateFacts, WorktreeMutationError as Error,
+    WorktreeMutationStage as Stage,
 };
 use orchbee_git_process::ENDS_WITH_OWNER;
 use std::{
@@ -31,6 +37,8 @@ pub(super) struct Creation<'a> {
     pub(super) base_optional: bool,
     /// The checkout may be there already, made by an earlier attempt.
     pub(super) repeated: bool,
+    /// A branch that only a remote has is taken from there instead of starting at the base.
+    pub(super) follow_remote: bool,
 }
 
 impl Creation<'_> {
@@ -58,6 +66,13 @@ impl Context<'_> {
         let Creation { path, branch, .. } = creation;
         if creation.repeated && !ENDS_WITH_OWNER {
             repository = self.outlast_earlier_git(source, repository, creation)?;
+        }
+        let deserted = self.deserted(&repository, creation);
+        if !deserted.is_empty() {
+            for entry in deserted {
+                self.forget(&repository, entry)?;
+            }
+            repository = self.repository(source)?;
         }
         let complete = match creation.begun(&repository) {
             Some(entry) if entry.unfinished() => self.finish(&repository, entry)?,
@@ -89,6 +104,96 @@ impl Context<'_> {
         Ok(checkout)
     }
 
+    /// Says what [`Self::create`] would do and refuses what it would fail on, so that nothing is
+    /// made in one repository while another one stands in the way.
+    pub(super) fn inspect_create(
+        &mut self,
+        source: &str,
+        repository: &Repository,
+        creation: &Creation<'_>,
+    ) -> Result<WorktreeCreateFacts, Abort> {
+        let reference = self.branch_reference(source, creation.branch)?;
+        let deserted = self.deserted(repository, creation);
+        let stands = |entry: &&Entry| !deserted.iter().any(|gone| std::ptr::eq(*gone, *entry));
+        let present = creation.begun(repository).filter(stands).is_some();
+        if !present {
+            self.stage = Stage::Select;
+            let other = repository
+                .entries
+                .iter()
+                .filter(stands)
+                .find(|entry| entry.branch.as_ref() == Some(creation.branch));
+            if let Some(other) = other {
+                let at = canonical_path(Path::new(other.path.as_str()))
+                    .unwrap_or_else(|()| other.path.clone());
+                return Err(self.failure(Error::BranchCheckedOut(at), vec![]));
+            }
+            if let Some(taken) = taken(Path::new(creation.path.as_str())) {
+                let taken = taken
+                    .to_str()
+                    .and_then(|taken| AbsoluteCwd::new(taken).ok())
+                    .unwrap_or_else(|| creation.path.clone());
+                return Err(self.failure(Error::FolderTaken(taken), vec![]));
+            }
+        }
+        let (origin, start) = self.origin(source, creation, &reference)?;
+        let tip = self.git(
+            source,
+            &[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                "--end-of-options",
+                &format!("{start}^{{commit}}"),
+            ],
+            Stage::CheckBranch,
+            false,
+        )?;
+        let tip = std::str::from_utf8(&tip.stdout)
+            .ok()
+            .filter(|_| tip.status.success())
+            .and_then(|tip| GitObjectId::new(tip.trim_end()).ok())
+            .ok_or_else(|| {
+                self.git_refusal(&format!("fatal: not a valid object name: '{start}'\n"))
+            })?;
+        Ok(WorktreeCreateFacts {
+            repository_root: repository.root.clone(),
+            common_directory: repository.common.clone(),
+            present,
+            origin,
+            tip,
+        })
+    }
+
+    /// The worktrees whose folder somebody deleted without Git, and which Git still holds against
+    /// this create: they have its branch, or are recorded at its path. One that is locked is on a
+    /// drive that comes back.
+    fn deserted<'r>(
+        &mut self,
+        repository: &'r Repository,
+        creation: &Creation<'_>,
+    ) -> Vec<&'r Entry> {
+        let entries = &repository.entries;
+        let recorded = worktree_listing::position(entries, Path::new(creation.path.as_str()));
+        entries
+            .iter()
+            .enumerate()
+            .skip(1)
+            .filter(|(index, entry)| {
+                entry.lock.is_none()
+                    && (Some(*index) == recorded || entry.branch.as_ref() == Some(creation.branch))
+                    && matches!(
+                        self.linked(repository, &entry.path),
+                        Ok(Some(Linked {
+                            folder: Folder::Gone,
+                            ..
+                        }))
+                    )
+            })
+            .map(|(_, entry)| entry)
+            .collect()
+    }
+
     /// Waits for the Git of an earlier attempt whose Worker died. It goes on until it next reports
     /// on the checkout, which ends it, and then takes its worktree away, the record before the
     /// folder.
@@ -117,41 +222,90 @@ impl Context<'_> {
     }
 
     fn add(&mut self, source: &str, creation: &Creation<'_>) -> Result<(), Abort> {
-        let Creation { branch, base, .. } = creation;
-        let branch_ref = format!("refs/heads/{}", branch.as_str());
+        let reference = self.branch_reference(source, creation.branch)?;
+        let (origin, start) = self.origin(source, creation, &reference)?;
+        if origin != Origin::Local {
+            // A branch that starts at a remote's then follows it, as Git has it by default.
+            let made = self.branch(source, &["--", creation.branch.as_str(), &start])?;
+            if !made.status.success() {
+                return Err(self.failure(Error::GitFailed(made.status.code()), made.stderr));
+            }
+        }
+        self.checkout(source, &creation.worktree_add(), true)
+    }
+
+    /// The full name of a branch, refused where Git takes no branch of that name.
+    fn branch_reference(&mut self, source: &str, branch: &GitReference) -> Result<String, Abort> {
+        let reference = format!("refs/heads/{}", branch.as_str());
         let checked = self.git(
             source,
-            &["check-ref-format", &branch_ref],
+            &["check-ref-format", &reference],
             Stage::CheckBranch,
             false,
         )?;
         if !checked.status.success() {
             return Err(self.failure(Error::InvalidReference, checked.stderr));
         }
+        Ok(reference)
+    }
+
+    /// Where the branch called `reference` comes from, and what it is or starts at.
+    fn origin(
+        &mut self,
+        source: &str,
+        creation: &Creation<'_>,
+        reference: &str,
+    ) -> Result<(Origin, String), Abort> {
         let exists = self.git(
             source,
-            &["show-ref", "--verify", "--quiet", &branch_ref],
+            &["show-ref", "--verify", "--quiet", reference],
             Stage::CheckBranch,
             false,
         )?;
         match exists.status.code() {
-            Some(0) => {}
-            Some(1) => {
-                let base = if creation.base_optional && !self.has_commit(source, base)? {
-                    "HEAD"
-                } else {
-                    base.as_str()
-                };
-                let made = self.branch(source, &["--", branch.as_str(), base])?;
-                if !made.status.success() {
-                    return Err(self.failure(Error::GitFailed(made.status.code()), made.stderr));
-                }
-            }
+            Some(0) => return Ok((Origin::Local, reference.to_owned())),
+            Some(1) => {}
             _ => {
                 return Err(self.failure(Error::GitFailed(exists.status.code()), exists.stderr));
             }
         }
-        self.checkout(source, &creation.worktree_add(), true)
+        if creation.follow_remote
+            && let Some(remote) = self.remote_branch(source, creation.branch)?
+        {
+            return Ok((Origin::Remote, remote));
+        }
+        let base = creation.base;
+        let start = if creation.base_optional && !self.has_commit(source, base)? {
+            "HEAD"
+        } else {
+            base.as_str()
+        };
+        Ok((Origin::New, start.to_owned()))
+    }
+
+    /// The branch of this name that a remote has, as it was last fetched.
+    fn remote_branch(
+        &mut self,
+        source: &str,
+        branch: &GitReference,
+    ) -> Result<Option<String>, Abort> {
+        let known = self.git(source, &worktree_remotes::ASK, Stage::CheckBranch, false)?;
+        let wanted: Vec<_> = Remotes::parse(&known.stdout)
+            .names()
+            .iter()
+            .map(|remote| format!("refs/remotes/{remote}/{}", branch.as_str()))
+            .collect();
+        if wanted.is_empty() {
+            return Ok(None);
+        }
+        let mut args = vec!["for-each-ref", "--format=%(refname)"];
+        args.extend(wanted.iter().map(String::as_str));
+        let listed = self.required(source, &args, Stage::CheckBranch, false)?;
+        let listed = String::from_utf8_lossy(&listed);
+        Ok(wanted
+            .iter()
+            .find(|wanted| listed.lines().any(|line| line == wanted.as_str()))
+            .cloned())
     }
 
     /// Runs a command that writes a checkout's files and reports on them as it goes.
@@ -339,4 +493,17 @@ impl Context<'_> {
             Ok(_) => Ok(()),
         }
     }
+}
+
+/// What stands where a worktree would go: a worktree in the folder that is to hold it, or anything
+/// but an empty folder at `path` itself.
+fn taken(path: &Path) -> Option<&Path> {
+    let holder = path.parent().filter(|holder| holder.join(".git").is_file());
+    holder.or_else(|| {
+        let free = match fs::read_dir(path) {
+            Ok(mut entries) => entries.next().is_none(),
+            Err(_) => gone(path),
+        };
+        (!free).then_some(path)
+    })
 }

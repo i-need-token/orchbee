@@ -1,75 +1,88 @@
-//! Exact linked-checkout confirmation and explicit generation-fenced recovery; the Server owns deletion.
-use super::addressed::{SidebarDiscovery, SidebarWorktreeTarget};
+//! The question before a Workspace closes with its worktrees, and explicit generation-fenced
+//! recovery; the Server owns deletion.
+use super::addressed::AddressedWorktreeSource;
+use super::survey::Survey;
 use super::{
-    Launcher, Operation, Phase, Plan, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
+    Launcher, Operation, Origin, Phase, Plan, Recovery, WorktreeEdit, WorktreeNotice,
+    WorktreeSubject, WorktreeToken, WorktreeView, WorktreeWork,
 };
 use crate::confirmation_control::ConfirmationControl;
 use crate::localization::WorktreeDiscarded;
 use orchbee_workbench_protocol::{
-    MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, SessionId, WorkbenchDirectoryPath, WorkbenchRequestId,
-    WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeBranchDeletion, WorktreeBranchOutcome,
-    WorktreeEntryText, WorktreeGitError, WorktreeIntent, WorktreeOperationFailure,
-    WorktreeOperationStatus, WorktreeProgress, WorktreeRemovalBranch, WorktreeUncommittedFiles,
-    WorktreeWorkspaceDisposition, same_directory_spelling,
+    MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, SessionId, Snapshot, WorkbenchDirectoryPath,
+    WorkbenchRequestId, WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeBranchDeletion,
+    WorktreeBranchOutcome, WorktreeGitError, WorktreeIntent, WorktreeOperationFailure,
+    WorktreeOperationStatus, WorktreeProgress, WorktreeReference, WorktreeRemovalBranch,
+    WorktreeSetRemoval, WorktreeUncommittedFiles, WorktreeWorkspaceDisposition,
+    same_directory_spelling,
 };
 
-/// The Workspace directory and complete terminal scope shown before destructive submission.
+/// The worktrees a Workspace closes with, and the terminals that end with it, as the question names
+/// them before destructive submission.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Removal {
     pub(crate) workspace_id: WorkbenchWorkspaceId,
+    /// The Workspace's own folder: its only worktree, or the one that holds them.
     pub(crate) path: WorkbenchDirectoryPath,
-    label: String,
-    branch: Option<String>,
-    terminals: usize,
+    pub(crate) label: String,
+    pub(crate) terminals: usize,
+    pub(crate) worktrees: Vec<RemovedWorktree>,
+    /// The folder holds the worktrees, and goes with the last of them.
+    pub(crate) together: bool,
 }
+
+/// One worktree that the removal deletes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RemovedWorktree {
+    /// Its repository's name.
+    pub(crate) repository: String,
+    pub(crate) path: WorkbenchDirectoryPath,
+    /// The branch the listing showed there.
+    pub(crate) branch: Option<WorktreeReference>,
+}
+
 impl Removal {
-    pub fn capture(sidebar: &SidebarDiscovery) -> Option<Self> {
-        let SidebarWorktreeTarget::Workspace(workspace_id) = &sidebar.addressed.target else {
-            return None;
-        };
-        let cache = &sidebar.addressed.cache;
-        let workspace = cache
-            .canonical_snapshot()
-            .navigation
-            .workspace(workspace_id)?;
-        let directory = cache.directory()?;
-        let entry = sidebar.discovery.entries.iter().find(|entry| {
-            entry.linked
-                && !entry.checkout.bare
-                && matches!(&entry.checkout.path, WorktreeEntryText::Utf8(path)
-                    if same_directory_spelling(directory.path.as_str(), path))
-                && entry
-                    .workspaces
-                    .iter()
-                    .any(|workspace| &workspace.workspace_id == workspace_id)
-        })?;
-        if directory.worker_id != sidebar.discovery.worker {
-            return None;
-        }
-        let branch = match &entry.checkout.branch {
-            Some(WorktreeEntryText::Utf8(branch)) => Some(branch.clone()),
-            None => None,
-            // This operation needs UTF-8 text operands; opaque path bytes cannot supply them.
-            _ => return None,
-        };
-        let terminals = cache
-            .tabs()
+    /// What the addressed Workspace may remove as it closes; `None` where its own folder is no
+    /// worktree and holds none.
+    pub(crate) fn capture(survey: &Survey) -> Option<Self> {
+        let found = survey.worktrees()?;
+        let addressed = &survey.addressed;
+        let worktrees = found
+            .members
             .iter()
-            .map(|tab| {
-                (0..tab.panel_count())
-                    .filter_map(|index| tab.panel(index))
-                    .flat_map(|panel| panel.presentations())
-                    .filter(|presentation| presentation.binding().is_some())
-                    .count()
+            .map(|(repository, checkout)| {
+                let repository = survey.repositories().get(*repository)?;
+                let checkout = repository.checkouts.get(*checkout)?;
+                Some(RemovedWorktree {
+                    repository: repository.name.clone(),
+                    path: checkout.path.clone(),
+                    branch: checkout.branch.clone(),
+                })
             })
-            .sum();
+            .collect::<Option<_>>()?;
         Some(Self {
-            workspace_id: workspace_id.clone(),
-            path: directory.path.clone(),
-            label: workspace.label.clone(),
-            branch,
-            terminals,
+            workspace_id: addressed.workspace_id().clone(),
+            path: addressed.own_directory()?.clone(),
+            label: addressed.label().to_owned(),
+            terminals: addressed.terminal_count(),
+            worktrees,
+            together: found.together,
         })
+    }
+
+    /// The folder that the question names: the only worktree's, or the one that holds several.
+    pub(crate) fn folder(&self) -> &WorkbenchDirectoryPath {
+        match self.worktrees.as_slice() {
+            [only] => &only.path,
+            _ => &self.path,
+        }
+    }
+
+    /// Whether the Workspace as `addressed` reads it now ends just what the question named.
+    pub(super) fn stands_for(&self, addressed: &AddressedWorktreeSource) -> bool {
+        *addressed.workspace_id() == self.workspace_id
+            && addressed.own_directory() == Some(&self.path)
+            && addressed.terminal_count() == self.terminals
     }
 }
 
@@ -89,49 +102,35 @@ pub(crate) enum RemovalFacts {
     },
 }
 
-/// What the removal decision reads from the draft's edits.
+/// What the removal decision reads from the question's edits.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum DecisionKey {
-    /// `Tab`: the next of the box and the buttons, wrapping.
+    /// `Tab`: the next of the boxes and the buttons, wrapping.
     Next,
+    /// `↑`, to the worktree before, with its box where it has one.
+    Up,
+    /// `↓`, to the worktree after, or the buttons under the last one.
+    Down,
     Left,
     Right,
-    /// `Space`, which turns the box over only while it holds the focus.
+    /// `Space`, which turns a box over only while it holds the focus.
     Space,
-    /// A press on the box, which turns it over wherever the keys are.
-    Press,
+    /// A press on the box of the worktree in this place, which turns it over wherever the keys are.
+    Press(usize),
 }
 
-/// The removal decision beside its target: what Git says it would discard, the branch it offers
-/// to delete, and where its keys act.
+/// What Git said of one worktree, and the person's answer about its branch.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Decision {
-    pub(super) facts: RemovalFacts,
-    /// Where the keys are; its box also deletes the branch.
-    focus: ConfirmationControl,
-    /// The person moved the focus, or the facts placed it; it no longer follows them.
-    focus_settled: bool,
+struct Answer {
+    facts: RemovalFacts,
     /// The person's own answer to the box; until they give one it follows whether the branch is
     /// merged.
     delete_branch: Option<bool>,
-    /// Git refused the last removal for uncommitted changes, so this one overrides it.
-    refused: bool,
 }
 
-impl Decision {
-    /// A decision asked again after Git refused the checkout's changes: its keys start and stay on
-    /// Cancel, and the box keeps the answer the refused removal carried.
-    pub(super) fn asked_again(deleted_branch: bool) -> Self {
-        Self {
-            facts: RemovalFacts::Unasked,
-            focus: ConfirmationControl::Cancel,
-            focus_settled: true,
-            delete_branch: Some(deleted_branch),
-            refused: true,
-        }
-    }
-
-    fn discarded(&self) -> Option<WorktreeDiscarded> {
+impl Answer {
+    /// The uncommitted files Git counted there.
+    fn counted(&self) -> Option<WorktreeDiscarded> {
         match &self.facts {
             RemovalFacts::Known {
                 uncommitted: WorktreeUncommittedFiles::Counted { changed, untracked },
@@ -144,8 +143,22 @@ impl Decision {
                 uncommitted: WorktreeUncommittedFiles::Many {},
                 ..
             } => Some(WorktreeDiscarded::Many),
-            _ => self.refused.then_some(WorktreeDiscarded::Uncounted),
+            _ => None,
         }
+    }
+
+    /// Whether Git counted none there.
+    const fn clean(&self) -> bool {
+        matches!(
+            self.facts,
+            RemovalFacts::Known {
+                uncommitted: WorktreeUncommittedFiles::Counted {
+                    changed: 0,
+                    untracked: 0
+                },
+                ..
+            }
+        )
     }
 
     /// The branch Git lets the removal delete.
@@ -164,44 +177,260 @@ impl Decision {
             .is_some_and(|branch| self.delete_branch.unwrap_or(branch.merged))
     }
 
-    /// Whether the removal overrides Git's refusal of uncommitted changes: only one whose decision
-    /// named them does.
-    pub(super) fn force(&self) -> bool {
-        self.discarded().is_some()
-    }
-
-    /// The branch the removal deletes once the checkout is gone, at the commit Git named.
-    pub(super) fn branch_deletion(&self) -> Option<WorktreeBranchDeletion> {
+    /// The branch the removal deletes once the worktree is gone, at the commit Git named.
+    fn deletion(&self) -> Option<WorktreeBranchDeletion> {
         let branch = self.offered().filter(|_| self.deletes_branch())?;
         Some(WorktreeBranchDeletion {
             branch: branch.name.clone(),
             tip: branch.tip.clone(),
         })
     }
+}
 
-    /// Tab moves through the box and the buttons, `←` and `→` between the buttons, and Space or a
-    /// press turns the box over.
-    pub(super) fn edit(&mut self, key: DecisionKey) -> bool {
-        let focus = match key {
-            DecisionKey::Next => Some(self.focus.next(self.offered().is_some())),
-            DecisionKey::Left => self.focus.left(),
-            DecisionKey::Right => self.focus.right(),
-            DecisionKey::Space if self.focus != ConfirmationControl::Choice => None,
-            DecisionKey::Press | DecisionKey::Space => {
-                let Some(branch) = self.offered() else {
-                    return false;
-                };
-                self.delete_branch = Some(!self.delete_branch.unwrap_or(branch.merged));
-                return true;
-            }
+/// The removal decision beside its target: what Git says each worktree would lose, the branches it
+/// offers to delete, and where its keys act.
+#[derive(Clone, Debug, Default)]
+struct Decision {
+    /// One for each worktree of the removal, in its order.
+    answers: Vec<Answer>,
+    /// Where the keys act; on a box, that of the worktree at `place`.
+    focus: ConfirmationControl,
+    /// The worktree the keys walked to; none on the buttons.
+    place: Option<usize>,
+    /// The worktree that a list too short for all of them keeps in sight: the last one the keys
+    /// walked to or the wheel turned to.
+    seen: usize,
+    /// The person moved the focus, or the facts placed it; it no longer follows them.
+    focus_settled: bool,
+    /// Git refused the last removal for uncommitted changes, so this one overrides it.
+    refused: bool,
+}
+
+impl Decision {
+    fn new(worktrees: usize) -> Self {
+        Self {
+            answers: vec![Answer::default(); worktrees],
+            ..Self::default()
+        }
+    }
+
+    /// A decision asked again after Git refused a worktree's changes: its keys start and stay on
+    /// Cancel, and each box keeps the answer the refused removal carried.
+    fn asked_again(deleted: Vec<bool>) -> Self {
+        Self {
+            answers: deleted
+                .into_iter()
+                .map(|deleted| Answer {
+                    facts: RemovalFacts::Unasked,
+                    delete_branch: Some(deleted),
+                })
+                .collect(),
+            focus: ConfirmationControl::Cancel,
+            place: None,
+            seen: 0,
+            focus_settled: true,
+            refused: true,
+        }
+    }
+
+    /// Git is still being asked what the removal would discard.
+    fn reading(&self) -> bool {
+        self.answers
+            .iter()
+            .any(|answer| matches!(answer.facts, RemovalFacts::Unasked | RemovalFacts::Reading))
+    }
+
+    /// What removing the worktree at `place` would discard. Git may have refused for changes it
+    /// counted nowhere, which every worktree then says.
+    fn discarded(&self, place: usize) -> Option<WorktreeDiscarded> {
+        let answer = self.answers.get(place)?;
+        answer.counted().or_else(|| {
+            (self.refused && (!answer.clean() || self.answers.iter().all(Answer::clean)))
+                .then_some(WorktreeDiscarded::Uncounted)
+        })
+    }
+
+    /// Whether the removal overrides Git's refusal of uncommitted changes: only one whose decision
+    /// named them does.
+    fn force(&self) -> bool {
+        (0..self.answers.len()).any(|place| self.discarded(place).is_some())
+    }
+
+    /// The place of the first box after `place`, or of the first one at all.
+    fn box_from(&self, place: Option<usize>) -> Option<usize> {
+        let from = place.map_or(0, |place| place + 1);
+        (from..self.answers.len()).find(|index| self.answers[*index].offered().is_some())
+    }
+
+    /// Where the keys act once they walked to `place`: on its box, or on a button where it has
+    /// none.
+    fn walked(&self, place: usize) -> (ConfirmationControl, Option<usize>) {
+        use ConfirmationControl::{Cancel, Choice, Confirm};
+        let focus = match self.focus {
+            _ if self.answers[place].offered().is_some() => Choice,
+            Confirm => Confirm,
+            Choice | Cancel => Cancel,
         };
-        let Some(focus) = focus else {
+        (focus, Some(place))
+    }
+
+    /// Tab moves through the boxes and the buttons, `↑` and `↓` through the worktrees, `←` and `→`
+    /// between the buttons, and Space or a press turns a box over.
+    fn edit(&mut self, key: DecisionKey) -> bool {
+        use ConfirmationControl::{Cancel, Choice, Confirm};
+        let boxed = |place: Option<usize>| place.map_or((Cancel, None), |at| (Choice, Some(at)));
+        let next = match key {
+            DecisionKey::Next => Some(match self.focus {
+                Choice => boxed(self.box_from(self.place)),
+                Cancel => (Confirm, None),
+                Confirm => boxed(self.box_from(None)),
+            }),
+            // The only worktree is in sight, so nothing but its box is worth a step.
+            DecisionKey::Up if self.answers.len() == 1 => {
+                self.box_from(None).map(|place| (Choice, Some(place)))
+            }
+            DecisionKey::Up => match self.place {
+                Some(place) => place.checked_sub(1),
+                None => self.answers.len().checked_sub(1),
+            }
+            .map(|place| self.walked(place)),
+            DecisionKey::Down => self.place.map(|place| {
+                if place + 1 < self.answers.len() {
+                    self.walked(place + 1)
+                } else {
+                    (Cancel, None)
+                }
+            }),
+            DecisionKey::Left => self.focus.left().map(|focus| (focus, None)),
+            DecisionKey::Right => self.focus.right().map(|focus| (focus, None)),
+            DecisionKey::Space => {
+                return match self.place {
+                    Some(place) if self.focus == Choice => self.turn(place),
+                    _ => false,
+                };
+            }
+            DecisionKey::Press(place) => return self.turn(place),
+        };
+        let Some((focus, place)) = next else {
             return false;
         };
         self.focus_settled = true;
-        let changed = focus != self.focus;
-        self.focus = focus;
+        let changed = (focus, place) != (self.focus, self.place);
+        (self.focus, self.place) = (focus, place);
+        self.seen = place.unwrap_or(self.seen);
         changed
+    }
+
+    /// A turn of the wheel over the worktrees: the one before or after, with the keys where they
+    /// are on one.
+    fn scroll(&mut self, up: bool) -> bool {
+        let next = if up {
+            self.seen.checked_sub(1)
+        } else {
+            Some(self.seen + 1)
+        };
+        let Some(next) = next.filter(|next| *next < self.answers.len()) else {
+            return false;
+        };
+        self.seen = next;
+        if self.place.is_some() {
+            (self.focus, self.place) = self.walked(next);
+        }
+        true
+    }
+
+    fn turn(&mut self, place: usize) -> bool {
+        let Some(answer) = self.answers.get_mut(place) else {
+            return false;
+        };
+        let ticked = answer.deletes_branch();
+        if answer.offered().is_none() {
+            return false;
+        }
+        answer.delete_branch = Some(!ticked);
+        true
+    }
+}
+
+/// The removal question while it waits for its answer.
+pub(super) struct Question {
+    addressed: AddressedWorktreeSource,
+    pub(super) removal: Removal,
+    decision: Decision,
+}
+
+impl Question {
+    fn ask(addressed: AddressedWorktreeSource, removal: Removal) -> Self {
+        Self {
+            addressed,
+            decision: Decision::new(removal.worktrees.len()),
+            removal,
+        }
+    }
+
+    fn subject(&self) -> WorktreeSubject {
+        WorktreeSubject::Removed {
+            worktrees: self.removal.worktrees.len(),
+        }
+    }
+
+    /// Where the keys are; on a box, with the place of its worktree.
+    pub(super) fn focus(&self) -> (ConfirmationControl, Option<usize>) {
+        (self.decision.focus, self.decision.place)
+    }
+
+    pub(super) fn edit(&mut self, edit: WorktreeEdit<'_>) -> bool {
+        self.decision.edit(match edit {
+            WorktreeEdit::NextField => DecisionKey::Next,
+            WorktreeEdit::Previous => DecisionKey::Up,
+            WorktreeEdit::Next => DecisionKey::Down,
+            WorktreeEdit::Left => DecisionKey::Left,
+            WorktreeEdit::Right => DecisionKey::Right,
+            WorktreeEdit::Append(" ") => DecisionKey::Space,
+            WorktreeEdit::Choose(place) => DecisionKey::Press(place),
+            _ => return false,
+        })
+    }
+
+    pub(super) fn scroll(&mut self, up: bool) -> bool {
+        self.decision.scroll(up)
+    }
+
+    pub(super) fn plan(&self, operation_id: WorkbenchRequestId, origin: Origin) -> Plan {
+        let answers = &self.decision.answers;
+        let together = self.removal.together;
+        Plan {
+            operation_id,
+            origin,
+            addressed: self.addressed.clone(),
+            intent: WorktreeIntent::Remove {
+                workspace_id: self.removal.workspace_id.clone(),
+                force: self.decision.force(),
+                trust_repository: false,
+                delete_branch: answers
+                    .first()
+                    .filter(|_| !together)
+                    .and_then(Answer::deletion),
+                members: if together {
+                    self.removal
+                        .worktrees
+                        .iter()
+                        .zip(answers)
+                        .map(|(worktree, answer)| WorktreeSetRemoval {
+                            path: worktree.path.clone(),
+                            delete_branch: answer.deletion(),
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+                leave_confirmed: false,
+            },
+            subject: self.subject(),
+            work: WorktreeWork::Removing,
+            removal: Some(self.removal.clone()),
+            new_defaults: Vec::new(),
+        }
     }
 }
 
@@ -209,23 +438,33 @@ impl Decision {
 pub(crate) struct RemovalDecision<'a> {
     /// Git is still being asked what the removal would discard.
     pub(crate) reading: bool,
+    pub(crate) parts: Vec<RemovalPart<'a>>,
+    pub(crate) focus: ConfirmationControl,
+    /// The worktree the keys walked to, whose box holds them where they are on a box.
+    pub(crate) place: Option<usize>,
+    /// The worktree that a list too short for all of them keeps in sight.
+    pub(crate) seen: usize,
+    pub(crate) refused: bool,
+}
+
+/// What the decision says of one worktree.
+pub(crate) struct RemovalPart<'a> {
+    pub(crate) worktree: &'a RemovedWorktree,
     pub(crate) discarded: Option<WorktreeDiscarded>,
-    /// The branch the box offers to delete, and whether it is ticked.
+    /// The branch its box offers to delete, and whether it is ticked.
     pub(crate) offered: Option<(&'a WorktreeRemovalBranch, bool)>,
     /// The branch the removal keeps, said as before: the listing's branch while Git said nothing
     /// more, the branch Git read where it cannot be deleted. None while reading or where the box
     /// asks.
     pub(crate) kept: Option<Option<&'a str>>,
-    pub(crate) focus: ConfirmationControl,
-    pub(crate) refused: bool,
 }
 
 fn resumable(op: &Operation) -> bool {
     op.plan.removal.is_some()
         && op.attempt < MAXIMUM_WORKTREE_OPERATION_ATTEMPTS
         && matches!(&op.outcome, Some(WorkbenchWorktreeOutcome::Available {
-            project_id, attempt, status,
-        }) if project_id == &op.plan.project && *attempt == op.attempt
+            attempt, status, ..
+        }) if *attempt == op.attempt
             && matches!(status.as_ref(), WorktreeOperationStatus::Failed {
                 reason, progress, resumable: true,
             } if !matches!(reason, WorktreeOperationFailure::PhysicalUnknown { .. }
@@ -233,83 +472,111 @@ fn resumable(op: &Operation) -> bool {
                 && progress.restoration.as_ref().is_none_or(|receipt| receipt.unknown == 0)))
 }
 
-/// The explicit decision a retained removal result is waiting for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Recovery {
-    /// Send one Resume for the failed attempt.
-    Resume,
-    /// Forget the local receipt; Server work and its status remain.
-    Abandon,
-}
-
 impl Launcher {
-    /// The removal draft still waiting to be asked what it would discard: its Session and
-    /// Workspace.
-    pub(crate) fn removal_facts_wanted(&self) -> Option<(SessionId, WorkbenchWorkspaceId)> {
-        match &self.phase {
-            Phase::Draft(draft)
-                if draft.stage() == WorktreeStage::Remove
-                    && draft.decision.facts == RemovalFacts::Unasked =>
-            {
-                Some((
-                    draft.origin.cache.session_id().clone(),
-                    draft.removal.as_ref()?.workspace_id.clone(),
-                ))
-            }
-            _ => None,
+    /// Opens the question over what the Workspace has as its own worktrees.
+    pub(crate) fn ask_removal(&mut self, snapshot: &Snapshot, survey: &Survey) -> bool {
+        if !self.takes_new() || !survey.addressed.current(snapshot) {
+            return false;
         }
-    }
-
-    /// The removal draft's read went out. Until it answers, the keys start on Cancel.
-    pub(crate) fn reading_removal_facts(&mut self) -> bool {
-        let Phase::Draft(draft) = &mut self.phase else {
+        let Some(removal) = Removal::capture(survey) else {
             return false;
         };
-        if draft.decision.facts != RemovalFacts::Unasked {
+        let question = Question::ask(survey.addressed.clone(), removal);
+        self.begin(question.subject(), Phase::Question(Box::new(question)))
+    }
+
+    /// The next worktree of the open question that Git was not asked about yet, while it is asked
+    /// about none: its Session, its Workspace, and its path where the Workspace's folder holds
+    /// several.
+    pub(crate) fn removal_facts_wanted(
+        &self,
+    ) -> Option<(
+        SessionId,
+        WorkbenchWorkspaceId,
+        Option<WorkbenchDirectoryPath>,
+    )> {
+        let Phase::Question(question) = &self.phase else {
+            return None;
+        };
+        let answers = &question.decision.answers;
+        if answers
+            .iter()
+            .any(|answer| answer.facts == RemovalFacts::Reading)
+        {
+            return None;
+        }
+        let place = answers
+            .iter()
+            .position(|answer| answer.facts == RemovalFacts::Unasked)?;
+        let removal = &question.removal;
+        Some((
+            question.addressed.cache.session_id().clone(),
+            removal.workspace_id.clone(),
+            removal
+                .together
+                .then(|| removal.worktrees[place].path.clone()),
+        ))
+    }
+
+    /// The question's next read went out. Until all have answered, the keys start on Cancel.
+    pub(crate) fn reading_removal_facts(&mut self) -> bool {
+        let Phase::Question(question) = &mut self.phase else {
             return false;
+        };
+        let decision = &mut question.decision;
+        let Some(answer) = decision
+            .answers
+            .iter_mut()
+            .find(|answer| answer.facts == RemovalFacts::Unasked)
+        else {
+            return false;
+        };
+        answer.facts = RemovalFacts::Reading;
+        if !decision.focus_settled {
+            decision.focus = ConfirmationControl::Cancel;
         }
-        draft.decision.facts = RemovalFacts::Reading;
-        if !draft.decision.focus_settled {
-            draft.decision.focus = ConfirmationControl::Cancel;
-        }
-        self.revise_draft();
+        self.revise();
         true
     }
 
-    /// What Git said removing `workspace`'s checkout would discard, or `None` when it said
-    /// nothing. Facts that came `promptly`, before the person could act on the reading dialog,
-    /// still place the keys: on Remove only when nothing uncommitted would be lost. Later facts
-    /// never move them.
+    /// What Git said removing a worktree would discard, or `None` when it said nothing; `worktree`
+    /// is its path where the Workspace's folder holds several. Facts that came `promptly`, before
+    /// the person could act on the reading dialog, still place the keys once the last of them is
+    /// there: on Remove only when nothing uncommitted would be lost. Later facts never move them.
     pub(crate) fn settle_removal_facts(
         &mut self,
         workspace: &WorkbenchWorkspaceId,
+        worktree: Option<&WorkbenchDirectoryPath>,
         facts: Option<(WorktreeUncommittedFiles, Option<WorktreeRemovalBranch>)>,
         promptly: bool,
     ) -> bool {
-        let Phase::Draft(draft) = &mut self.phase else {
+        let Phase::Question(question) = &mut self.phase else {
             return false;
         };
-        if draft.stage() != WorktreeStage::Remove
-            || !matches!(
-                draft.decision.facts,
-                RemovalFacts::Unasked | RemovalFacts::Reading
-            )
-            || draft
-                .removal
-                .as_ref()
-                .is_none_or(|target| &target.workspace_id != workspace)
-        {
+        let removal = &question.removal;
+        let place = match worktree {
+            Some(path) => removal
+                .worktrees
+                .iter()
+                .position(|worktree| worktree.path == *path),
+            None => Some(0),
+        };
+        let decision = &mut question.decision;
+        let Some(answer) = place
+            .filter(|_| removal.workspace_id == *workspace)
+            .and_then(|place| decision.answers.get_mut(place))
+            .filter(|answer| matches!(answer.facts, RemovalFacts::Unasked | RemovalFacts::Reading))
+        else {
             return false;
-        }
-        let decision = &mut draft.decision;
-        decision.facts = match facts {
+        };
+        answer.facts = match facts {
             Some((uncommitted, branch)) => RemovalFacts::Known {
                 uncommitted,
                 branch,
             },
             None => RemovalFacts::Unavailable,
         };
-        if !decision.focus_settled {
+        if !decision.focus_settled && !decision.reading() {
             if promptly {
                 decision.focus = if decision.force() {
                     ConfirmationControl::Cancel
@@ -319,21 +586,13 @@ impl Launcher {
             }
             decision.focus_settled = true;
         }
-        self.revise_draft();
+        self.revise();
         true
     }
 
-    /// The draft changed under its drawn frame, so the next key waits for the frame that shows it.
-    fn revise_draft(&mut self) {
-        let next = self.advance_token();
-        if let (Some(next), Phase::Draft(draft)) = (next, &mut self.phase) {
-            draft.token = next;
-        }
-    }
-
-    /// Git refused a removal for the checkout's uncommitted changes before closing anything: the
-    /// open dialog asks again, naming what would be lost, and its Remove Anyway forces a new
-    /// removal. A refusal that settled with the dialog closed keeps its receipt and Resume.
+    /// Git refused a removal for uncommitted changes before closing anything: the open dialog asks
+    /// again, naming what would be lost, and its Remove Anyway forces a new removal. A refusal that
+    /// settled with the dialog closed keeps its receipt and Resume.
     pub(crate) fn ask_again_for_changes(&mut self) -> bool {
         let Phase::Result(op) = &self.phase else {
             return false;
@@ -341,6 +600,7 @@ impl Launcher {
         let WorktreeIntent::Remove {
             force: false,
             delete_branch,
+            members,
             ..
         } = &op.plan.intent
         else {
@@ -353,19 +613,76 @@ impl Launcher {
             progress,
             ..
         } if matches!(progress.workspace, WorktreeWorkspaceDisposition::Open { .. })));
-        if !self.visible || !refused || op.plan.sidebar.is_none() {
+        if !self.visible || !refused {
             return false;
         }
-        let decision = Decision::asked_again(delete_branch.is_some());
-        let plan = op.plan.clone();
-        self.redraft_removal(&plan, decision)
+        let Some(removal) = op.plan.removal.clone() else {
+            return false;
+        };
+        let deleted = if removal.together {
+            members
+                .iter()
+                .map(|member| member.delete_branch.is_some())
+                .collect()
+        } else {
+            vec![delete_branch.is_some()]
+        };
+        let mut question = Question::ask(op.plan.addressed.clone(), removal);
+        question.decision = Decision::asked_again(deleted);
+        self.put(question.subject(), Phase::Question(Box::new(question)))
     }
 
-    /// What became of the branch a finished removal was asked to delete, with its name.
+    /// The Workspace of a removal that stopped partway through several worktrees, while what is
+    /// left of them was not read since.
+    pub(crate) fn left_wanted(&self) -> Option<&AddressedWorktreeSource> {
+        let Phase::Result(op) = &self.phase else {
+            return None;
+        };
+        let stopped = op
+            .plan
+            .removal
+            .as_ref()
+            .is_some_and(|removal| removal.together)
+            && self.notice == WorktreeNotice::Failed
+            && !op.left_read;
+        stopped.then_some(&op.plan.addressed)
+    }
+
+    /// What was found around `source` since, which is not asked for again after this attempt: the
+    /// result names only the worktrees that are still there.
+    pub(crate) fn settle_left(
+        &mut self,
+        source: &AddressedWorktreeSource,
+        survey: Option<&Survey>,
+    ) -> bool {
+        if self
+            .left_wanted()
+            .is_none_or(|wanted| !wanted.stands_with(source))
+        {
+            return false;
+        }
+        let Phase::Result(op) = &mut self.phase else {
+            return false;
+        };
+        op.left_read = true;
+        let (Some(removal), Some(left)) = (&mut op.plan.removal, survey.and_then(Removal::capture))
+        else {
+            return false;
+        };
+        if left.worktrees == removal.worktrees {
+            return false;
+        }
+        removal.worktrees = left.worktrees;
+        true
+    }
+
+    /// What became of a branch that a finished removal was asked to delete, with its name: of one
+    /// it kept where there is any.
     pub(crate) fn removed_branch(&self) -> Option<(&str, &WorktreeBranchOutcome)> {
         let op = self.operation()?;
         let WorktreeIntent::Remove {
-            delete_branch: Some(deletion),
+            delete_branch,
+            members,
             ..
         } = &op.plan.intent
         else {
@@ -374,11 +691,57 @@ impl Launcher {
         let Some(WorkbenchWorktreeOutcome::Available { status, .. }) = op.outcome.as_ref() else {
             return None;
         };
+        let WorktreeOperationStatus::Removed {
+            branch,
+            members: removed,
+            ..
+        } = status.as_ref()
+        else {
+            return None;
+        };
+        let several = removed.iter().filter_map(|worktree| {
+            let asked = members
+                .iter()
+                .find(|member| {
+                    same_directory_spelling(member.path.as_str(), worktree.path.as_str())
+                })?
+                .delete_branch
+                .as_ref()?;
+            Some((asked.branch.as_str(), worktree.branch.as_ref()?))
+        });
+        let mut outcomes: Vec<_> = delete_branch
+            .as_ref()
+            .zip(branch.as_ref())
+            .map(|(deletion, outcome)| (deletion.branch.as_str(), outcome))
+            .into_iter()
+            .chain(several)
+            .collect();
+        let kept = outcomes
+            .iter()
+            .position(|(_, outcome)| !matches!(outcome, WorktreeBranchOutcome::Deleted {}));
+        (!outcomes.is_empty()).then(|| outcomes.swap_remove(kept.unwrap_or(0)))
+    }
+
+    /// Whether the removal deletes more than one worktree.
+    pub(crate) fn removes_several(&self) -> bool {
+        self.operation()
+            .and_then(|op| op.plan.removal.as_ref())
+            .is_some_and(|removal| removal.worktrees.len() > 1)
+    }
+
+    /// The folder that a finished removal left behind, as something else is in it.
+    pub(crate) fn kept_folder(&self) -> Option<&str> {
+        let Some(WorkbenchWorktreeOutcome::Available { status, .. }) =
+            self.operation()?.outcome.as_ref()
+        else {
+            return None;
+        };
         match status.as_ref() {
             WorktreeOperationStatus::Removed {
-                branch: Some(outcome),
+                path,
+                folder_kept: true,
                 ..
-            } => Some((deletion.branch.as_str(), outcome)),
+            } => Some(path.as_str()),
             _ => None,
         }
     }
@@ -459,7 +822,7 @@ impl Launcher {
             return None;
         };
         op.focus_allowed = false;
-        self.notice = WorktreeNotice::Pending;
+        self.notice = WorktreeNotice::Pending(op.plan.work);
         self.phase = Phase::Resuming(op);
         Some(result)
     }
@@ -519,6 +882,7 @@ impl Launcher {
         // A possibly handed-off Resume expects the next attempt. Its old failure
         // remains evidence, but cannot authorize another Resume until Read settles it.
         op.attempt += 1;
+        op.left_read = false;
         self.phase = Phase::Observing(op);
         self.observed(operation, result.map_err(|_| true))
     }
@@ -527,31 +891,40 @@ impl Launcher {
 impl<'a> WorktreeView<'a> {
     /// The removal decision while it asks.
     pub(crate) fn removal_decision(&self) -> Option<RemovalDecision<'a>> {
-        let Phase::Draft(draft) = &self.launcher.phase else {
+        let Phase::Question(question) = &self.launcher.phase else {
             return None;
         };
-        if draft.stage() != WorktreeStage::Remove {
-            return None;
-        }
-        let decision = &draft.decision;
-        let offered = decision.offered();
+        let decision = &question.decision;
+        let parts = question
+            .removal
+            .worktrees
+            .iter()
+            .zip(&decision.answers)
+            .enumerate()
+            .map(|(place, (worktree, answer))| {
+                let offered = answer.offered();
+                RemovalPart {
+                    worktree,
+                    discarded: decision.discarded(place),
+                    offered: offered.map(|branch| (branch, answer.deletes_branch())),
+                    kept: match &answer.facts {
+                        RemovalFacts::Unasked | RemovalFacts::Reading => None,
+                        RemovalFacts::Unavailable => {
+                            Some(worktree.branch.as_ref().map(WorktreeReference::as_str))
+                        }
+                        RemovalFacts::Known { branch, .. } => offered
+                            .is_none()
+                            .then(|| branch.as_ref().map(|branch| branch.name.as_str())),
+                    },
+                }
+            })
+            .collect();
         Some(RemovalDecision {
-            reading: decision.facts == RemovalFacts::Reading,
-            discarded: decision.discarded(),
-            offered: offered.map(|branch| (branch, decision.deletes_branch())),
-            kept: match &decision.facts {
-                RemovalFacts::Unasked | RemovalFacts::Unavailable => Some(
-                    draft
-                        .removal
-                        .as_ref()
-                        .and_then(|target| target.branch.as_deref()),
-                ),
-                RemovalFacts::Reading => None,
-                RemovalFacts::Known { branch, .. } => offered
-                    .is_none()
-                    .then(|| branch.as_ref().map(|branch| branch.name.as_str())),
-            },
+            reading: decision.reading(),
+            parts,
             focus: decision.focus,
+            place: decision.place,
+            seen: decision.seen,
             refused: decision.refused,
         })
     }
@@ -559,22 +932,46 @@ impl<'a> WorktreeView<'a> {
     pub(crate) fn removed_branch(&self) -> Option<(&'a str, &'a WorktreeBranchOutcome)> {
         self.launcher.removed_branch()
     }
-    fn removal(&self) -> Option<&'a Removal> {
+    /// The folder that a finished removal left behind.
+    pub(crate) fn kept_folder(&self) -> Option<&'a str> {
+        self.launcher.kept_folder()
+    }
+    /// The branches of the worktrees that the running or stopped removal keeps.
+    pub(crate) fn kept_branches(&self) -> Vec<Option<&'a str>> {
+        let Some(op) = self.launcher.operation() else {
+            return Vec::new();
+        };
+        let (
+            WorktreeIntent::Remove {
+                delete_branch,
+                members,
+                ..
+            },
+            Some(removal),
+        ) = (&op.plan.intent, &op.plan.removal)
+        else {
+            return Vec::new();
+        };
+        removal
+            .worktrees
+            .iter()
+            .filter(|worktree| {
+                delete_branch.is_none()
+                    && !members.iter().any(|member| {
+                        member.delete_branch.is_some()
+                            && same_directory_spelling(member.path.as_str(), worktree.path.as_str())
+                    })
+            })
+            .map(|worktree| worktree.branch.as_ref().map(WorktreeReference::as_str))
+            .collect()
+    }
+    /// What the removal closes and deletes; after one that stopped partway, what is left.
+    pub(crate) fn removal(&self) -> Option<&'a Removal> {
         match &self.launcher.phase {
-            Phase::Draft(draft) => draft.removal.as_ref(),
-            Phase::Starting(plan) => plan.removal.as_ref(),
+            Phase::Question(question) => Some(&question.removal),
+            Phase::Starting(starting) => starting.plan.removal.as_ref(),
             _ => self.launcher.operation()?.plan.removal.as_ref(),
         }
-    }
-    /// Exact label, full checkout path, retained branch and affected terminal count.
-    pub(crate) fn removal_target(&self) -> Option<(&'a str, &'a str, Option<&'a str>, usize)> {
-        let target = self.removal()?;
-        Some((
-            &target.label,
-            target.path.as_str(),
-            target.branch.as_deref(),
-            target.terminals,
-        ))
     }
     /// Only a known current failed attempt can offer explicit recovery.
     pub(crate) fn can_resume_remove(&self) -> bool {
@@ -617,7 +1014,8 @@ impl<'a> WorktreeView<'a> {
             WorktreeOperationStatus::Failed { reason, .. } => Some(reason),
             WorktreeOperationStatus::Pending { .. }
             | WorktreeOperationStatus::Opened { .. }
-            | WorktreeOperationStatus::Removed { .. } => None,
+            | WorktreeOperationStatus::Removed { .. }
+            | WorktreeOperationStatus::Deleted { .. } => None,
         }
     }
     /// Retained Workspace and shell-restoration facts for this exact Remove attempt.
@@ -636,9 +1034,9 @@ impl<'a> WorktreeView<'a> {
         match status.as_ref() {
             WorktreeOperationStatus::Pending { progress, .. }
             | WorktreeOperationStatus::Failed { progress, .. } => Some(progress),
-            WorktreeOperationStatus::Opened { .. } | WorktreeOperationStatus::Removed { .. } => {
-                None
-            }
+            WorktreeOperationStatus::Opened { .. }
+            | WorktreeOperationStatus::Removed { .. }
+            | WorktreeOperationStatus::Deleted { .. } => None,
         }
     }
 }

@@ -95,11 +95,6 @@ impl PointerState {
         }
         let capacity = usize::from(pending.area.height);
         let lines = pending.lines.min(capacity);
-        let lines = if matches!(pending.target, Target::Worktree(_)) {
-            pending.lines.min(capacity / 2)
-        } else {
-            lines
-        };
         let previous_focus = view.navigator.focus.clone();
         let next = match &pending.target {
             target @ (Target::Setup(_)

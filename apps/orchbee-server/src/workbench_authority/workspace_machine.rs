@@ -9,10 +9,10 @@ use super::{
     creation_machine::rehome, identity, result, unavailable,
 };
 use orchbee_workbench_protocol::{
-    Directory, MAXIMUM_DIRECTORIES, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchDirectoryId,
-    WorkbenchDirectoryPath, WorkbenchPlacement, WorkbenchRejectionReason,
-    WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
+    Directory, MAXIMUM_DIRECTORIES, Navigation, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
+    WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement,
+    WorkbenchRejectionReason, WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkerId,
 };
 
 /// A Workspace's machine change, as the Workspace stands before it.
@@ -158,6 +158,38 @@ impl WorkbenchAuthority {
         response
     }
 
+    /// The Directory of the folder `path` on a machine, which serves again where the Session names
+    /// one already, and the identity a new one took.
+    pub(super) fn directory_at(
+        &self,
+        navigation: &mut Navigation,
+        worker_id: &WorkerId,
+        path: WorkbenchDirectoryPath,
+        machine: Option<WorkbenchMachineId>,
+    ) -> Result<(WorkbenchDirectoryId, Option<u128>), PlanFailure> {
+        let existing = navigation.directories.iter().find(|directory| {
+            directory.worker_id == *worker_id
+                && directory.path == path
+                && directory.machine == machine
+        });
+        if let Some(directory) = existing {
+            return Ok((directory.directory_id.clone(), None));
+        }
+        if navigation.directories.len() >= MAXIMUM_DIRECTORIES {
+            return super::reject(WorkbenchRejectionReason::ResourceLimit);
+        }
+        let last = allocate(self.last_identity, 1)?;
+        let directory_id =
+            WorkbenchDirectoryId::parse(&identity(last)).map_err(|_error| PlanFailure::Internal)?;
+        navigation.directories.push(Directory {
+            directory_id: directory_id.clone(),
+            worker_id: worker_id.clone(),
+            path,
+            machine,
+        });
+        Ok((directory_id, Some(last)))
+    }
+
     fn machine_change(
         &self,
         command: &WorkbenchCommand,
@@ -218,37 +250,8 @@ impl WorkbenchAuthority {
         let WorkspaceMachineDirectory { worker_id, path } = directory;
         let machine = change.target.machine().cloned();
         let mut candidate = self.projection.snapshot().clone();
-        // A Directory the Session already names on that machine, in that folder, serves again.
-        let existing = candidate
-            .navigation
-            .directories
-            .iter()
-            .find(|directory| {
-                directory.worker_id == worker_id
-                    && directory.path == path
-                    && directory.machine == machine
-            })
-            .map(|directory| directory.directory_id.clone());
-        let mut last_identity = None;
-        let directory_id = match existing {
-            Some(directory_id) => directory_id,
-            None => {
-                if candidate.navigation.directories.len() >= MAXIMUM_DIRECTORIES {
-                    return super::reject(WorkbenchRejectionReason::ResourceLimit);
-                }
-                let last = allocate(self.last_identity, 1)?;
-                last_identity = Some(last);
-                let directory_id = WorkbenchDirectoryId::parse(&identity(last))
-                    .map_err(|_error| PlanFailure::Internal)?;
-                candidate.navigation.directories.push(Directory {
-                    directory_id: directory_id.clone(),
-                    worker_id: worker_id.clone(),
-                    path,
-                    machine,
-                });
-                directory_id
-            }
-        };
+        let (directory_id, last_identity) =
+            self.directory_at(&mut candidate.navigation, &worker_id, path, machine)?;
         let workspace = candidate
             .navigation
             .workspaces

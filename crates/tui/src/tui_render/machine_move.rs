@@ -173,6 +173,7 @@ fn workspace_rows<'a>(
             label: locale.workspace_move_along(idle, pages.len()).into(),
             ticked: confirmation.along,
             focused: confirmation.focus == ConfirmationControl::Choice,
+            offered: true,
             target: HitTarget::MachineMove {
                 token: confirmation.token,
                 control: ConfirmationControl::Choice,

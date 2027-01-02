@@ -96,7 +96,7 @@ fn empty_sidebar_keeps_actions_and_settings_without_session_business_or_zero_cou
                         continue;
                     };
                     for action in [
-                        HitTarget::NewWorkspaceButton,
+                        HitTarget::CreateMenu(None),
                         HitTarget::SearchButton,
                         HitTarget::SettingsButton,
                     ] {

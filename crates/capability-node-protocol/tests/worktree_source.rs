@@ -1,9 +1,11 @@
 use orchbee_capability_node_protocol::{
-    CapabilityNodeMessage, GitObjectId, GitReference, MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES,
-    OperationId, WorkerGeneration, WorkerId, WorktreeJobAction, WorktreeJobOutcome,
-    WorktreeJobPollOutcome, WorktreeJobRequest, WorktreeJobResult, WorktreeJobStartOutcome,
-    WorktreeLineChanges, WorktreeRemovalBranch, WorktreeRemovalFacts, WorktreeUncommittedFiles,
-    decode_message, encode_message,
+    AbsoluteCwd, CapabilityNodeMessage, GitObjectId, GitReference, MAXIMUM_SURVEYED_BRANCHES,
+    MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES, OperationId, WorkerGeneration, WorkerId,
+    WorktreeJobAction, WorktreeJobOutcome, WorktreeJobPollOutcome, WorktreeJobRequest,
+    WorktreeJobResult, WorktreeJobStartOutcome, WorktreeLineChanges, WorktreeMemberStatus,
+    WorktreeRemovalBranch, WorktreeRemovalFacts, WorktreeSurvey, WorktreeSurveyBranch,
+    WorktreeSurveyCheckout, WorktreeSurveyRepository, WorktreeSurveyScope,
+    WorktreeUncommittedFiles, decode_message, encode_message,
 };
 use std::num::NonZeroU64;
 
@@ -227,4 +229,133 @@ fn removal_facts_have_their_own_tags_and_closed_optional_parts() {
         assert!(GitObjectId::new(tip).is_err());
     }
     assert!(GitObjectId::new(&"f".repeat(64)).is_ok());
+}
+
+fn folder(value: &str) -> AbsoluteCwd {
+    AbsoluteCwd::new(value).unwrap()
+}
+
+fn branch(value: &str) -> GitReference {
+    GitReference::new(value).unwrap()
+}
+
+#[test]
+fn a_folder_of_worktrees_answers_each_of_them_by_name() {
+    conformance(request(
+        WorktreeJobAction::start_folder_status(b"C:/f".to_vec(), b"C:/f/web".to_vec(), true)
+            .unwrap(),
+    ));
+    assert!(
+        WorktreeJobAction::start_folder_status(b"f".to_vec(), b"C:/f/web".to_vec(), true).is_err()
+    );
+    let member = |folder: &str, changes| WorktreeMemberStatus {
+        folder: folder.into(),
+        status: b"# branch.head refunds\n".to_vec(),
+        changes,
+    };
+    let members = vec![
+        member(
+            "mall-web",
+            Some(WorktreeLineChanges {
+                added: 3,
+                removed: 0,
+            }),
+        ),
+        member("目录", None),
+    ];
+    conformance(result(WorktreeJobOutcome::Poll(
+        WorktreeJobPollOutcome::folder_status_completed(members).unwrap(),
+    )));
+    let large = WorktreeMemberStatus {
+        status: vec![1; MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES],
+        ..member("a", None)
+    };
+    assert!(WorktreeJobPollOutcome::folder_status_completed(vec![large]).is_err());
+}
+
+#[test]
+fn a_survey_crosses_in_parts_that_read_back_as_it_was_written() {
+    let scope = WorktreeSurveyScope::new(
+        vec![folder("C:/mall")],
+        vec![folder("C:/目录")],
+        Some(branch("refu")),
+        Some(branch("develop")),
+        true,
+    )
+    .unwrap();
+    conformance(request(WorktreeJobAction::StartSurvey(scope)));
+    conformance(request(WorktreeJobAction::PollPart {
+        job_id: operation(),
+        offset: 7936,
+    }));
+    // Folders beyond one request are left out, those one stands in are not.
+    let wide: Vec<_> = (0..9)
+        .map(|index| folder(&format!("C:/{index}{}", "a".repeat(1000))))
+        .collect();
+    let bounded = WorktreeSurveyScope::new(vec![], wide.clone(), None, None, false).unwrap();
+    assert_eq!(bounded.others(), &wide[..7]);
+    encode_message(&request(WorktreeJobAction::StartSurvey(bounded))).unwrap();
+    assert!(WorktreeSurveyScope::new(wide, vec![], None, None, false).is_err());
+
+    let repository = |branches: usize| WorktreeSurveyRepository {
+        root: folder("C:/mall/mall-web"),
+        common_directory: folder("C:/mall/mall-web/.git"),
+        standing: Some(1),
+        checkouts: vec![
+            WorktreeSurveyCheckout {
+                path: folder("C:/mall/mall-web"),
+                branch: Some(branch("main")),
+                linked: false,
+                missing: false,
+            },
+            WorktreeSurveyCheckout {
+                path: folder("C:/mall-worktrees/refunds/mall-web"),
+                branch: None,
+                linked: true,
+                missing: true,
+            },
+        ],
+        branches: (0..branches)
+            .map(|index| WorktreeSurveyBranch {
+                name: branch(&format!("topic/{index}")),
+                local: index % 2 == 0,
+                remote: (index % 2 == 1).then(|| branch("origin")),
+                committed_at: index as u64,
+            })
+            .collect(),
+        more_branches: true,
+        has_base: true,
+    };
+    let survey = WorktreeSurvey {
+        repositories: vec![repository(500), repository(1)],
+    };
+    let bytes = survey.encode().unwrap();
+    let mut read = Vec::new();
+    loop {
+        let part = WorktreeJobPollOutcome::survey_part(&bytes, read.len() as u32);
+        let message = result(WorktreeJobOutcome::Poll(part.clone()));
+        assert_eq!(
+            decode_message(&encode_message(&message).unwrap()).unwrap(),
+            message
+        );
+        let WorktreeJobPollOutcome::SurveyPart { total, part } = part else {
+            unreachable!()
+        };
+        assert_eq!(total as usize, bytes.len());
+        if part.is_empty() {
+            break;
+        }
+        read.extend(part);
+    }
+    assert_eq!(WorktreeSurvey::decode(&read).unwrap(), survey);
+    for length in 0..600 {
+        assert!(WorktreeSurvey::decode(&bytes[..length]).is_err());
+    }
+    let over = WorktreeSurvey {
+        repositories: vec![repository(MAXIMUM_SURVEYED_BRANCHES), repository(1)],
+    };
+    assert!(over.encode().is_err());
+    let mut outside = survey;
+    outside.repositories[0].standing = Some(2);
+    assert!(WorktreeSurvey::decode(&outside.encode().unwrap()).is_err());
 }

@@ -1,13 +1,14 @@
 use super::{Locale, PanelDirection};
+use crate::existing_branch::{BranchesNote, ExistingBranch, Opens};
 use std::borrow::Cow;
 
 /// A labeled group inside a submenu; never a candidate and never an action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MenuHeading {
-    /// A Project's folders in its New Workspace menus, where a choice creates a Workspace.
-    Folders,
-    /// The checkouts a Worktrees submenu opens, those no Workspace stands in.
-    OpenWorktree,
+    /// The branches whose files are on disk while no Workspace has them.
+    OnDisk,
+    /// The branches that are open already, and those without files on disk.
+    OtherBranches,
     /// The machines a Change machine lists: where a Workspace runs, or where a terminal runs.
     RunsOn,
     /// The machines a Workspace's or a Tab's Change machine lists where remote nodes run, where its
@@ -81,9 +82,8 @@ pub enum MenuUnavailable {
     OperationBusy,
     PointerReleased,
     NoMatchingTabs,
-    WorktreeChecking,
-    WorktreeUnavailable,
-    NotGitRepository,
+    /// Nothing shows that the row's work would start in a repository. Such a row is not listed.
+    OutsideGit,
     NoSelection,
     /// A key row's key works only in keyboard copy mode.
     KeyInCopyMode,
@@ -171,6 +171,47 @@ impl Locale {
         }
     }
 
+    pub(crate) const fn branches_note(self, note: BranchesNote) -> &'static str {
+        match (self, note) {
+            (Self::EnUs, BranchesNote::Reading) => "Reading branches…",
+            (Self::ZhCn, BranchesNote::Reading) => "正在读取分支…",
+            (Self::EnUs, BranchesNote::Unavailable) => "Branches unavailable",
+            (Self::ZhCn, BranchesNote::Unavailable) => "无法列出分支",
+            (Self::EnUs, BranchesNote::NotGit) => "Not in a Git repository",
+            (Self::ZhCn, BranchesNote::NotGit) => "不在 Git 仓库里",
+            (Self::EnUs, BranchesNote::Empty) => "No other branches",
+            (Self::ZhCn, BranchesNote::Empty) => "没有其他分支",
+            (Self::EnUs, BranchesNote::More) => "More branches: type to find them",
+            (Self::ZhCn, BranchesNote::More) => "还有更多分支，输入名字来找",
+        }
+    }
+
+    pub(crate) const fn branches_no_results(self) -> &'static str {
+        match self {
+            Self::EnUs => "No matching branches",
+            Self::ZhCn => "没有匹配的分支",
+        }
+    }
+
+    /// What ends a branch's row: that a Workspace has it, the repositories it is about, and the
+    /// remote that alone has it. What a Workspace has stands first, so a narrow row cuts a
+    /// repository's name rather than that.
+    pub(crate) fn branch_end(self, branch: &ExistingBranch) -> String {
+        let (opened, remote) = match (self, &branch.opens) {
+            (Self::EnUs, Opens::Workspace(_)) => (Some("already open"), None),
+            (Self::ZhCn, Opens::Workspace(_)) => (Some("已打开"), None),
+            (_, Opens::Checkout(_) | Opens::Worktrees { .. }) => {
+                (None, branch.remote.as_ref().map(|remote| remote.as_str()))
+            }
+        };
+        opened
+            .into_iter()
+            .chain(branch.repositories.iter().map(String::as_str))
+            .chain(remote)
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
     /// The words a note ends its row with; a note shown another way has none.
     pub(crate) fn menu_row_note(self, note: MenuRowNote) -> Option<Cow<'static, str>> {
         match (self, note) {
@@ -245,12 +286,10 @@ impl Locale {
         Some(match (self, reason) {
             (Self::EnUs, MenuUnavailable::TerminalDisconnected) => "Terminal disconnected",
             (Self::ZhCn, MenuUnavailable::TerminalDisconnected) => "终端已断开",
-            (Self::EnUs, MenuUnavailable::NotGitRepository) => "Not in a Git repository",
-            (Self::ZhCn, MenuUnavailable::NotGitRepository) => "不在 Git 仓库里",
             (Self::EnUs, MenuUnavailable::NoSelection) => "Select text first",
             (Self::ZhCn, MenuUnavailable::NoSelection) => "请先选中文本",
             (Self::EnUs, MenuUnavailable::WorktreeStays) => "A worktree stays with its repository",
-            (Self::ZhCn, MenuUnavailable::WorktreeStays) => "工作树跟着它的仓库，不能换机器",
+            (Self::ZhCn, MenuUnavailable::WorktreeStays) => "Worktree 跟着它的仓库，不能换机器",
             (Self::EnUs, MenuUnavailable::OtherMachine) => {
                 "Agents can’t start on another machine yet"
             }
@@ -282,10 +321,10 @@ impl Locale {
     /// A heading's words; the text a line that says nothing matched shows as typed.
     pub fn menu_heading(self, heading: MenuHeading, query: &str) -> Cow<'static, str> {
         Cow::Borrowed(match (self, heading) {
-            (Self::EnUs, MenuHeading::Folders) => "New Workspace in folder",
-            (Self::ZhCn, MenuHeading::Folders) => "在文件夹中新建工作区",
-            (Self::EnUs, MenuHeading::OpenWorktree) => "Open existing Worktree",
-            (Self::ZhCn, MenuHeading::OpenWorktree) => "打开已有工作树",
+            (Self::EnUs, MenuHeading::OnDisk) => "Already on Disk",
+            (Self::ZhCn, MenuHeading::OnDisk) => "磁盘上已有",
+            (Self::EnUs, MenuHeading::OtherBranches) => "Other Branches",
+            (Self::ZhCn, MenuHeading::OtherBranches) => "其他分支",
             (Self::EnUs, MenuHeading::RunsOn) => "Runs on",
             (Self::ZhCn, MenuHeading::RunsOn) => "运行在",
             (Self::EnUs, MenuHeading::NewTerminalsOpenOn) => "New terminals open on",
@@ -314,6 +353,13 @@ impl Locale {
             (Self::EnUs, MenuHeading::DivideBy) => "Colors",
             (Self::ZhCn, MenuHeading::DivideBy) => "上色",
         })
+    }
+    /// What a menu of the rows that start work is headed with, where it is no object's.
+    pub(crate) const fn start_work_title(self) -> &'static str {
+        match self {
+            Self::EnUs => "New Workspace",
+            Self::ZhCn => "新建工作区",
+        }
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.
     pub(crate) const fn new_tab_menu_label(self) -> &'static str {

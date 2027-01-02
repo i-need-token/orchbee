@@ -3,6 +3,7 @@
 //! that lead from a linked checkout or a submodule to its Git folder.
 
 use std::{
+    collections::{HashMap, HashSet, hash_map::Entry},
     fs::{self, File, Metadata},
     io::Read,
     path::{Path, PathBuf},
@@ -10,6 +11,9 @@ use std::{
 
 /// The most bytes read of a one-line file that names a folder.
 const MAXIMUM_POINTER_BYTES: u64 = 32 * 1024;
+
+/// The most entries of a folder that are looked at for the checkouts it holds.
+const MAXIMUM_ENTRIES: usize = 4096;
 
 /// A checkout and the folders its Git state is in.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -19,6 +23,18 @@ pub(in super::super) struct Place {
     git_folder: PathBuf,
     /// The Git folder that all checkouts of the repository share.
     common_folder: PathBuf,
+}
+
+impl Place {
+    /// The Git folder that all checkouts of the repository share.
+    pub(in super::super) fn common_folder(&self) -> &Path {
+        &self.common_folder
+    }
+
+    /// Whether it is a worktree beside the repository's main checkout.
+    pub(in super::super) fn is_linked(&self) -> bool {
+        self.git_folder != self.common_folder
+    }
 }
 
 /// Where a folder stands.
@@ -69,6 +85,89 @@ pub(in super::super) fn find(folder: &Path) -> Option<Found> {
         }));
     }
     Some(Found::Nowhere)
+}
+
+/// A repository that has checkouts one level below a folder.
+pub(in super::super) struct Held {
+    /// Its main checkout where that is one of them, else the first by name.
+    pub(in super::super) place: Place,
+    /// Whether the folder stands for `place`, rather than only collecting the repository's worktrees.
+    pub(in super::super) stands: bool,
+}
+
+/// The repositories that `folder`, which is in none itself, holds one level below it, by name. One
+/// that holds more than `maximum` keeps everything a person has and says nothing about one project.
+pub(in super::super) fn held(folder: &Path, maximum: usize) -> Vec<Held> {
+    let mut held = HashMap::<PathBuf, Held>::new();
+    for (child, _) in git_entries(folder) {
+        let Some(Found::Checkout(place)) = find(&child) else {
+            continue;
+        };
+        let Ok(repository) = fs::canonicalize(place.common_folder()) else {
+            continue;
+        };
+        let full = held.len() == maximum;
+        match held.entry(repository) {
+            Entry::Occupied(known) => {
+                let known = known.into_mut();
+                let rank = |place: &Place| (place.is_linked(), place.root.clone());
+                if rank(&place) < rank(&known.place) {
+                    known.place = place;
+                }
+                known.stands = !known.place.is_linked();
+            }
+            Entry::Vacant(_) if full => return Vec::new(),
+            Entry::Vacant(free) => {
+                free.insert(Held {
+                    place,
+                    stands: true,
+                });
+            }
+        }
+    }
+    let mut held: Vec<_> = held.into_values().collect();
+    held.sort_by(|left, right| left.place.root.cmp(&right.place.root));
+    held
+}
+
+/// The worktrees that `folder` holds one level below it, with their names and by them, where it is
+/// in no checkout and holds no other ones, each of another repository: the folder of one feature in
+/// up to `maximum` repositories.
+pub(in super::super) fn worktrees_in(folder: &Path, maximum: usize) -> Vec<(String, PathBuf)> {
+    let (mut found, mut repositories) = (Vec::new(), HashSet::new());
+    for (child, entry) in git_entries(folder) {
+        // A main checkout, which has a folder there, says at once that it is no such folder, and two
+        // of one repository that the folder only collects them.
+        let of_another = entry.is_file()
+            && matches!(find(&child), Some(Found::Checkout(place)) if place.is_linked()
+                && fs::canonicalize(place.common_folder())
+                    .is_ok_and(|repository| repositories.insert(repository)));
+        let name = child.file_name().and_then(|name| name.to_str());
+        let (true, Some(name)) = (of_another && found.len() < maximum, name) else {
+            return Vec::new();
+        };
+        found.push((name.to_owned(), child));
+    }
+    if found.is_empty() || find(folder) != Some(Found::Nowhere) {
+        return Vec::new();
+    }
+    found.sort();
+    found
+}
+
+/// Each folder in `folder` that has a `.git`, with what that is.
+fn git_entries(folder: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> {
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .take(MAXIMUM_ENTRIES)
+        .flatten()
+        .filter(|entry| !entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter_map(|entry| {
+            let child = entry.path();
+            let git = fs::metadata(child.join(".git")).ok()?;
+            Some((child, git))
+        })
 }
 
 /// Whether Git takes `git_folder` for a repository's, which shares `common_folder`.

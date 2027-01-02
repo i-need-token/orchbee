@@ -1,10 +1,10 @@
 //! Reads what removing a linked checkout would discard once a removal-facts job has listed the
 //! repository's checkouts: the files its uncommitted changes touch, and whether its branch's commits
 //! are already in the branch they merge into. Merged means the target or its upstream holds the
-//! work, as an ancestor or because merging the branch would change nothing; a fact Git cannot settle
-//! within the job's bounds stays unknown or unproven, never guessed in the direction that loses
-//! work. The branch is read from the repository, which still tells it when a removal that was cut
-//! off took the checkout's `.git`.
+//! work, as an ancestor or because merging the branch would change nothing, or that the branch of the
+//! main checkout does, which is then the target; a fact Git cannot settle within the job's bounds
+//! stays unknown or unproven, never guessed in the direction that loses work. The branch is read from
+//! the repository, which still tells it when a removal that was cut off took the checkout's `.git`.
 
 use super::{
     JobOutcome, OwnerReport, STDOUT_CAP, Stage, StageOutput, StageRun, TestHooks, owner_report,
@@ -327,7 +327,13 @@ impl Reader<'_> {
         } else {
             target
         };
-        let merged = self.merged(&tip, &compared, &listed, deadline)?;
+        let (target_name, merged) = if self.merged(&tip, &compared, &listed, deadline)? {
+            (target_name, true)
+        } else if let Some(holder) = self.main_checkout_holding(name, &tip, deadline)? {
+            (holder, true)
+        } else {
+            (target_name, false)
+        };
         let unique_commits = self.unique_commits(name, &tip, deadline)?;
         let protected = target_name == local
             || remote_branch(&target_name) == Some(name.as_str())
@@ -342,20 +348,50 @@ impl Reader<'_> {
         })
     }
 
-    /// A branch in a repository with none of the candidate targets: nothing holds its work but the
-    /// other references.
+    /// The full name of the branch in the main checkout, where it holds the work at `tip`. Work that
+    /// starts in a repository starts there unless a base is set, from `develop` for example, and goes
+    /// back there; Git too deletes a branch without a question that is merged into it.
+    fn main_checkout_holding(
+        &self,
+        name: &GitReference,
+        tip: &GitObjectId,
+        deadline: Instant,
+    ) -> Result<Option<String>, Box<OwnerReport>> {
+        let Some(branch) = self
+            .entries
+            .first()
+            .and_then(|main| main.branch.as_ref())
+            .filter(|branch| *branch != name && pattern_safe(branch.as_str()))
+        else {
+            return Ok(None);
+        };
+        let compared = [format!("refs/heads/{}", branch.as_str())];
+        let Some(listed) = self.references(&compared, deadline)? else {
+            return Ok(None);
+        };
+        let holds =
+            listed.contains_key(&compared[0]) && self.merged(tip, &compared, &listed, deadline)?;
+        let [reference] = compared;
+        Ok(holds.then_some(reference))
+    }
+
+    /// A branch in a repository with none of the candidate targets: unless the main checkout holds its
+    /// work, nothing does but the other references.
     fn untargeted(
         &self,
         name: &GitReference,
         tip: GitObjectId,
         deadline: Instant,
     ) -> Result<WorktreeRemovalBranch, Box<OwnerReport>> {
+        let holder = self.main_checkout_holding(name, &tip, deadline)?;
         let unique_commits = self.unique_commits(name, &tip, deadline)?;
         Ok(WorktreeRemovalBranch {
             name: name.clone(),
             tip,
-            target: None,
-            merged: false,
+            target: holder
+                .as_deref()
+                .and_then(|holder| GitReference::new(abbreviated(holder)).ok()),
+            merged: holder.is_some(),
             unique_commits,
             deletable: !self.checked_out_elsewhere(name),
         })

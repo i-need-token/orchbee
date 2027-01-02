@@ -360,13 +360,8 @@ fn sidebar_fixed_actions_revalidate_their_effect_scope_and_availability() {
     let mut picker = picker();
     picker.observe_focus(Choice::Local, Some(workspace(1, 21).target), None);
     let source = picker.sidebar_source();
-    let new_workspace = picker.drawn_sidebar_fixed(&source, SidebarFixedAction::NewWorkspace);
     let search = picker.drawn_sidebar_fixed(&source, SidebarFixedAction::Search);
     let settings = picker.drawn_sidebar_fixed(&source, SidebarFixedAction::Settings);
-    assert_eq!(
-        picker.sidebar_fixed_activation(&new_workspace),
-        Some(SidebarFixedActivation::NewWorkspace)
-    );
     assert_eq!(
         picker.sidebar_fixed_activation(&search),
         Some(SidebarFixedActivation::Search)
@@ -382,7 +377,6 @@ fn sidebar_fixed_actions_revalidate_their_effect_scope_and_availability() {
         source,
         "same-session current movement is not a tree-source change"
     );
-    assert!(picker.sidebar_fixed_activation(&new_workspace).is_none());
     assert_eq!(
         picker.sidebar_fixed_activation(&search),
         Some(SidebarFixedActivation::Search)

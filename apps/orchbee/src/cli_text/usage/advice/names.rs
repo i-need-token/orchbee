@@ -42,6 +42,7 @@ pub(super) const COMMANDS: &[(&str, &[&str], &[&str])] = &[
         &["hosts", "computers", "remote", "remotes", "ssh"],
         &["machine list"],
     ),
+    ("", &["repo", "repos", "repositories"], &["repository list"]),
     ("", &["whoami", "current", "self"], &["panel current"]),
     // What it would end is not told by the word alone, and may be the whole Session.
     ("", &["stop", "exit", "quit"], &[]),
@@ -162,6 +163,17 @@ pub(super) const OPTIONS: &[(&str, &[&str], &str)] = &[
     ("agent start", &["--title", "--label"], "--name"),
     ("agent start", &["--workspace", "--tab"], "--panel"),
     ("agent start", &["--wait"], "--wait-ready"),
+    ("worktree create", &["--repo", "--repos"], "--repository"),
+    (
+        "worktree create",
+        &["--into", "--add-to"],
+        "--into-workspace",
+    ),
+    (
+        "repository list",
+        &["--search", "--filter", "--query", "--branch", "--branches"],
+        "--match",
+    ),
     ("", &["--name", "--title"], "--label"),
     (
         "",

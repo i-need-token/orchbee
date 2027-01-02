@@ -5,14 +5,13 @@ use orchbee_workbench_protocol::{
 
 #[test]
 fn cancellation_never_erases_unknown_operation_identity() {
-    let answer = Answer {
-        operation_id: WorkbenchRequestId::parse("00000000000000000000000000000001").unwrap(),
-        observation: Observation::Unknown {
+    let mut answer = Answer::new(
+        WorkbenchRequestId::parse("00000000000000000000000000000001").unwrap(),
+        Observation::Unknown {
             reason: "transport-loss",
         },
-        wait: Some(Wait::Cancelled),
-        post_open: None,
-    };
+    );
+    answer.wait = Some(Wait::Cancelled);
     assert_eq!(answer.exit_code(), 130);
     let document = answer.document();
     assert_eq!(document["operationId"], "00000000000000000000000000000001");

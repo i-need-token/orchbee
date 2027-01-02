@@ -1,4 +1,5 @@
-//! Canonical Workspace Git reads fenced around a settled Worker discovery job.
+//! Canonical Workspace Git reads fenced around a settled Worker discovery job: the branch of the
+//! folder a Workspace stands in, or those of the worktrees its own folder holds.
 use super::{
     LocalTerminalService,
     worktree_list::{WORKTREE_JOB_MAXIMUM_REQUESTS, worktree_job_poll_pause},
@@ -10,7 +11,7 @@ use orchbee_capability_node_protocol as node;
 use orchbee_workbench_protocol::{
     GitChanges, GitDivergence, ProtocolVersion, WorkbenchResponse, WorkerId,
     WorkspaceGitFailure as Failure, WorkspaceGitOutcome as Outcome, WorkspaceGitRequest,
-    WorkspaceGitResult, WorktreeSource, serialize_workbench_response,
+    WorkspaceGitResult, WorkspaceRepository, WorktreeSource, serialize_workbench_response,
 };
 use std::time::{Duration, Instant};
 
@@ -80,7 +81,84 @@ pub(super) fn parse_status(
 
 /// The branch, its divergence from its upstream and the lines its checkout's uncommitted changes
 /// add and remove, each absent when unknown.
-type Observed = (Option<String>, Option<GitDivergence>, Option<GitChanges>);
+#[derive(Default)]
+struct Observed {
+    branch: Option<String>,
+    divergence: Option<GitDivergence>,
+    changes: Option<GitChanges>,
+    /// The worktrees the folder holds, whose shared branch and summed counts the others then are.
+    repositories: Vec<WorkspaceRepository>,
+}
+
+impl Observed {
+    fn one(status: &[u8], changes: Option<node::WorktreeLineChanges>) -> Result<Self, Failure> {
+        let (branch, divergence) = parse_status(status)?;
+        Ok(Self {
+            branch,
+            divergence,
+            changes: changes.map(line_changes),
+            repositories: Vec::new(),
+        })
+    }
+
+    fn together(members: Vec<node::WorktreeMemberStatus>) -> Self {
+        let repositories: Vec<_> = members
+            .into_iter()
+            .map(|member| {
+                // Git may not answer for one of them, which is there all the same.
+                let (branch, divergence) = parse_status(&member.status).unwrap_or_default();
+                WorkspaceRepository {
+                    folder: member.folder,
+                    branch,
+                    divergence,
+                    changes: member.changes.map(line_changes),
+                }
+            })
+            .collect();
+        let shared = repositories
+            .first()
+            .and_then(|first| first.branch.clone())
+            .filter(|branch| {
+                repositories
+                    .iter()
+                    .all(|repository| repository.branch.as_ref() == Some(branch))
+            });
+        Self {
+            branch: shared,
+            divergence: repositories
+                .iter()
+                .filter_map(|repository| repository.divergence.clone())
+                .reduce(|sum, one| GitDivergence {
+                    ahead: sum.ahead.saturating_add(one.ahead),
+                    behind: sum.behind.saturating_add(one.behind),
+                }),
+            changes: repositories
+                .iter()
+                .filter_map(|repository| repository.changes)
+                .reduce(|sum, one| GitChanges {
+                    added: sum.added.saturating_add(one.added),
+                    removed: sum.removed.saturating_add(one.removed),
+                }),
+            repositories,
+        }
+    }
+}
+
+fn line_changes(changes: node::WorktreeLineChanges) -> GitChanges {
+    GitChanges {
+        added: changes.added,
+        removed: changes.removed,
+    }
+}
+
+/// What a Client's Sidebar shows of a Workspace's branch facts, and so has read.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ShownGitFacts {
+    /// The lines its uncommitted changes add and remove.
+    pub(crate) changes: bool,
+    /// Each of the worktrees its folder holds.
+    pub(crate) repositories: bool,
+}
 
 /// How the Worker answered one request.
 pub(super) enum Reply {
@@ -127,6 +205,8 @@ impl Driver {
             node::WorktreeJobAction::StartStatus { .. }
                 | node::WorktreeJobAction::StartStatusWithChanges { .. }
                 | node::WorktreeJobAction::StartRemovalFacts { .. }
+                | node::WorktreeJobAction::StartFolderStatus { .. }
+                | node::WorktreeJobAction::StartSurvey(_)
         )
         .then_some(request.operation_id);
         let exchange = self
@@ -157,43 +237,42 @@ impl Driver {
             _ => Err(Failure::Unavailable),
         }
     }
-    /// Starts the status job, with line counts when `counted` and the Worker counts them; returns
-    /// the job and whether it counts.
+    /// Starts the status job for the worktrees that `folder` holds, or else for `path`, with line
+    /// counts when `counted`, as far as the Worker knows such requests.
     fn start(
         &mut self,
+        folder: Option<&str>,
         path: &str,
         counted: bool,
         deadline: Instant,
-    ) -> Result<(node::OperationId, bool), Failure> {
-        let action = |counted: bool| {
-            let directory = path.as_bytes().to_vec();
-            if counted {
-                node::WorktreeJobAction::start_status_with_changes(directory)
-            } else {
-                node::WorktreeJobAction::start_status(directory)
-            }
-            .map_err(|_| Failure::Unavailable)
-        };
-        let mut counting = counted;
-        let mut reply = self.call(action(counting)?, deadline)?;
-        if counting && matches!(reply, Reply::Declined) {
-            // A Worker older than line counts cannot read that request and did nothing for it.
-            counting = false;
-            reply = self.call(action(counting)?, deadline)?;
-        }
-        match reply {
-            Reply::Result(result)
-                if result.outcome
-                    == node::WorktreeJobOutcome::Start(node::WorktreeJobStartOutcome::Accepted) =>
-            {
-                self.job = Some(result.job_id);
-                Ok((result.job_id, counting))
-            }
-            Reply::Result(_) | Reply::Declined => {
-                self.job = None;
-                Err(Failure::Unavailable)
+    ) -> Result<node::OperationId, Failure> {
+        let bytes = |path: &str| path.as_bytes().to_vec();
+        // A Worker cannot read a request it predates, and does nothing for it.
+        let requests = [
+            folder.map(|folder| {
+                node::WorktreeJobAction::start_folder_status(bytes(folder), bytes(path), counted)
+            }),
+            counted.then(|| node::WorktreeJobAction::start_status_with_changes(bytes(path))),
+            Some(node::WorktreeJobAction::start_status(bytes(path))),
+        ];
+        for action in requests.into_iter().flatten() {
+            let action = action.map_err(|_| Failure::Unavailable)?;
+            match self.call(action, deadline)? {
+                Reply::Result(result)
+                    if result.outcome
+                        == node::WorktreeJobOutcome::Start(
+                            node::WorktreeJobStartOutcome::Accepted,
+                        ) =>
+                {
+                    self.job = Some(result.job_id);
+                    return Ok(result.job_id);
+                }
+                Reply::Result(_) => break,
+                Reply::Declined => {}
             }
         }
+        self.job = None;
+        Err(Failure::Unavailable)
     }
     fn poll(
         &mut self,
@@ -205,8 +284,14 @@ impl Driver {
             Reply::Declined => Err(Failure::Unavailable),
         }
     }
-    fn read(&mut self, path: &str, counted: bool, deadline: Instant) -> Result<Observed, Failure> {
-        let (job, counting) = self.start(path, counted, deadline)?;
+    fn read(
+        &mut self,
+        folder: Option<&str>,
+        path: &str,
+        counted: bool,
+        deadline: Instant,
+    ) -> Result<Observed, Failure> {
+        let job = self.start(folder, path, counted, deadline)?;
         let started = Instant::now();
         for _ in 1..WORKTREE_JOB_MAXIMUM_REQUESTS {
             if Instant::now() >= deadline {
@@ -219,10 +304,9 @@ impl Driver {
                 node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::StatusCompleted {
                     status,
                     ..
-                }) if !counting => {
+                }) => {
                     self.job = None;
-                    let (branch, divergence) = parse_status(&status)?;
-                    return Ok((branch, divergence, None));
+                    return Observed::one(&status, None);
                 }
                 node::WorktreeJobOutcome::Poll(
                     node::WorktreeJobPollOutcome::StatusWithChangesCompleted {
@@ -230,14 +314,15 @@ impl Driver {
                         changes,
                         ..
                     },
-                ) if counting => {
+                ) => {
                     self.job = None;
-                    let (branch, divergence) = parse_status(&status)?;
-                    let changes = changes.map(|changes| GitChanges {
-                        added: changes.added,
-                        removed: changes.removed,
-                    });
-                    return Ok((branch, divergence, changes));
+                    return Observed::one(&status, changes);
+                }
+                node::WorktreeJobOutcome::Poll(
+                    node::WorktreeJobPollOutcome::FolderStatusCompleted(members),
+                ) => {
+                    self.job = None;
+                    return Ok(Observed::together(members));
                 }
                 node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::Timeout) => {
                     self.job = None;
@@ -249,7 +334,7 @@ impl Driver {
                     ..
                 }) => {
                     self.job = None;
-                    return Ok((None, None, None));
+                    return Ok(Observed::default());
                 }
                 node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::GitFailed {
                     ..
@@ -277,19 +362,18 @@ impl Drop for Driver {
     }
 }
 impl LocalTerminalService {
-    /// Reads a Workspace's branch facts, and when `counted` the lines its uncommitted changes add
-    /// and remove: only a Client that shows them has them counted.
+    /// Reads a Workspace's branch facts, as many of them as the Client shows.
     pub(crate) fn execute_workspace_git(
         &self,
         request: WorkspaceGitRequest,
-        counted: bool,
+        shown: ShownGitFacts,
     ) -> WorkspaceGitResult {
-        self.execute_workspace_git_until(request, counted, Instant::now() + Duration::from_secs(5))
+        self.execute_workspace_git_until(request, shown, Instant::now() + Duration::from_secs(5))
     }
     pub(super) fn execute_workspace_git_until(
         &self,
         request: WorkspaceGitRequest,
-        counted: bool,
+        shown: ShownGitFacts,
         deadline: Instant,
     ) -> WorkspaceGitResult {
         let result = WorkspaceGitResult {
@@ -298,7 +382,7 @@ impl LocalTerminalService {
             session_id: request.session_id.clone(),
             workspace_id: request.workspace_id.clone(),
             outcome: self
-                .workspace_git(&request, counted, deadline)
+                .workspace_git(&request, shown, deadline)
                 .unwrap_or_else(|reason| Outcome::Failed { reason }),
         };
         if result.validate().is_err()
@@ -318,7 +402,7 @@ impl LocalTerminalService {
     fn workspace_git(
         &self,
         request: &WorkspaceGitRequest,
-        counted: bool,
+        shown: ShownGitFacts,
         deadline: Instant,
     ) -> Result<Outcome, Failure> {
         let source = WorktreeSource::Workspace {
@@ -389,7 +473,12 @@ impl LocalTerminalService {
             base,
             job: None,
         };
-        let (branch, divergence, changes) = driver.read(path.as_str(), counted, deadline)?;
+        // The folder of several worktrees is the Workspace's own, wherever its terminals go.
+        let folder = canonical
+            .as_ref()
+            .filter(|_| shown.repositories)
+            .map(|target| target.path.as_str());
+        let observed = driver.read(folder, path.as_str(), shown.changes, deadline)?;
         if Instant::now() >= deadline {
             return Err(Failure::Timeout);
         }
@@ -412,9 +501,10 @@ impl LocalTerminalService {
         }
         Ok(Outcome::Observed {
             workbench_revision: revision,
-            branch,
-            divergence,
-            changes,
+            branch: observed.branch,
+            divergence: observed.divergence,
+            changes: observed.changes,
+            repositories: observed.repositories,
         })
     }
 }

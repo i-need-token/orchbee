@@ -1,15 +1,15 @@
+use super::test_support::form::{drawn, drawn_listed, drawn_over, listed};
 use super::test_support::{
-    canonical, confirm, discovery, fixture, fixture_starting, path, request, sidebar_fixture,
+    branch, canonical, chosen, confirm, opening, path, repository, request, survey,
 };
 use super::*;
-use crate::localization::Locale;
+use crate::localization::WorktreeDefaultBase;
+use crate::terminal_text::line_editor::LineKey;
 use crate::workbench_projection::project_preferred_workspace;
 use crate::workbench_state::OperationDeadlines;
 use crate::workbench_state::test_support::ready_with_cache;
 use orchbee_workbench_protocol::{
-    WorkbenchWorkspaceId, WorktreeCheckoutFacts, WorktreeEntryText, WorktreeGitEffect,
-    WorktreeProgress, WorktreeQuerySource, WorktreeReference, WorktreeSelector,
-    WorktreeWorkspaceDisposition,
+    AgentStartSelector, WorktreeCheckoutFacts, WorktreeSetRepository, WorktreeWorkspaceDisposition,
 };
 use std::time::Instant;
 
@@ -19,362 +19,370 @@ mod replacement;
 fn edit(l: &mut Launcher, e: WorktreeEdit<'_>) {
     assert!(l.edit(l.token().unwrap(), e));
 }
-fn pending(project: Option<WorkbenchProjectId>) -> WorkbenchWorktreeOutcome {
+/// One more edit of the form as its last frame shows it.
+fn press(l: &mut Launcher, e: WorktreeEdit<'_>) {
+    edit(l, e);
+    l.draw(l.token());
+}
+fn status(attempt: u32, status: WorktreeOperationStatus) -> WorkbenchWorktreeOutcome {
     WorkbenchWorktreeOutcome::Available {
-        project_id: project,
-        attempt: 1,
-        status: Box::new(WorktreeOperationStatus::Pending {
-            phase: orchbee_workbench_protocol::WorktreeOperationPhase::ObservingSource,
-            progress: WorktreeProgress {
-                path: None,
-                checkout: None,
-                workspace: WorktreeWorkspaceDisposition::Unassociated {},
-                git_effect: WorktreeGitEffect::None,
-                files: None,
-                restoration: None,
-            },
-        }),
+        project_id: None,
+        attempt,
+        status: Box::new(status),
     }
 }
-/// A shortcut lists where the Server says the focused Workspace's terminal stands; that listing
-/// becomes the draft, and a listing that names another Workspace is a changed source.
+fn progress() -> WorktreeProgress {
+    WorktreeProgress {
+        path: None,
+        checkout: None,
+        workspace: WorktreeWorkspaceDisposition::Unassociated {},
+        git_effect: WorktreeGitEffect::None,
+        files: None,
+        repository: None,
+        restoration: None,
+    }
+}
+fn pending() -> WorkbenchWorktreeOutcome {
+    status(
+        1,
+        WorktreeOperationStatus::Pending {
+            phase: orchbee_workbench_protocol::WorktreeOperationPhase::ObservingSource,
+            progress: progress(),
+        },
+    )
+}
+fn failed(reason: WorktreeOperationFailure) -> WorkbenchWorktreeOutcome {
+    status(
+        1,
+        WorktreeOperationStatus::Failed {
+            reason,
+            progress: progress(),
+            resumable: false,
+        },
+    )
+}
+/// The Workspace `id(80)` opened over a checkout.
+fn opened(attempt: u32) -> WorkbenchWorktreeOutcome {
+    status(
+        attempt,
+        WorktreeOperationStatus::Opened {
+            checkout: WorktreeCheckoutFacts {
+                repository_root: path("C:/repo"),
+                common_directory: path("C:/repo/.git"),
+                path: path("C:/trees/猫"),
+                branch: None,
+                dirty: false,
+            },
+            workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
+            reused: true,
+            terminal_outcome: None,
+            members: Vec::new(),
+        },
+    )
+}
+/// The Server takes `plan`, which the wire brings back as it was.
+fn assert_admitted(plan: &Plan) {
+    use orchbee_workbench_protocol::{
+        ProtocolVersion, WorkbenchRequest, WorkbenchWorktreeAction, WorkbenchWorktreeRequest,
+        read_workbench_request, write_workbench_request,
+    };
+    let start = WorkbenchWorktreeRequest {
+        protocol_version: ProtocolVersion,
+        request_id: request(901),
+        session_id: plan.origin.cache.session_id().clone(),
+        action: WorkbenchWorktreeAction::Start {
+            operation_id: plan.operation_id.clone(),
+            project_id: None,
+            intent: plan.intent.clone(),
+        },
+    };
+    assert!(start.validate().is_ok());
+    let sent = WorkbenchRequest::WorktreeOperation(start);
+    let mut wire = Vec::new();
+    write_workbench_request(&mut wire, &sent).unwrap();
+    assert_eq!(read_workbench_request(&mut wire.as_slice()).unwrap(), sent);
+}
+fn created(plan: &Plan) -> &WorktreeIntent {
+    assert!(matches!(plan.intent, WorktreeIntent::Create { .. }));
+    &plan.intent
+}
+
+/// The form waits for what is around its own Workspace, and a cancelled one for nothing.
 #[test]
-fn a_shortcut_listing_where_the_terminal_stands_becomes_the_draft() {
-    let other = WorkbenchWorkspaceId::parse(&format!("{:032x}", 999)).unwrap();
-    for matching in [true, false] {
-        let snapshot = canonical(0, 1);
-        let state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
-        let p = state
+fn a_form_opens_on_the_answer_about_its_own_workspace_and_a_cancelled_one_on_none() {
+    let snapshot = canonical(1, 1);
+    let other = addressed::test_support::fixture();
+    for (elsewhere, cancelled) in [(false, false), (true, false), (false, true)] {
+        let preparation = ready_with_cache(project_preferred_workspace(&snapshot).unwrap())
             .worktree_preparation(
-                WorktreeMode::Create,
                 1,
                 WorktreeToken(0),
                 OperationDeadlines::from_sample(Instant::now()).unwrap(),
             )
             .unwrap();
-        let ClientContextLocation::Workspace { workspace_id, .. } =
-            p.origin.cache.location().clone()
-        else {
-            panic!("the fixture focuses a Workspace");
+        let mut l = Launcher::default();
+        assert!(l.open(preparation, None));
+        let preparation = l.preparation().unwrap().clone();
+        let source = WorktreeSource::Workspace {
+            workspace_id: snapshot.navigation.workspaces[0].workspace_id.clone(),
         };
-        let mut launcher = Launcher::default();
-        assert!(launcher.open(p));
-        let p = launcher.preparation().unwrap().clone();
-        assert!(launcher.prepared(
-            &p,
-            Some(WorktreeSource::WorkspaceDirectory {
-                workspace_id: workspace_id.clone(),
-                path: path("C:/repo"),
-            })
-        ));
-        let mut listing = discovery();
-        listing.source.workspace_id = Some(if matching {
-            workspace_id
+        assert!(l.prepared(&preparation, Some(source)));
+        let found = survey(&snapshot, vec![repository("C:/repo", &[])]);
+        let about = if elsewhere {
+            addressed::test_support::captured(&other, 80)
         } else {
-            other.clone()
-        });
-        assert!(launcher.discovered(launcher.token().unwrap(), Ok(listing)));
-        assert_eq!(matches!(launcher.phase, Phase::Draft(_)), matching);
-        if !matching {
-            assert_eq!(launcher.notice, WorktreeNotice::SourceChanged);
-        }
-    }
-}
-/// A create from the Start Agent picker opens with the branch `agent/<provider>`, which edits like
-/// any branch and names its Agent; an ordinary create names none.
-#[test]
-fn a_picker_create_prefills_the_agent_branch_waits_for_enter_and_names_its_agent() {
-    let codex = orchbee_workbench_protocol::AgentStartSelector::parse("codex");
-    for (name, agent, edit_text, branch, agent_start) in [
-        ("picker", Some("codex"), None, Some("agent/codex"), codex),
-        (
-            "picker, edited",
-            Some("codex"),
-            Some("-2"),
-            Some("agent/codex-2"),
-            codex,
-        ),
-        ("ordinary", None, None, None, None),
-    ] {
-        let (mut l, origin) = fixture_starting(1, WorktreeMode::Create, discovery(), agent);
-        if let Some(text) = edit_text {
-            edit(&mut l, WorktreeEdit::Append(text));
-        }
-        let plan = confirm(&mut l, &origin).expect(name);
-        let WorktreeIntent::Create {
-            branch: planned,
-            agent_start: planned_agent,
-            ..
-        } = &plan.intent
-        else {
-            panic!("{name}: a create plan");
+            found.addressed.clone()
         };
-        assert_eq!(
-            planned.as_ref().map(WorktreeReference::as_str),
-            branch,
-            "{name}"
-        );
-        assert_eq!(*planned_agent, agent_start, "{name}");
+        if cancelled {
+            l.dismiss();
+        }
+        let opens = !elsewhere && !cancelled;
+        assert_eq!(l.surveyed(&about, Ok(found)), opens);
+        assert_eq!(l.view().is_some_and(|view| view.form().is_some()), opens);
+        assert!(l.operation().is_none());
+    }
+}
+/// A blank name takes the proposal, which names the Agent that the picker starts and no branch that
+/// a repository has in either case.
+#[test]
+fn a_blank_name_takes_a_free_proposal_and_only_the_pickers_form_starts_an_agent() {
+    let codex = AgentStartSelector::parse("codex");
+    for (taken, agent, typed, expected, starts) in [
+        (None, None, "", "new-branch", None),
+        (Some("New-Branch"), None, "", "new-branch-2", None),
+        (None, Some("codex"), "", "agent/codex", codex),
+        (None, Some("codex"), "fix the login", "fix-the-login", codex),
+    ] {
+        let linked: Vec<_> = taken
+            .map(|name| ("C:/trees/taken", name))
+            .into_iter()
+            .collect();
+        let (mut l, origin) = drawn_over(vec![repository("C:/repo", &linked)], agent);
+        edit(&mut l, WorktreeEdit::Append(typed));
+        let plan = confirm(&mut l, &origin).unwrap();
+        let WorktreeIntent::Create {
+            branch: made,
+            agent_start,
+            ..
+        } = created(&plan)
+        else {
+            unreachable!()
+        };
+        assert_eq!(made.as_ref(), Some(&branch(expected)));
+        assert_eq!(*agent_start, starts, "{expected}");
     }
 }
 #[test]
-fn worktree_confirmation_requires_fresh_draw_complete_packet_and_immutable_origin() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Create);
-    edit(&mut l, WorktreeEdit::Append("feature/猫"));
+fn a_form_is_submitted_once_as_its_last_frame_shows_it_and_only_with_its_whole_text() {
+    let (mut l, origin) = drawn();
+    edit(&mut l, WorktreeEdit::Append("feature/犬"));
     let stale = l.token().unwrap();
-    assert!(
-        l.confirm(stale, request(90), &origin, Locale::EnUs,)
-            .is_none()
-    );
+    assert!(l.confirm(stale, request(90), &origin).is_none());
     l.draw(Some(stale));
     edit(&mut l, WorktreeEdit::NextField);
-    assert!(
-        l.confirm(stale, request(90), &origin, Locale::EnUs,)
-            .is_none()
-    );
+    assert!(l.confirm(stale, request(90), &origin).is_none());
     l.draw(l.token());
     edit(&mut l, WorktreeEdit::Completeness(false));
     assert!(confirm(&mut l, &origin).is_none());
+    edit(&mut l, WorktreeEdit::Completeness(false));
     edit(&mut l, WorktreeEdit::Completeness(true));
-    let mut changed = origin.clone();
-    changed.zoom = !changed.zoom;
-    assert!(confirm(&mut l, &changed).is_none());
-    assert_eq!(l.notice(), WorktreeNotice::SourceChanged);
+    let token = l.token().unwrap();
+    assert!(
+        l.confirm(token, request(90), &origin).is_none(),
+        "the whole text has no frame yet"
+    );
+    assert!(confirm(&mut l, &origin).is_some());
+    assert!(l.confirm(token, request(91), &origin).is_none());
 }
 #[test]
-fn worktree_exact_checkout_path_survives_duplicate_branch_labels_without_project_picker() {
-    let (mut l, origin) = fixture(2, WorktreeMode::Open);
-    assert_eq!(l.view().unwrap().stage(), WorktreeStage::Checkout);
-    edit(&mut l, WorktreeEdit::Next);
+fn a_branch_chosen_in_the_list_goes_out_once_with_its_first_frame() {
+    for (cancelled, no_room) in [(false, false), (true, false), (false, true)] {
+        let mut l = chosen();
+        assert!(l.take_unsent().is_none(), "nothing shows it yet");
+        l.draw(None);
+        assert!(l.take_unsent().is_none());
+        if cancelled {
+            l.dismiss();
+        }
+        if no_room {
+            l.geometry_blocked();
+        }
+        l.draw(l.token());
+        let plan = l.take_unsent();
+        assert_eq!(plan.is_some(), !cancelled && !no_room);
+        assert!(l.take_unsent().is_none());
+        assert!(l.operation().is_none());
+        let Some(plan) = plan else { continue };
+        assert_admitted(&plan);
+        assert!(matches!(plan.intent, WorktreeIntent::Open {
+            selector: WorktreeSelector::Path { path: checkout }, ..
+        } if checkout == path("C:/trees/猫")));
+    }
+}
+/// Each repository that takes part is named with the base typed for it; what they share is the
+/// Server's to place. The next form starts with the same ones.
+#[test]
+fn a_create_names_the_ticked_repositories_and_the_base_typed_for_each() {
+    let repositories = ["api", "web", "docs"]
+        .map(|name| repository(&format!("C:/code/{name}"), &[]))
+        .to_vec();
+    let (mut l, origin) = drawn_over(repositories.clone(), None);
+    press(&mut l, WorktreeEdit::Append("login"));
+    press(&mut l, WorktreeEdit::Choose(2));
+    press(&mut l, WorktreeEdit::Field(FIRST_BASE_FIELD + 1));
+    press(&mut l, WorktreeEdit::Paste("release"));
     let plan = confirm(&mut l, &origin).unwrap();
-    assert!(plan.project.is_none());
-    assert!(
-        matches!(plan.intent, WorktreeIntent::Open { selector: WorktreeSelector::Path { path: p }, .. } if p == path("C:/trees/猫"))
-    );
-}
-
-fn start_request(plan: &Plan) -> orchbee_workbench_protocol::WorkbenchWorktreeRequest {
-    orchbee_workbench_protocol::WorkbenchWorktreeRequest {
-        protocol_version: orchbee_workbench_protocol::ProtocolVersion,
-        request_id: request(901),
-        session_id: plan.origin.cache.session_id().clone(),
-        action: orchbee_workbench_protocol::WorkbenchWorktreeAction::Start {
-            operation_id: plan.operation_id.clone(),
-            project_id: plan.project.clone(),
-            intent: plan.intent.clone(),
-        },
-    }
-}
-
-fn assert_start_roundtrip(plan: &Plan) {
-    use orchbee_workbench_protocol::{
-        WorkbenchRequest, read_workbench_request, write_workbench_request,
+    assert_admitted(&plan);
+    let WorktreeIntent::Create {
+        source,
+        branch: made,
+        base,
+        path: folder,
+        repositories: named,
+        label,
+        ..
+    } = created(&plan)
+    else {
+        unreachable!()
     };
-    let start = start_request(plan);
-    assert!(start.validate().is_ok());
-    let request = WorkbenchRequest::WorktreeOperation(start);
-    let mut wire = Vec::new();
-    write_workbench_request(&mut wire, &request).unwrap();
     assert_eq!(
-        read_workbench_request(&mut wire.as_slice()).unwrap(),
-        request
+        *source,
+        WorktreeSource::WorkspaceDirectory {
+            workspace_id: plan.addressed.workspace_id().clone(),
+            path: path("C:/code/api"),
+        }
     );
-}
-
-#[test]
-fn an_empty_first_member_keeps_required_null_project_at_the_wire_boundary() {
-    use orchbee_workbench_protocol::{
-        WorkbenchRequest, WorkbenchWorktreeAction, write_workbench_request,
-    };
-    for mode in [WorktreeMode::Create, WorktreeMode::Open] {
-        let mut snapshot = addressed::test_support::fixture();
-        snapshot.terminal_contexts[1].tabs.clear();
-        let origin = ready_with_cache(project_preferred_workspace(&snapshot).unwrap())
-            .worktree_origin()
-            .unwrap();
-        let addressed = addressed::AddressedWorktreeSource::capture(
-            &snapshot,
-            &addressed::SidebarWorktreeTarget::Project(
-                snapshot.navigation.projects[0].project_id.clone(),
-            ),
-        )
-        .unwrap();
-        assert!(addressed.member.is_none());
-        let directory = addressed.cache.directory().unwrap();
-        // Without a first terminal the Server answers the member's own directory.
-        let observed = Some(directory.path.clone());
-        let source = addressed.resolve(observed.as_ref()).unwrap();
-        let WorktreeSource::Workspace { workspace_id } = &source else {
-            panic!("same-Workspace fallback");
-        };
-        let mut discovery = discovery();
-        discovery.worker = directory.worker_id.clone();
-        discovery.source = WorktreeQuerySource {
-            requested_path: directory.path.clone(),
-            repository_root: directory.path.clone(),
-            common_directory: path(&format!("{}/.git", directory.path.as_str())),
-            checkout_path: directory.path.clone(),
-            workspace_id: Some(workspace_id.clone()),
-        };
-        let expected_project = addressed.cache.project_id().unwrap().clone();
-        let sidebar = addressed::SidebarDiscovery {
-            addressed,
-            observed,
-            source,
-            discovery,
-        };
-        assert!(sidebar.valid(&snapshot));
-        let mut launcher = Launcher::default();
-        let checkout = path("C:/trees/猫");
-        assert!(launcher.open_sidebar(
-            origin.clone(),
-            sidebar,
-            mode,
-            (mode == WorktreeMode::Open).then_some(&checkout)
-        ));
-        let token = launcher.token().unwrap();
-        launcher.draw(Some(token));
-        let plan = match mode {
-            WorktreeMode::Create | WorktreeMode::Open => {
-                launcher.confirm(token, request(90), &origin, Locale::EnUs)
+    assert_eq!(made.as_ref(), Some(&branch("login")));
+    assert_eq!((base, folder, label), (&None, &None, &None));
+    assert_eq!(
+        *named,
+        [("api", None), ("web", Some(branch("release")))].map(|(name, base)| {
+            WorktreeSetRepository {
+                directory: path(&format!("C:/code/{name}")),
+                base,
             }
-            WorktreeMode::Remove => unreachable!("this witness only iterates launch modes"),
-        }
-        .unwrap();
-        assert!(matches!(plan.source, WorktreeSource::Workspace { .. }));
-        assert!(
-            plan.project.is_none(),
-            "Workspace sources keep Server-owned Alongside grouping"
-        );
-        assert_start_roundtrip(&plan);
-        let mut invalid = start_request(&plan);
-        let WorkbenchWorktreeAction::Start { project_id, .. } = &mut invalid.action else {
-            unreachable!()
-        };
-        *project_id = Some(expected_project);
-        assert!(
-            invalid.validate().is_err(),
-            "explicit Project applies to Directory sources only"
-        );
-        let mut wire = Vec::new();
-        assert!(
-            write_workbench_request(&mut wire, &WorkbenchRequest::WorktreeOperation(invalid))
-                .is_err()
-        );
-        assert!(
-            wire.is_empty(),
-            "invalid intent cannot submit even a carrier header"
+        })
+    );
+
+    assert!(l.start_settled(&plan.operation_id, Ok(opened(1))));
+    l.dismiss();
+    let snapshot = canonical(1, 1);
+    let next = survey(&snapshot, repositories);
+    assert!(l.open_new_branch(&snapshot, next.addressed.clone(), Some(next)));
+    let form = l.view().unwrap().form().unwrap();
+    let ticked: Vec<_> = form.repositories().map(|line| line.ticked).collect();
+    assert_eq!(ticked, [true, true, false]);
+}
+/// A Workspace that takes one more repository sends all of them, on its branch and in its folder.
+#[test]
+fn an_added_repository_joins_the_branch_and_the_folder_of_the_others() {
+    let (_, origin, around) = super::test_support::removal::several();
+    let snapshot = origin.cache.canonical_snapshot().clone();
+    let mut l = Launcher::default();
+    assert!(l.open_addition(&snapshot, around));
+    l.draw(l.token());
+    assert!(confirm(&mut l, &origin).is_none(), "nothing to add yet");
+    l.draw(l.token());
+    let folders = TypedFolders::new(path("C:/code"), Vec::new());
+    press(&mut l, WorktreeEdit::Field(ANOTHER_FIELD));
+    press(&mut l, WorktreeEdit::Paste("docs"));
+    assert!(l.activate_control(l.token().unwrap(), &folders, true));
+    let wanted = l.folder_wanted().unwrap().1.clone();
+    assert!(same_directory_spelling(wanted.as_str(), "C:/code/docs"));
+    let found = Some(vec![repository("C:/code/docs", &[])]);
+    assert!(l.settle_folder(&wanted, found));
+    let plan = confirm(&mut l, &origin).unwrap();
+    assert_admitted(&plan);
+    let WorktreeIntent::Create {
+        branch: made,
+        path: folder,
+        repositories,
+        ..
+    } = created(&plan)
+    else {
+        unreachable!()
+    };
+    assert_eq!(made.as_ref(), Some(&branch("feature")));
+    assert_eq!(folder.as_ref(), Some(&path("C:/trees/feature")));
+    let directories: Vec<_> = repositories
+        .iter()
+        .map(|repository| repository.directory.as_str())
+        .collect();
+    assert_eq!(
+        directories,
+        [
+            "C:/trees/feature/api",
+            "C:/trees/feature/web",
+            "C:/code/docs"
+        ]
+    );
+}
+/// A Server without `worktree-sets` refuses a request with a field it does not know.
+#[test]
+fn a_server_without_sets_is_asked_for_one_worktree_in_the_fields_it_knows() {
+    let (mut l, origin) = drawn_listed();
+    assert!(!l.view().unwrap().form().unwrap().takes_another());
+    edit(&mut l, WorktreeEdit::Append("login"));
+    let create = confirm(&mut l, &origin).unwrap();
+
+    let snapshot = canonical(1, 1);
+    let survey = listed(&snapshot);
+    let rows = survey.branches();
+    let row = rows.iter().find(|row| row.name() == "猫").unwrap();
+    let mut l = Launcher::default();
+    let origin = super::test_support::origin(&snapshot);
+    assert!(l.open_existing(origin, &survey, row, request(90)));
+    l.draw(l.token());
+    let open = l.take_unsent().unwrap();
+
+    for plan in [create, open] {
+        assert_admitted(&plan);
+        let intent = serde_json::to_value(&plan.intent).unwrap();
+        assert!(intent.get("repositories").is_none());
+        assert_eq!(
+            intent["source"],
+            serde_json::json!({
+                "kind": "workspace-directory",
+                "workspaceId": plan.addressed.workspace_id(),
+                "path": "C:/repo",
+            })
         );
     }
 }
-
 #[test]
-fn sidebar_checkout_requires_its_complete_source_draw_then_starts_the_exact_choice_once() {
-    let (origin, sidebar) = sidebar_fixture();
-    let mut launcher = Launcher::default();
-    assert!(!launcher.open_sidebar(origin.clone(), sidebar.clone(), WorktreeMode::Open, None));
-    assert!(launcher.token().is_none());
-    assert!(launcher.open_sidebar(
-        origin.clone(),
-        sidebar.clone(),
-        WorktreeMode::Open,
-        Some(&path("C:/trees/猫"))
-    ));
-    let token = launcher.token().unwrap();
-    assert!(!launcher.sidebar_open_ready());
-    assert!(
-        launcher
-            .confirm(token, request(90), &origin, Locale::EnUs)
-            .is_none()
-    );
-    launcher.draw(None);
-    assert!(!launcher.sidebar_open_ready());
-    launcher.draw(Some(token));
-    assert!(launcher.sidebar_open_ready());
-    let plan = launcher
-        .confirm(token, request(90), &origin, Locale::EnUs)
-        .unwrap();
-    assert_eq!(plan.project, sidebar.addressed.cache.project_id().cloned());
-    assert_start_roundtrip(&plan);
-    assert!(matches!(plan.intent, WorktreeIntent::Open {
-        source: WorktreeSource::Directory { path: source },
-        selector: WorktreeSelector::Path { path: checkout }, ..
-    } if source == path("C:/repo") && checkout == path("C:/trees/猫")));
-    assert!(plan.sidebar.is_some());
-    assert!(!launcher.sidebar_open_ready());
-    assert!(
-        launcher
-            .confirm(token, request(91), &origin, Locale::EnUs)
-            .is_none()
-    );
-}
-
-#[test]
-fn sidebar_checkout_blocked_or_cancelled_before_draw_cannot_authorize_a_start() {
-    for cancel in [false, true] {
-        let (origin, sidebar) = sidebar_fixture();
-        let mut launcher = Launcher::default();
-        assert!(launcher.open_sidebar(
-            origin.clone(),
-            sidebar,
-            WorktreeMode::Open,
-            Some(&path("C:/trees/猫"))
-        ));
-        let token = launcher.token().unwrap();
-        if cancel {
-            launcher.dismiss();
-        } else {
-            launcher.geometry_blocked();
-        }
-        launcher.draw(Some(token));
-        assert!(!launcher.sidebar_open_ready());
-        assert!(
-            launcher
-                .confirm(token, request(90), &origin, Locale::EnUs)
-                .is_none()
-        );
-        assert!(launcher.operation().is_none());
-    }
-}
-
-#[test]
-fn worktree_reference_utf8_limit_is_atomic_and_base_empty_preserves_head_default() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Create);
-    let branch = format!("{}a", "猫".repeat(341));
-    assert_eq!(branch.len(), 1024);
-    edit(&mut l, WorktreeEdit::Paste(&branch));
+fn text_past_the_limit_changes_nothing_and_a_cleared_base_names_none() {
+    let (mut l, origin) = drawn();
+    let name = format!("{}a", "猫".repeat(341));
+    assert_eq!(name.len(), 1024);
+    edit(&mut l, WorktreeEdit::Paste(&name));
     edit(&mut l, WorktreeEdit::Append("z"));
     assert_eq!(l.notice(), WorktreeNotice::InputLimit);
-    assert_eq!(l.view().unwrap().branch(), branch);
-    edit(&mut l, WorktreeEdit::NextField);
+    assert_eq!(l.view().unwrap().form().unwrap().name(), name);
     l.draw(l.token());
-    edit(
-        &mut l,
-        WorktreeEdit::Line(crate::terminal_text::line_editor::LineKey::KillToStart),
-    );
+    press(&mut l, WorktreeEdit::Field(FIRST_BASE_FIELD));
+    press(&mut l, WorktreeEdit::Paste("main"));
+    press(&mut l, WorktreeEdit::Line(LineKey::KillToStart));
     let plan = confirm(&mut l, &origin).unwrap();
     assert!(matches!(
-        plan.intent,
+        created(&plan),
         WorktreeIntent::Create { base: None, .. }
     ));
 }
-/// The form names what the Server will do, which follows a repository's own settings first.
 /// The settings of a Session whose repositories start at `main`, with `repositories` of their own.
 fn repository_settings(
     repositories: Option<Vec<orchbee_workbench_protocol::WorktreeRepositorySettings>>,
-) -> orchbee_workbench_protocol::SettingsSnapshot {
-    let mut settings: orchbee_workbench_protocol::SettingsSnapshot =
-        serde_json::from_value(serde_json::json!({
-            "revision": "1",
-            "filePath": null,
-            "file": { "status": "ok" },
-            "platform": "windows",
-            "values": { "worktrees.base": "main" },
-            "set": ["worktrees.base", "worktrees.repositories"],
-            "launchProfiles": orchbee_workbench_protocol::UserLaunchProfiles::default(),
-            "diagnostics": { "items": [], "omittedCount": 0 },
-        }))
-        .unwrap();
+) -> SettingsSnapshot {
+    let mut settings: SettingsSnapshot = serde_json::from_value(serde_json::json!({
+        "revision": "1",
+        "filePath": null,
+        "file": { "status": "ok" },
+        "platform": "windows",
+        "values": { "worktrees.base": "main" },
+        "set": ["worktrees.base", "worktrees.repositories"],
+        "launchProfiles": orchbee_workbench_protocol::UserLaunchProfiles::default(),
+        "diagnostics": { "items": [], "omittedCount": 0 },
+    }))
+    .unwrap();
     settings.worktree_repositories = repositories;
     settings
 }
@@ -383,16 +391,16 @@ fn repository_entry(root: &str) -> orchbee_workbench_protocol::WorktreeRepositor
     orchbee_workbench_protocol::WorktreeRepositorySettings {
         root: "~/repo".into(),
         directory: path(root),
-        base: Some(WorktreeReference::parse("develop").unwrap()),
-        path: Some(
-            orchbee_workbench_protocol::WorktreePathPattern::parse("D:/own/{branch}").unwrap(),
-        ),
+        base: Some(branch("develop")),
+        path: Some(WorktreePathPattern::parse("D:/own/{branch}").unwrap()),
         after_create: vec![],
     }
 }
+/// The form names what the Server will do, which follows a repository's own settings first. A Server
+/// without `worktree-sets` does not say where a branch starts, so the settings do.
 #[test]
-fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_common_ones() {
-    use crate::localization::WorktreeDefaultBase as Base;
+fn a_form_previews_the_repositorys_own_base_and_location_before_the_common_ones() {
+    use WorktreeDefaultBase as Base;
     for (repositories, base, location) in [
         (
             Some(vec![repository_entry("c:/REPO/")]),
@@ -406,15 +414,18 @@ fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_com
         ),
         (None, Base::Unknown, "C:/repo-worktrees/x"),
     ] {
-        let (mut l, _) = fixture(1, WorktreeMode::Create);
+        let (mut l, _) = drawn_listed();
         l.observe_settings(&repository_settings(repositories));
         l.set_placement(Placement::of(&WorktreeLocation::Rule(
             "../{repo}-worktrees/{branch}".into(),
         )));
         edit(&mut l, WorktreeEdit::Paste("x"));
         let view = l.view().unwrap();
-        assert_eq!(view.default_base(), base);
-        assert_eq!(view.location(), Some(Some(location.to_owned())));
+        assert_eq!(view.default_base(0), base);
+        assert_eq!(
+            view.location(),
+            Some(WorktreeLocationPreview::At(location.to_owned()))
+        );
     }
 }
 /// The form's box offers a base only where keeping it changes something and can keep its word.
@@ -461,16 +472,19 @@ fn a_typed_base_is_offered_as_the_default_only_where_it_would_change_and_can_be_
         ("a list with a mistake", refused, "release", false),
         ("an unreadable file", unreadable, "release", false),
     ] {
-        let (mut l, _) = fixture(1, WorktreeMode::Create);
+        let (mut l, _) = drawn();
         l.observe_settings(&settings);
-        edit(&mut l, WorktreeEdit::NextField);
-        l.draw(l.token());
-        edit(&mut l, WorktreeEdit::Paste(base));
-        assert_eq!(l.view().unwrap().new_default().is_some(), offered, "{case}");
+        press(&mut l, WorktreeEdit::Field(FIRST_BASE_FIELD));
+        press(&mut l, WorktreeEdit::Paste(base));
+        assert_eq!(
+            !l.view().unwrap().new_defaults().is_empty(),
+            offered,
+            "{case}"
+        );
         // Tab stops at the box only while it shows.
-        edit(&mut l, WorktreeEdit::NextField);
-        let stage = l.view().unwrap().stage();
-        assert_eq!(stage == WorktreeStage::KeepBase, offered, "{case}");
+        press(&mut l, WorktreeEdit::NextField);
+        let focus = l.view().unwrap().form().unwrap().focus(offered);
+        assert_eq!(focus == FormFocus::KeepBases, offered, "{case}");
     }
 }
 /// A mistyped base kept at once would stop every later create in its repository.
@@ -488,61 +502,34 @@ fn a_ticked_base_is_kept_only_once_its_worktree_exists_and_changes_nothing_else(
         (true, false, false),
         (false, true, false),
     ] {
-        let (mut l, origin) = fixture(1, WorktreeMode::Create);
+        let (mut l, origin) = drawn();
         l.observe_settings(&repository_settings(Some(vec![
             other.clone(),
             repository_entry("C:/repo"),
         ])));
-        edit(&mut l, WorktreeEdit::NextField);
-        l.draw(l.token());
-        edit(&mut l, WorktreeEdit::Paste("release"));
-        edit(&mut l, WorktreeEdit::NextField);
-        l.draw(l.token());
+        press(&mut l, WorktreeEdit::Field(FIRST_BASE_FIELD));
+        press(&mut l, WorktreeEdit::Paste("release"));
+        press(&mut l, WorktreeEdit::NextField);
         if ticked {
-            edit(&mut l, WorktreeEdit::Append(" "));
+            press(&mut l, WorktreeEdit::Append(" "));
         }
         let plan = confirm(&mut l, &origin).unwrap();
-        assert!(l.start_settled(&plan.operation_id, Ok(pending(plan.project.clone()))));
-        assert_eq!(l.take_new_default(), None, "still running");
-        let source = &plan.discovery.source;
-        let status = if opens {
-            WorktreeOperationStatus::Opened {
-                checkout: WorktreeCheckoutFacts {
-                    repository_root: source.repository_root.clone(),
-                    common_directory: source.common_directory.clone(),
-                    path: path("C:/trees/release"),
-                    branch: None,
-                    dirty: false,
-                },
-                workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
-                reused: false,
-                terminal_outcome: None,
-            }
+        assert!(l.start_settled(&plan.operation_id, Ok(pending())));
+        assert!(l.take_new_defaults().is_empty(), "still running");
+        let outcome = if opens {
+            opened(1)
         } else {
-            let WorkbenchWorktreeOutcome::Available { status, .. } = pending(None) else {
-                unreachable!("a pending operation is available");
-            };
-            let WorktreeOperationStatus::Pending { progress, .. } = *status else {
-                unreachable!("the fixture is pending");
-            };
-            WorktreeOperationStatus::Failed {
-                reason: orchbee_workbench_protocol::WorktreeOperationFailure::SourceChanged {},
-                progress,
-                resumable: false,
-            }
-        };
-        let outcome = WorkbenchWorktreeOutcome::Available {
-            project_id: plan.project.clone(),
-            attempt: 1,
-            status: Box::new(status),
+            failed(WorktreeOperationFailure::SourceChanged {})
         };
         assert!(l.observed(&plan.operation_id, Ok(outcome)));
-        let default = l.take_new_default();
-        assert_eq!(default.is_some(), kept, "ticked {ticked}, opens {opens}");
-        assert_eq!(l.take_new_default(), None, "once");
-        let Some(default) = default else { continue };
+        let defaults = l.take_new_defaults();
+        assert_eq!(!defaults.is_empty(), kept, "ticked {ticked}, opens {opens}");
+        assert!(l.take_new_defaults().is_empty(), "once");
+        if !kept {
+            continue;
+        }
         assert_eq!(
-            serde_json::to_value(l.default_change(&default)).unwrap(),
+            serde_json::to_value(l.defaults_change(&defaults)).unwrap(),
             serde_json::json!({
                 "key": "worktrees.repositories",
                 "value": [
@@ -553,174 +540,82 @@ fn a_ticked_base_is_kept_only_once_its_worktree_exists_and_changes_nothing_else(
         );
     }
 }
+/// A refusal before anything was made gives the form back with what was typed. A branch that a
+/// worktree has keeps its answer, which opens that one instead.
 #[test]
-fn worktree_cancellation_and_foreign_late_discovery_never_issue_a_plan() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Create);
-    let old = l.token().unwrap();
-    l.dismiss();
-    assert!(!l.discovered(old, Ok(discovery())));
-    assert!(l.operation().is_none());
-    assert!(!l.visible());
-    assert!(
-        l.confirm(old, request(91), &origin, Locale::EnUs,)
-            .is_none()
-    );
-}
-#[test]
-fn worktree_create_uses_defaults_without_a_project_or_second_confirmation() {
-    for projects in [0, 1, 2] {
-        let (mut l, origin) = fixture(projects, WorktreeMode::Create);
-        let plan = confirm(&mut l, &origin).unwrap();
-        assert!(plan.project.is_none());
-        assert!(
-            matches!(plan.intent, WorktreeIntent::Create { branch: None, label: Some(ref label), .. } if label.as_str() == "Worktree 1")
-        );
-        assert!(l.start_settled(&plan.operation_id, Ok(pending(None))));
-        assert!(l.pending());
-        let token = l.token().unwrap();
-        assert!(
-            l.confirm(token, request(91), &origin, Locale::EnUs)
-                .is_none()
-        );
-        assert_eq!(origin.cache.projects().len(), projects);
-    }
-}
-
-#[test]
-fn worktree_default_names_consider_newer_workspace_labels_across_groups() {
-    use orchbee_workbench_protocol::{
-        TerminalContext, WorkbenchTerminalContextId, WorkbenchWorkspaceId, Workspace,
+fn a_refused_create_keeps_what_was_typed_and_a_checked_out_branch_opens_from_its_answer() {
+    let (mut l, origin) = drawn();
+    edit(&mut l, WorktreeEdit::Append("login"));
+    let plan = confirm(&mut l, &origin).unwrap();
+    let taken = WorktreeOperationFailure::FolderTaken {
+        path: path("C:/repo-worktrees/login"),
     };
-    for (locale, occupied, expected) in [
-        (Locale::EnUs, "Worktree 1", "Worktree 2"),
-        (Locale::ZhCn, "工作树 1", "工作树 2"),
-    ] {
-        for grouped in [false, true] {
-            let (mut launcher, mut origin) = fixture(1, WorktreeMode::Create);
-            let mut snapshot = origin.cache.canonical_snapshot().clone();
-            let context = WorkbenchTerminalContextId::parse(&format!("{:032x}", 82)).unwrap();
-            let workspace = WorkbenchWorkspaceId::parse(&format!("{:032x}", 81)).unwrap();
-            snapshot.navigation.workspaces.push(Workspace {
-                layout: None,
-                terminal_directory: None,
-                automatic_label: false,
-                workspace_id: workspace.clone(),
-                project_id: grouped.then(|| snapshot.navigation.projects[0].project_id.clone()),
-                label: occupied.into(),
-                primary_directory_id: None,
-                terminal_context_id: context.clone(),
-            });
-            snapshot.navigation.workspace_order = snapshot
-                .navigation
-                .workspaces
-                .iter()
-                .map(|workspace| workspace.workspace_id.clone())
-                .collect();
-            snapshot.terminal_contexts.push(TerminalContext {
-                terminal_context_id: context,
-                tabs: vec![],
-                groups: vec![],
-            });
-            origin.cache = project_preferred_workspace(&snapshot).unwrap();
-            let token = launcher.token().unwrap();
-            let plan = launcher
-                .confirm(token, request(90), &origin, locale)
-                .unwrap();
-            assert!(
-                matches!(plan.intent, WorktreeIntent::Create { branch: None, label: Some(ref label), .. } if label.as_str() == expected)
-            );
-            assert_eq!(plan.operation_id, request(90));
-        }
-    }
-}
+    assert!(l.start_settled(&plan.operation_id, Ok(failed(taken.clone()))));
+    let form = l.view().unwrap().form().unwrap();
+    assert_eq!(form.name(), "login");
+    assert_eq!(form.refused().map(|(reason, _)| reason), Some(&taken));
 
+    let plan = confirm(&mut l, &origin).unwrap();
+    let elsewhere = WorktreeOperationFailure::BranchCheckedOut {
+        path: path("C:/trees/login"),
+    };
+    assert!(l.start_settled(&plan.operation_id, Ok(failed(elsewhere))));
+    assert!(l.view().unwrap().form().is_none());
+    let token = l.token().unwrap();
+    assert!(l.open_checked_out(token, request(91), &origin).is_none());
+    l.draw(Some(token));
+    let plan = l.open_checked_out(token, request(91), &origin).unwrap();
+    assert_admitted(&plan);
+    assert!(matches!(plan.intent, WorktreeIntent::Open {
+        selector: WorktreeSelector::Path { path: checkout }, ..
+    } if checkout == path("C:/trees/login")));
+}
 #[test]
 fn worktree_unknown_start_only_accepts_correlated_reads_and_never_reconfirms() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Create);
+    let (mut l, origin) = drawn();
     edit(&mut l, WorktreeEdit::Append("feature/one"));
     let plan = confirm(&mut l, &origin).unwrap();
     assert!(l.start_settled(&plan.operation_id, Err(true)));
     assert_eq!(l.notice(), WorktreeNotice::Unknown);
     let token = l.token().unwrap();
     l.draw(Some(token));
-    assert!(
-        l.confirm(token, request(92), &origin, Locale::EnUs,)
-            .is_none()
-    );
-    assert!(!l.observed(&request(91), Ok(pending(plan.project.clone()))));
+    assert!(l.confirm(token, request(92), &origin).is_none());
+    assert!(!l.observed(&request(91), Ok(pending())));
     l.dismiss();
     assert!(l.reopen());
     assert!(!l.operation().unwrap().focus_allowed);
-    assert!(l.observed(&plan.operation_id, Ok(pending(plan.project))));
+    assert!(l.observed(&plan.operation_id, Ok(pending())));
     assert!(l.pending());
 }
 #[test]
-fn worktree_opened_keeps_canonical_receipt_after_source_or_entry_failure() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut l, &origin).unwrap();
-    let opened = WorkbenchWorktreeOutcome::Available {
-        project_id: plan.project.clone(),
-        attempt: 1,
-        status: Box::new(WorktreeOperationStatus::Opened {
-            checkout: WorktreeCheckoutFacts {
-                repository_root: path("C:/foreign"),
-                common_directory: path("C:/foreign/.git"),
-                path: path("C:/trees/猫"),
-                branch: None,
-                dirty: false,
-            },
-            workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-                "{:032x}",
-                80
-            ))
-            .unwrap(),
-            reused: true,
-            terminal_outcome: None,
-        }),
-    };
-    assert!(l.start_settled(&plan.operation_id, Ok(opened)));
-    assert_eq!(l.notice(), WorktreeNotice::SourceChanged);
-    assert!(!l.operation().unwrap().focus_allowed);
-    l.entry_notice(WorktreeNotice::EntryFailed);
-    assert_eq!(
-        l.view().unwrap().workspace(),
-        Some(format!("{:032x}", 80).as_str())
-    );
-}
-#[test]
 fn default_create_preserves_a_known_partial_receipt_after_observation_loss() {
-    let (mut l, origin) = fixture(0, WorktreeMode::Create);
+    let (mut l, origin) = drawn();
     let plan = confirm(&mut l, &origin).unwrap();
-    let known = pending(None);
+    let known = pending();
     assert!(l.start_settled(&plan.operation_id, Ok(known.clone())));
     // One read without an answer leaves a running operation as it was.
     assert!(l.observed(&plan.operation_id, Err(true)));
-    assert_eq!(l.notice(), WorktreeNotice::Pending);
+    assert_eq!(l.notice(), WorktreeNotice::Pending(WorktreeWork::Creating));
     assert!(l.carrier_lost());
     assert_eq!(l.operation().unwrap().outcome, Some(known));
     assert_eq!(l.notice(), WorktreeNotice::Unknown);
     let token = l.token().unwrap();
-    assert!(
-        l.confirm(token, request(91), &origin, Locale::EnUs)
-            .is_none()
-    );
+    assert!(l.confirm(token, request(91), &origin).is_none());
 }
 
 #[test]
 fn hiding_during_start_permanently_revokes_focus_even_after_reopen() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut l, &origin).unwrap();
+    let (mut l, plan) = opening();
     l.dismiss();
     assert!(l.reopen());
-    assert!(l.start_settled(&plan.operation_id, Ok(pending(plan.project))));
+    assert!(l.start_settled(&plan.operation_id, Ok(pending())));
     assert!(!l.operation().unwrap().focus_allowed);
 }
 #[test]
 fn a_closed_surface_leaves_a_running_operation_and_an_unseen_failure_to_the_status_line() {
     for looks_at_it in [true, false] {
-        let (mut l, origin) = fixture(1, WorktreeMode::Create);
-        let plan = confirm(&mut l, &origin).unwrap();
-        assert!(l.start_settled(&plan.operation_id, Ok(pending(plan.project))));
+        let (mut l, plan) = opening();
+        assert!(l.start_settled(&plan.operation_id, Ok(pending())));
         assert!(!l.told_aside());
         l.dismiss();
         assert!(l.told_aside());
@@ -741,22 +636,8 @@ fn a_closed_surface_leaves_a_running_operation_and_an_unseen_failure_to_the_stat
     }
 }
 #[test]
-fn completing_an_inflight_packet_requires_another_presented_draw() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Open);
-    let token = l.token().unwrap();
-    l.draw(Some(token));
-    edit(&mut l, WorktreeEdit::Completeness(false));
-    edit(&mut l, WorktreeEdit::Completeness(true));
-    assert!(
-        l.confirm(token, request(90), &origin, Locale::EnUs,)
-            .is_none()
-    );
-    assert!(confirm(&mut l, &origin).is_some());
-}
-#[test]
 fn read_of_a_known_terminal_result_does_not_regain_focus_or_confirm_again() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut l, &origin).unwrap();
+    let (mut l, plan) = opening();
     assert!(l.start_settled(
         &plan.operation_id,
         Ok(WorkbenchWorktreeOutcome::NotFound {})
@@ -764,37 +645,14 @@ fn read_of_a_known_terminal_result_does_not_regain_focus_or_confirm_again() {
     assert!(l.terminal_result());
     assert_eq!(l.begin_read().unwrap().operation_id, plan.operation_id);
     assert!(!l.operation().unwrap().focus_allowed);
-    let token = l.token().unwrap();
-    l.draw(Some(token));
-    assert!(
-        l.confirm(token, request(91), &origin, Locale::EnUs,)
-            .is_none()
-    );
+    l.draw(l.token());
+    assert!(l.take_unsent().is_none());
 }
 
 #[test]
 fn an_expired_read_keeps_the_known_opened_workspace_receipt() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut l, &origin).unwrap();
-    let workspace =
-        orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap();
-    let opened = WorkbenchWorktreeOutcome::Available {
-        project_id: plan.project.clone(),
-        attempt: 1,
-        status: Box::new(WorktreeOperationStatus::Opened {
-            checkout: WorktreeCheckoutFacts {
-                repository_root: path("C:/repo"),
-                common_directory: path("C:/repo/.git"),
-                path: path("C:/repo"),
-                branch: None,
-                dirty: false,
-            },
-            workspace_id: workspace.clone(),
-            reused: true,
-            terminal_outcome: None,
-        }),
-    };
-    assert!(l.start_settled(&plan.operation_id, Ok(opened)));
+    let (mut l, plan) = opening();
+    assert!(l.start_settled(&plan.operation_id, Ok(opened(1))));
     assert_eq!(l.notice(), WorktreeNotice::Opened);
     assert!(l.begin_read().is_some());
     assert!(l.observed(
@@ -802,91 +660,41 @@ fn an_expired_read_keeps_the_known_opened_workspace_receipt() {
         Ok(WorkbenchWorktreeOutcome::NotFound {})
     ));
     assert_eq!(l.notice(), WorktreeNotice::Unknown);
-    assert_eq!(l.view().unwrap().workspace(), Some(workspace.as_str()));
-}
-
-#[test]
-fn worktree_open_rejects_a_different_canonical_checkout_in_the_same_repository() {
-    let (mut l, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut l, &origin).unwrap();
-    let opened = WorkbenchWorktreeOutcome::Available {
-        project_id: plan.project.clone(),
-        attempt: 1,
-        status: Box::new(WorktreeOperationStatus::Opened {
-            checkout: WorktreeCheckoutFacts {
-                repository_root: path("C:/repo"),
-                common_directory: path("C:/repo/.git"),
-                path: path("C:/trees/猫"),
-                branch: None,
-                dirty: false,
-            },
-            workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-                "{:032x}",
-                80
-            ))
-            .unwrap(),
-            reused: true,
-            terminal_outcome: None,
-        }),
-    };
-    assert!(l.start_settled(&plan.operation_id, Ok(opened)));
-    assert_eq!(l.notice(), WorktreeNotice::SourceChanged);
-    assert!(!l.operation().unwrap().focus_allowed);
+    assert_eq!(
+        l.view().unwrap().workspace(),
+        Some(format!("{:032x}", 80).as_str())
+    );
 }
 
 #[test]
 fn worktree_stage_transition_keeps_admission_but_requires_the_new_token_to_be_drawn() {
     let snapshot = canonical(1, 1);
-    let state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
-    let preparation = state
-        .worktree_preparation(
-            WorktreeMode::Create,
-            1,
-            WorktreeToken(0),
-            OperationDeadlines::from_sample(Instant::now()).unwrap(),
-        )
-        .unwrap();
+    let found = survey(&snapshot, vec![repository("C:/repo", &[])]);
     let mut launcher = Launcher::default();
-    assert!(launcher.open(preparation));
-    let preparing = launcher.preparation().unwrap().clone();
-    launcher.draw(Some(preparing.token));
-    assert!(launcher.prepared(
-        &preparing,
-        Some(WorktreeSource::Directory {
-            path: path("C:/repo")
-        })
-    ));
-    assert!(launcher.discovered(preparing.token, Ok(discovery())));
+    assert!(launcher.open_new_branch(&snapshot, found.addressed.clone(), None));
+    launcher.draw(launcher.token());
+    assert!(launcher.surveyed(&found.addressed.clone(), Ok(found)));
 
-    let draft = launcher.token().unwrap();
+    let form = launcher.token().unwrap();
     assert_eq!(
         launcher.view().unwrap().presentation(),
         PresentationPhase::Admitted
     );
-    assert!(!launcher.edit(draft, WorktreeEdit::Append("before-draw")));
-    launcher.draw(Some(draft));
-    assert!(launcher.edit(draft, WorktreeEdit::Append("after-draw")));
-    assert_eq!(launcher.view().unwrap().branch(), "after-draw");
+    assert!(!launcher.edit(form, WorktreeEdit::Append("before-draw")));
+    launcher.draw(Some(form));
+    assert!(launcher.edit(form, WorktreeEdit::Append("after-draw")));
+    assert_eq!(
+        launcher.view().unwrap().form().unwrap().name(),
+        "after-draw"
+    );
 }
 
 #[test]
 fn first_worktree_geometry_block_refuses_only_the_unadmitted_open_attempt() {
     let snapshot = canonical(1, 1);
-    let state = ready_with_cache(project_preferred_workspace(&snapshot).unwrap());
-    let preparation = state
-        .worktree_preparation(
-            WorktreeMode::Open,
-            1,
-            WorktreeToken(0),
-            OperationDeadlines::from_sample(Instant::now()).unwrap(),
-        )
-        .unwrap();
+    let found = survey(&snapshot, vec![repository("C:/repo", &[])]);
     let mut launcher = Launcher::default();
-    assert!(launcher.open(preparation.clone()));
-    assert_eq!(
-        launcher.view().unwrap().presentation(),
-        PresentationPhase::Pending
-    );
+    assert!(launcher.open_new_branch(&snapshot, found.addressed.clone(), None));
     launcher.draw(None);
     assert!(launcher.visible());
     assert_eq!(
@@ -901,38 +709,21 @@ fn first_worktree_geometry_block_refuses_only_the_unadmitted_open_attempt() {
     assert!(!launcher.visible());
     assert!(launcher.operation().is_none());
     assert_eq!(launcher.notice(), WorktreeNotice::PresentationUnavailable);
-    assert!(!launcher.prepared(
-        &preparation,
-        Some(WorktreeSource::Directory {
-            path: path("C:/repo")
-        })
-    ));
+    assert!(!launcher.surveyed(&found.addressed.clone(), Ok(found)));
 }
 
 #[test]
-fn worktree_geometry_suspension_retains_the_same_draft_until_a_fresh_draw() {
-    let (mut launcher, origin) = fixture(1, WorktreeMode::Create);
-    edit(&mut launcher, WorktreeEdit::Append("feature/preserved"));
+fn worktree_geometry_suspension_retains_the_same_form_until_a_fresh_draw() {
+    let cursor = |launcher: &Launcher| {
+        let form = launcher.view().unwrap().form().unwrap();
+        form.window(FormFocus::Name, 40).unwrap().cursor_column()
+    };
+    let name = |launcher: &Launcher| launcher.view().unwrap().form().unwrap().name().to_owned();
+    let (mut launcher, origin) = drawn();
+    press(&mut launcher, WorktreeEdit::Append("feature/preserved"));
+    press(&mut launcher, WorktreeEdit::Left);
     let token = launcher.token().unwrap();
-    assert_eq!(
-        launcher.view().unwrap().presentation(),
-        PresentationPhase::Admitted
-    );
-    launcher.draw(Some(token));
-    assert_eq!(
-        launcher.view().unwrap().presentation(),
-        PresentationPhase::Admitted
-    );
-    let branch = launcher.view().unwrap().branch().to_owned();
-    assert!(launcher.edit(token, WorktreeEdit::Left));
-    let token = launcher.token().unwrap();
-    launcher.draw(Some(token));
-    let cursor = launcher
-        .view()
-        .unwrap()
-        .field_window(40)
-        .unwrap()
-        .cursor_column();
+    let (kept_name, kept_cursor) = (name(&launcher), cursor(&launcher));
     assert!(launcher.edit(token, WorktreeEdit::Completeness(false)));
 
     assert_eq!(
@@ -945,38 +736,24 @@ fn worktree_geometry_suspension_retains_the_same_draft_until_a_fresh_draw() {
         launcher.view().unwrap().presentation(),
         PresentationPhase::Suspended
     );
-    assert_eq!(launcher.view().unwrap().branch(), branch);
     assert_eq!(
-        launcher
-            .view()
-            .unwrap()
-            .field_window(40)
-            .unwrap()
-            .cursor_column(),
-        cursor
+        (name(&launcher), cursor(&launcher)),
+        (kept_name, kept_cursor)
     );
     assert!(!launcher.edit(token, WorktreeEdit::Append("-hidden")));
-    assert!(
-        launcher
-            .confirm(token, request(90), &origin, Locale::EnUs)
-            .is_none()
-    );
+    assert!(launcher.confirm(token, request(90), &origin).is_none());
 
     launcher.draw(None);
     assert!(!launcher.edit(token, WorktreeEdit::Append("-covered")));
     launcher.draw(Some(token));
     assert!(launcher.edit(token, WorktreeEdit::Completeness(true)));
     assert!(launcher.edit(token, WorktreeEdit::Append("-resumed")));
-    assert_eq!(
-        launcher.view().unwrap().branch(),
-        "feature/preserve-resumedd"
-    );
+    assert_eq!(name(&launcher), "feature/preserve-resumedd");
 }
 
 #[test]
 fn admitted_geometry_suspension_keeps_the_accepted_start_and_revokes_only_entry_focus() {
-    let (mut launcher, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut launcher, &origin).unwrap();
+    let (mut launcher, plan) = opening();
     let token = launcher.token().unwrap();
 
     assert_eq!(
@@ -987,7 +764,7 @@ fn admitted_geometry_suspension_keeps_the_accepted_start_and_revokes_only_entry_
     assert_eq!(suspended.token(), token);
     assert_eq!(suspended.stage(), WorktreeStage::Waiting);
     assert_eq!(suspended.presentation(), PresentationPhase::Suspended);
-    assert!(launcher.start_settled(&plan.operation_id, Ok(pending(plan.project.clone()))));
+    assert!(launcher.start_settled(&plan.operation_id, Ok(pending())));
     assert_eq!(
         launcher.operation().unwrap().plan.operation_id,
         plan.operation_id
@@ -1008,8 +785,7 @@ fn admitted_geometry_suspension_keeps_the_accepted_start_and_revokes_only_entry_
 
 #[test]
 fn refused_reopen_keeps_one_accepted_worktree_operation_without_restoring_focus() {
-    let (mut launcher, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut launcher, &origin).unwrap();
+    let (mut launcher, plan) = opening();
     launcher.dismiss();
     assert!(launcher.reopen());
     assert_eq!(
@@ -1023,76 +799,35 @@ fn refused_reopen_keeps_one_accepted_worktree_operation_without_restoring_focus(
     assert!(!launcher.visible());
     assert_eq!(launcher.notice(), WorktreeNotice::PresentationUnavailable);
 
-    assert!(launcher.start_settled(&plan.operation_id, Ok(pending(plan.project.clone()))));
+    assert!(launcher.start_settled(&plan.operation_id, Ok(pending())));
     assert_eq!(
         launcher.operation().unwrap().plan.operation_id,
         plan.operation_id
     );
     assert!(!launcher.operation().unwrap().focus_allowed);
     assert!(launcher.reopen());
-    let token = launcher.token().unwrap();
-    launcher.draw(Some(token));
-    assert_eq!(launcher.notice(), WorktreeNotice::Pending);
+    launcher.draw(launcher.token());
+    assert_eq!(
+        launcher.notice(),
+        WorktreeNotice::Pending(WorktreeWork::Opening)
+    );
     assert_eq!(
         launcher.begin_read().unwrap().operation_id,
         plan.operation_id
     );
-    let opened = WorkbenchWorktreeOutcome::Available {
-        project_id: plan.project.clone(),
-        attempt: 2,
-        status: Box::new(WorktreeOperationStatus::Opened {
-            checkout: WorktreeCheckoutFacts {
-                repository_root: path("C:/repo"),
-                common_directory: path("C:/repo/.git"),
-                path: path("C:/repo"),
-                branch: None,
-                dirty: false,
-            },
-            workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-                "{:032x}",
-                80
-            ))
-            .unwrap(),
-            reused: true,
-            terminal_outcome: None,
-        }),
-    };
-    assert!(launcher.observed(&plan.operation_id, Ok(opened)));
+    assert!(launcher.observed(&plan.operation_id, Ok(opened(2))));
     assert_eq!(launcher.notice(), WorktreeNotice::EntryDeferred);
     assert!(!launcher.operation().unwrap().focus_allowed);
 }
 
 #[test]
 fn covered_completion_retains_the_operation_without_replaying_automatic_entry_on_uncover() {
-    let (mut launcher, origin) = fixture(1, WorktreeMode::Open);
-    let plan = confirm(&mut launcher, &origin).unwrap();
+    let (mut launcher, plan) = opening();
     launcher.draw(None);
-    let opened = WorkbenchWorktreeOutcome::Available {
-        project_id: plan.project.clone(),
-        attempt: 1,
-        status: Box::new(WorktreeOperationStatus::Opened {
-            checkout: WorktreeCheckoutFacts {
-                repository_root: path("C:/repo"),
-                common_directory: path("C:/repo/.git"),
-                path: path("C:/repo"),
-                branch: None,
-                dirty: false,
-            },
-            workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(&format!(
-                "{:032x}",
-                80
-            ))
-            .unwrap(),
-            reused: true,
-            terminal_outcome: None,
-        }),
-    };
-
-    assert!(launcher.start_settled(&plan.operation_id, Ok(opened)));
+    assert!(launcher.start_settled(&plan.operation_id, Ok(opened(1))));
     assert_eq!(launcher.notice(), WorktreeNotice::EntryDeferred);
     assert!(!launcher.operation().unwrap().focus_allowed);
-    let token = launcher.token().unwrap();
-    launcher.draw(Some(token));
+    launcher.draw(launcher.token());
     assert!(!launcher.operation().unwrap().focus_allowed);
     assert_eq!(
         launcher.begin_read().unwrap().operation_id,

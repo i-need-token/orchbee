@@ -2,9 +2,10 @@ use orchbee_capability_node_protocol::{
     AbsoluteCwd, CapabilityNodeMessage, GitObjectId, GitReference,
     MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES, MAXIMUM_WORKTREE_IN_USE_PATH_BYTES, OperationId,
     WorkerGeneration, WorkerId, WorktreeBranchDeletion, WorktreeBranchDeletionOutcome,
-    WorktreeCheckout, WorktreeCheckoutSelector, WorktreeEntryInUse, WorktreeMutation,
-    WorktreeMutationCancelOutcome, WorktreeMutationCompletion, WorktreeMutationEffect,
-    WorktreeMutationError, WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
+    WorktreeBranchOrigin, WorktreeCheckout, WorktreeCheckoutSelector, WorktreeCreateFacts,
+    WorktreeEntryInUse, WorktreeMutation, WorktreeMutationCancelOutcome,
+    WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
+    WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
     WorktreeMutationJobAction, WorktreeMutationOutcome, WorktreeMutationPollOutcome,
     WorktreeMutationRequest, WorktreeMutationResult, WorktreeMutationStage,
     WorktreeMutationStartOutcome, decode_message, encode_message,
@@ -112,6 +113,7 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 base: reference("HEAD~1"),
                 base_optional: false,
                 repeated: false,
+                follow_remote: false,
             },
             WorktreeMutation::Create {
                 path: path("C:/目录/w"),
@@ -119,6 +121,7 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 base: reference("main"),
                 base_optional: true,
                 repeated: false,
+                follow_remote: false,
             },
             WorktreeMutation::Create {
                 path: path("C:/目录/w"),
@@ -126,6 +129,7 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 base: reference("main"),
                 base_optional: true,
                 repeated: true,
+                follow_remote: false,
             },
             WorktreeMutation::Open(WorktreeCheckoutSelector::Path(path("C:/w"))),
             WorktreeMutation::Open(WorktreeCheckoutSelector::Branch(reference("topic"))),
@@ -135,12 +139,14 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 expected_common_directory: path("C:/r/.git"),
                 force: false,
                 delete_branch: None,
+                with_holder: false,
             },
             WorktreeMutation::Remove {
                 path: path("C:/w"),
                 expected_common_directory: path("C:/r/.git"),
                 force: true,
                 delete_branch: None,
+                with_holder: false,
             },
             WorktreeMutation::Remove {
                 path: path("C:/w"),
@@ -150,6 +156,39 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                     branch: reference("topic/一"),
                     tip: GitObjectId::new(&"a".repeat(64)).unwrap(),
                 }),
+                with_holder: false,
+            },
+            WorktreeMutation::Create {
+                path: path("C:/目录/w"),
+                branch: reference("topic/一"),
+                base: reference("main"),
+                base_optional: false,
+                repeated: true,
+                follow_remote: true,
+            },
+            WorktreeMutation::InspectCreate {
+                path: path("C:/目录/w"),
+                branch: reference("topic/一"),
+                base: reference("main"),
+                base_optional: true,
+                follow_remote: false,
+            },
+            WorktreeMutation::Remove {
+                path: path("C:/w"),
+                expected_common_directory: path("C:/r/.git"),
+                force: false,
+                delete_branch: None,
+                with_holder: true,
+            },
+            WorktreeMutation::Remove {
+                path: path("C:/w"),
+                expected_common_directory: path("C:/r/.git"),
+                force: true,
+                delete_branch: Some(WorktreeBranchDeletion {
+                    branch: reference("topic/一"),
+                    tip: GitObjectId::new(&"a".repeat(64)).unwrap(),
+                }),
+                with_holder: true,
             },
         ] {
             conformance(request(WorktreeMutationJobAction::Start(
@@ -218,6 +257,7 @@ fn every_job_outcome_round_trips_with_strict_prefixes() {
     conformance(completed(WorktreeMutationCompletion::Removed {
         path: path("C:/w"),
         branch: None,
+        holder_kept: false,
     }));
     for outcome in [
         WorktreeBranchDeletionOutcome::Deleted,
@@ -225,10 +265,33 @@ fn every_job_outcome_round_trips_with_strict_prefixes() {
         WorktreeBranchDeletionOutcome::failed(b"error: \xff".to_vec()).unwrap(),
         WorktreeBranchDeletionOutcome::Unknown,
     ] {
-        conformance(completed(WorktreeMutationCompletion::Removed {
-            path: path("C:/w"),
-            branch: Some(outcome),
-        }));
+        for holder_kept in [false, true] {
+            conformance(completed(WorktreeMutationCompletion::Removed {
+                path: path("C:/w"),
+                branch: Some(outcome.clone()),
+                holder_kept,
+            }));
+        }
+    }
+    conformance(completed(WorktreeMutationCompletion::Removed {
+        path: path("C:/w"),
+        branch: None,
+        holder_kept: true,
+    }));
+    for (present, origin) in [
+        (true, WorktreeBranchOrigin::Local),
+        (false, WorktreeBranchOrigin::Remote),
+        (false, WorktreeBranchOrigin::New),
+    ] {
+        conformance(completed(WorktreeMutationCompletion::CreateInspected(
+            WorktreeCreateFacts {
+                repository_root: path("C:/r"),
+                common_directory: path("C:/r/.git"),
+                present,
+                origin,
+                tip: GitObjectId::new(&"b".repeat(40)).unwrap(),
+            },
+        )));
     }
 }
 
@@ -244,6 +307,7 @@ fn a_removal_without_its_branch_keeps_its_bytes_and_one_with_it_has_its_own_tags
                     expected_common_directory: path("C:/r/.git"),
                     force: true,
                     delete_branch,
+                    with_holder: false,
                 },
             )
             .unwrap(),
@@ -268,11 +332,13 @@ fn a_removal_without_its_branch_keeps_its_bytes_and_one_with_it_has_its_own_tags
     let removed = conformance(completed(WorktreeMutationCompletion::Removed {
         path: path("C:/w"),
         branch: None,
+        holder_kept: false,
     }));
     assert_eq!(&removed[42..], &[2, 2, 0, 4, b'C', b':', b'/', b'w']);
     let failed = conformance(completed(WorktreeMutationCompletion::Removed {
         path: path("C:/w"),
         branch: Some(WorktreeBranchDeletionOutcome::failed(b"no".to_vec()).unwrap()),
+        holder_kept: false,
     }));
     assert_eq!(
         &failed[42..],
@@ -326,6 +392,8 @@ fn failure_matrix_preserves_stage_effect_status_and_raw_diagnostics() {
                     WorktreeEntryInUse::new(Some("目录/a b".into()), Some("node.exe".into()))
                         .unwrap(),
                 ),
+                WorktreeMutationError::BranchCheckedOut(path("C:/目录/w")),
+                WorktreeMutationError::FolderTaken(path("C:/目录/w")),
             ] {
                 conformance(completed(WorktreeMutationCompletion::Failed(
                     WorktreeMutationFailure::new(stage, effect, error, vec![0, 255, b'\n'])
@@ -362,11 +430,12 @@ fn exact_field_budget_fits_the_frame_and_one_more_byte_is_rejected() {
             base: base.clone(),
             base_optional: false,
             repeated: true,
+            follow_remote: true,
         },
     )
     .unwrap();
     let encoded = encode_message(&request(WorktreeMutationJobAction::Start(intent))).unwrap();
-    assert_eq!(encoded.len() - 8, 7989);
+    assert_eq!(encoded.len() - 8, 7990);
     assert!(decode_message(&encoded).is_ok());
     assert!(
         WorktreeMutationIntent::new(
@@ -378,6 +447,7 @@ fn exact_field_budget_fits_the_frame_and_one_more_byte_is_rejected() {
                 base,
                 base_optional: false,
                 repeated: false,
+                follow_remote: false,
             }
         )
         .is_err()

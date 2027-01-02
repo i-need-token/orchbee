@@ -1,12 +1,16 @@
 //! Anchored placement, cascade geometry and hidden-candidate evidence for compact context menus.
 use super::*;
-use crate::action_menu::{
-    MenuAnchor, MenuHeading, MenuSelection, MenuTarget, MenuUnavailable, PROJECT_ACTIONS,
-};
-use crate::client_actions::ProjectFolder;
-use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchProjectId};
+use crate::action_menu::{MenuAnchor, MenuHeading, MenuSelection, MenuTarget, MenuUnavailable};
+use crate::existing_branch::{ExistingBranch, Opens};
+use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchProjectId, WorktreeReference};
 
-/// Lines of the Project menu: three rows, a separator and the dissolve row.
+/// What the Project menu lists here: a row that opens a submenu, then the Project's own.
+const PROJECT_ROWS: [MenuAction; 3] = [
+    MenuAction::OpenWorktree,
+    MenuAction::RenameProject,
+    MenuAction::DeleteProject,
+];
+/// Lines of the Project menu: its rows, and a separator before each of the last two.
 const PROJECT_LINES: u16 = 5;
 
 fn project() -> WorkbenchProjectId {
@@ -110,36 +114,41 @@ fn project_menu(anchor: MenuAnchor) -> ActionMenu {
     assert!(menu.open_for(
         MenuTarget::Project(project()),
         "Project".into(),
-        PROJECT_ACTIONS.to_vec(),
+        PROJECT_ROWS.to_vec(),
         Some(anchor),
     ));
     menu
 }
 
-/// The New Workspace submenu and its line count: its New Workspace row, a separator, the Folders
-/// heading and one row per folder.
-fn creation_menu(folders: usize, anchor: MenuAnchor) -> (ActionMenu, u16) {
-    let mut actions = vec![MenuAction::QuickWorkspace];
-    actions.extend((0..folders).map(|index| {
-        MenuAction::WorkspaceInFolder(ProjectFolder {
-            path: WorkbenchDirectoryPath::parse(&format!("C:/folder-{index}")).unwrap(),
-            machine: None,
+/// The list of Open Existing Branch ▸ and its line count: the first of `count` branches is on disk,
+/// so a heading stands above it and another one above the rest.
+fn branches_menu(count: usize, anchor: MenuAnchor) -> (ActionMenu, u16) {
+    let actions = (0..count)
+        .map(|index| {
+            MenuAction::OpenBranch(Box::new(ExistingBranch {
+                branch: Some(WorktreeReference::parse(&format!("feature/branch-{index}")).unwrap()),
+                on_disk: index == 0,
+                opens: Opens::Checkout(
+                    WorkbenchDirectoryPath::parse(&format!("C:/trees/{index}")).unwrap(),
+                ),
+                repositories: Vec::new(),
+                remote: None,
+            }))
         })
-    }));
+        .collect();
     let mut menu = ActionMenu::default();
     assert!(menu.open_for(
-        MenuTarget::WorkspaceCreation(project()),
+        MenuTarget::Branches(Some(project())),
         String::new(),
         actions,
         Some(anchor),
     ));
     menu.set_labels(|action| match action {
-        MenuAction::WorkspaceInFolder(folder) => {
-            Some(folder.path.as_str().trim_start_matches("C:/").to_owned())
-        }
+        MenuAction::OpenBranch(branch) => Some(branch.name().to_owned()),
         _ => None,
     });
-    (menu, u16::try_from(folders).unwrap() + 3)
+    let headings = if count > 1 { 2 } else { 1 };
+    (menu, u16::try_from(count).unwrap() + headings)
 }
 
 #[test]
@@ -256,15 +265,15 @@ enum Side {
 
 #[test]
 fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
-    // Viewport, pressed cell, folder count, expected side, and whether the child moves up to fit.
+    // Viewport, pressed cell, branch count, expected side, and whether the child moves up to fit.
     let cases = [
         ((80, 24), (6, 2), 2, Side::Right, false),
         ((80, 24), (60, 2), 2, Side::Left, false),
         ((60, 24), (20, 2), 2, Side::Over, false),
-        ((80, 10), (6, 9), 4, Side::Right, true),
+        ((80, 10), (6, 9), 5, Side::Right, true),
     ];
     for theme in [Theme::terminal_native(), Theme::orchbee_dark()] {
-        for (size, (column, row), folders, side, moved) in cases {
+        for (size, (column, row), branches, side, moved) in cases {
             let anchor = MenuAnchor::Pointer { column, row };
             let parent = project_menu(anchor);
             let alone = paint(size, None, parent.view().unwrap(), &[], &theme);
@@ -272,13 +281,15 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
             let open = alone.row(0);
             let retained = parent.retain().unwrap();
 
-            let (child, lines) = creation_menu(folders, anchor);
+            let (child, lines) = branches_menu(branches, anchor);
             let mut view = child.view().unwrap();
             view.has_parent = true;
             let painted = paint(size, None, view, &[retained.view(false)], &theme);
             let token = painted.draw().token;
-            let frame = painted.frame(lines);
             let first = painted.row(0);
+            // The heading of the branches on disk stands above the first row.
+            let below = painted.frame(lines);
+            let frame = Rect::new(below.x, below.y - 1, below.width, below.height);
             let context = format!("{side:?} {size:?}: {frame:?} beside {parent_frame:?}");
             match side {
                 Side::Right => assert_eq!(frame.x, parent_frame.right(), "{context}"),
@@ -293,9 +304,9 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
             }
             if moved {
                 assert_eq!(frame.bottom(), size.1, "{context}");
-                assert!(first.y < open.y, "{context}");
+                assert!(frame.y + 1 < open.y, "{context}");
             } else {
-                assert_eq!(first.y, open.y, "level with the open row: {context}");
+                assert_eq!(frame.y + 1, open.y, "level with the open row: {context}");
             }
 
             // The parent keeps its frame and title. Its open row keeps the fill without the
@@ -317,7 +328,7 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
             assert!(title.contains("Project"), "{title}: {context}");
             // Each other parent row returns with itself as the candidate, so a resting pointer
             // can choose it; the open row and the frame return to the opening row.
-            let rows = (1..PROJECT_ACTIONS.len())
+            let rows = (1..PROJECT_ROWS.len())
                 .map(|position| (alone.row(position).y, position))
                 .collect::<Vec<_>>();
             for y in parent_frame.y..parent_frame.bottom() {
@@ -349,14 +360,14 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
             }
 
             // The untitled child holds the keyboard candidate. Its heading starts in the label
-            // column, is secondary text and is never a row; a folder row shows only its name.
+            // column, is secondary text and is never a row; a branch's row shows its name.
             let border = (frame.x + 1..frame.right() - 1)
                 .map(|x| painted.buffer[(x, frame.y)].symbol())
                 .collect::<String>();
             assert!(!border.chars().any(char::is_alphanumeric), "{border}");
             assert_eq!(
                 visible_row_text(&painted.buffer, painted.row(1)).trim(),
-                "folder-0"
+                "feature/branch-1"
             );
             assert_text_at(
                 &painted.buffer,
@@ -364,13 +375,13 @@ fn cascade_opens_level_with_its_row_right_else_left_else_over_the_parent_end() {
                 first.y,
                 theme.glyphs.navigation_marker,
             );
-            let heading = Locale::EnUs.menu_heading(MenuHeading::Folders, "");
+            let heading = Locale::EnUs.menu_heading(MenuHeading::OtherBranches, "");
             let heading_y = (frame.y + 1..frame.bottom() - 1)
                 .find(|y| {
                     visible_row_text(&painted.buffer, Rect::new(frame.x, *y, frame.width, 1))
                         .contains(heading.as_ref())
                 })
-                .expect("the Folders heading is painted");
+                .expect("the heading of the other branches is painted");
             let label_x =
                 first.x + u16::try_from(display_width(theme.glyphs.navigation_marker)).unwrap();
             assert_text_at(&painted.buffer, label_x, heading_y, &heading);
@@ -396,7 +407,7 @@ fn a_context_menu_keeps_its_height_and_shows_a_reason_on_its_bottom_edge() {
     let mut menu = project_menu(anchor);
     menu.select_action(MenuAction::RenameProject);
     let bottom = |painted: &Painted| {
-        let frame = painted.frame(u16::try_from(PROJECT_ACTIONS.len()).unwrap() + 1);
+        let frame = painted.frame(PROJECT_LINES);
         (frame, frame.bottom() - 1)
     };
     let enabled = paint((80, 24), None, menu.view().unwrap(), &[], &theme);
@@ -437,7 +448,7 @@ fn a_reason_widens_a_context_menu_only_while_it_shows() {
     let theme = Theme::terminal_native();
     let reason = MenuUnavailable::OtherMachine;
     let words = Locale::EnUs.menu_unavailable(reason).unwrap();
-    let lines = u16::try_from(PROJECT_ACTIONS.len()).unwrap() + 1;
+    let lines = PROJECT_LINES;
     let mut menu = project_menu(MenuAnchor::Pointer { column: 6, row: 2 });
     menu.select_action(MenuAction::DeleteProject);
     let plain = paint((80, 24), None, menu.view().unwrap(), &[], &theme).frame(lines);
@@ -466,10 +477,8 @@ fn clicked_submenu_paints_no_candidate_or_reason_until_a_key_reveals_its_first_r
     let theme = Theme::terminal_native();
     let anchor = MenuAnchor::Pointer { column: 6, row: 2 };
     let retained = project_menu(anchor).retain().unwrap();
-    let (mut child, _) = creation_menu(1, anchor);
-    child.refresh_availability(|action| {
-        matches!(action, MenuAction::QuickWorkspace).then_some(MenuUnavailable::NoSelection)
-    });
+    let (mut child, _) = branches_menu(1, anchor);
+    child.refresh_availability(|_| Some(MenuUnavailable::NoSelection));
     child.hide_candidate();
     let reasons = [Locale::EnUs
         .menu_unavailable(MenuUnavailable::NoSelection)
@@ -563,7 +572,7 @@ fn panel_menu_keeps_every_action_when_either_side_of_the_pointer_has_room() {
 #[test]
 fn a_context_menu_with_hidden_rows_paints_a_scroll_cue() {
     let theme = Theme::terminal_native();
-    let (menu, _) = creation_menu(40, MenuAnchor::Pointer { column: 6, row: 12 });
+    let (menu, _) = branches_menu(40, MenuAnchor::Pointer { column: 6, row: 12 });
     for size in [(80, 24), (120, 36)] {
         let painted = paint(size, None, menu.view().unwrap(), &[], &theme);
         assert!(painted.draw().visible_rows < menu.view().unwrap().actions.len());

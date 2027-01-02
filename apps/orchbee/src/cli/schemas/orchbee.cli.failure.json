@@ -590,13 +590,14 @@
 						"workbench-areas",
 						"workbench-local-pages",
 						"workbench-web-pages",
-						"worktree-branch-removal"
+						"worktree-branch-removal",
+						"worktree-sets"
 					]
 				}
 			}
 		},
 		"branchRemovalDetails": {
-			"$comment": "worktree remove --delete-branch refused before any effect: the checkout has no branch, the branch is the base or default branch or another checkout has it, the branch has commits not merged and --force was not given, or the Workspace changed while its branch was read.",
+			"$comment": "worktree remove --delete-branch refused before any effect: the checkout has no branch, the branch is the base or default branch or another checkout has it, the branch has commits not merged and --force was not given, or the Workspace changed while its branch was read. repositories names those the reason is true of, where the Workspace has worktrees of several.",
 			"type": "object",
 			"required": ["stage", "reason"],
 			"additionalProperties": false,
@@ -606,6 +607,16 @@
 				},
 				"reason": {
 					"enum": ["detached", "protected", "unmerged", "source-changed"]
+				},
+				"repositories": {
+					"type": "array",
+					"minItems": 1,
+					"maxItems": 16,
+					"items": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 255
+					}
 				}
 			}
 		},

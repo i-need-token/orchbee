@@ -9,9 +9,7 @@ use super::{
     Rect, Role, SessionStatus, SidebarArea, SidebarLayer, Theme, display_width,
 };
 use crate::client_view::Overlay;
-use crate::tui_hit_map::{
-    HitTarget, InteractionSpec, InteractionTarget, PrimaryContract, ProjectedPointer,
-};
+use crate::tui_hit_map::{HitTarget, InteractionSpec, InteractionTarget, ProjectedPointer};
 use crate::tui_layout::{DrawnSidebarWidth, SidebarWidthDrag};
 use ratatui::style::Style;
 
@@ -113,10 +111,11 @@ fn render_fixed_action(
         target,
     } = action;
     let base_state = rest_state(enabled);
+    let contract = target.fixed_contract();
     let interaction = if enabled {
-        InteractionSpec::enabled(PrimaryContract::ActivateOnRelease)
+        InteractionSpec::enabled(contract)
     } else {
-        InteractionSpec::disabled(PrimaryContract::ActivateOnRelease)
+        InteractionSpec::disabled(contract)
     };
     let pointer = hits.as_deref().map_or(PointerPresentation::Rest, |hits| {
         pointer_presentation(hits.projected_pointer(layer, rect, rect, &target, interaction))

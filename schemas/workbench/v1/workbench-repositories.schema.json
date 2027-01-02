@@ -1,0 +1,333 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:orchbee:schema:workbench-repositories:v1",
+	"title": "Repositories in reach",
+	"$comment": "Which repositories a new branch can be made in and which of their branches can be opened. A request stays within the 16 KiB intent bound and a result within 1 MiB.",
+	"oneOf": [
+		{
+			"$ref": "#/$defs/request"
+		},
+		{
+			"$ref": "#/$defs/result"
+		}
+	],
+	"$defs": {
+		"identity": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$",
+			"not": {
+				"const": "00000000000000000000000000000000"
+			}
+		},
+		"label": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 512,
+			"pattern": "^[^]*$"
+		},
+		"directoryPath": {
+			"title": "WorkbenchDirectoryPath",
+			"$comment": "The independent bindings additionally enforce the 4096-byte UTF-8 limit.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 4096,
+			"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000]*$"
+		},
+		"reference": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 1024,
+			"pattern": "^(?!-)[^\\u0000-\\u001f\\u007f]+$",
+			"$comment": "Independent bindings additionally enforce the 1024-byte UTF-8 bound."
+		},
+		"repositoryName": {
+			"$comment": "The name of a repository's folder. Independent bindings enforce the 255-byte UTF-8 bound.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 255,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f/\\\\]+$"
+		},
+		"scope": {
+			"oneOf": [
+				{
+					"$comment": "Where the Workspace stands, then where the others of its Project do.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "workspace"
+						},
+						"workspaceId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "workspaceId"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Where the Workspaces of the Project stand.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "project"
+						},
+						"projectId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "projectId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "directory"
+						},
+						"path": {
+							"$ref": "#/$defs/directoryPath"
+						}
+					},
+					"required": ["kind", "path"],
+					"additionalProperties": false
+				}
+			],
+			"$comment": "A folder in no repository stands for those that hold one level below it."
+		},
+		"request": {
+			"$comment": "Sent only to a Server that lists worktree-sets.",
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "workbench.repositories"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/identity"
+				},
+				"scope": {
+					"$ref": "#/$defs/scope"
+				},
+				"branchesLike": {
+					"$comment": "Only the branches whose name holds this text, whatever its case; absent, the newest.",
+					"$ref": "#/$defs/reference"
+				},
+				"trustRepository": {
+					"type": "boolean"
+				}
+			},
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "scope", "trustRepository"],
+			"additionalProperties": false
+		},
+		"association": {
+			"type": "object",
+			"properties": {
+				"projectId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/identity"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/identity"
+				},
+				"label": {
+					"$ref": "#/$defs/label"
+				}
+			},
+			"required": ["projectId", "workspaceId", "label"],
+			"additionalProperties": false
+		},
+		"checkout": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"branch": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/reference"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"linked": {
+					"type": "boolean"
+				},
+				"missing": {
+					"$comment": "Git still lists it, but its folder is gone.",
+					"type": "boolean"
+				},
+				"workspaces": {
+					"$comment": "The Workspaces that stand in it, or in the folder that holds it beside the other repositories of one piece of work.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/association"
+					}
+				}
+			},
+			"required": ["path", "branch", "linked", "missing", "workspaces"],
+			"additionalProperties": false
+		},
+		"branch": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"$comment": "Without the remote's name.",
+					"$ref": "#/$defs/reference"
+				},
+				"local": {
+					"$comment": "Whether the repository itself has it. A branch only a remote has is taken from there when a worktree of it is made.",
+					"type": "boolean"
+				},
+				"remote": {
+					"$comment": "The remote that has it, as of the last fetch.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/reference"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"committedAt": {
+					"$comment": "When its last commit was made, in seconds since 1970.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				}
+			},
+			"required": ["name", "local", "remote", "committedAt"],
+			"additionalProperties": false
+		},
+		"repository": {
+			"$comment": "Independent bindings require each path of checkouts once, checkout among them, and a branch to be local or on a remote.",
+			"type": "object",
+			"properties": {
+				"name": {
+					"$comment": "The name of its folder, which a worktree of it takes beside those of other repositories.",
+					"$ref": "#/$defs/repositoryName"
+				},
+				"root": {
+					"$comment": "Its main checkout, or its own folder where it is bare.",
+					"$ref": "#/$defs/directoryPath"
+				},
+				"commonDirectory": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"checkout": {
+					"$comment": "The checkout the scope's own folder is in or holds, one of checkouts, from which a new branch starts. Absent where that folder only collects worktrees of this repository, or only others of the Project stand in it: it then starts from root.",
+					"$ref": "#/$defs/directoryPath"
+				},
+				"base": {
+					"$comment": "What a new branch starts at where nobody names it: the base the settings name, else the branch checked out there, or HEAD where none is.",
+					"$ref": "#/$defs/reference"
+				},
+				"checkouts": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/checkout"
+					}
+				},
+				"branches": {
+					"$comment": "The newest first.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/branch"
+					}
+				},
+				"moreBranches": {
+					"$comment": "It has more such branches than these.",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"name",
+				"root",
+				"commonDirectory",
+				"base",
+				"checkouts",
+				"branches",
+				"moreBranches"
+			],
+			"additionalProperties": false
+		},
+		"outcome": {
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "found"
+						},
+						"workbenchRevision": {
+							"type": "string",
+							"pattern": "^(0|[1-9][0-9]{0,19})$"
+						},
+						"groupName": {
+							"$comment": "What {repo} of worktrees.path stands for where the worktrees of several repositories share a folder: the Project's name as a folder's, else the name of the folder that holds the first repository. Independent bindings require it exactly where there is a repository.",
+							"$ref": "#/$defs/repositoryName"
+						},
+						"repositories": {
+							"$comment": "None where nobody in reach stands in a repository. Those of the scope's own folder come first. Independent bindings require each commonDirectory once.",
+							"type": "array",
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/repository"
+							}
+						}
+					},
+					"required": ["kind", "workbenchRevision", "repositories"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"reason": {
+							"enum": ["denied", "unavailable", "not-found", "source-changed", "timeout"]
+						}
+					},
+					"required": ["kind", "reason"],
+					"additionalProperties": false
+				}
+			]
+		},
+		"result": {
+			"type": "object",
+			"properties": {
+				"kind": {
+					"const": "workbench.repositories.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/identity"
+				},
+				"outcome": {
+					"$ref": "#/$defs/outcome"
+				}
+			},
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"additionalProperties": false
+		}
+	}
+}

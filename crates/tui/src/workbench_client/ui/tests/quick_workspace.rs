@@ -231,7 +231,7 @@ fn no_workspace_screen_keeps_content_blank_and_creation_controls_available_acros
                     assert!(!has_target(HitTarget::MenuButton));
                     if available {
                         for target in [
-                            HitTarget::NewWorkspaceButton,
+                            HitTarget::CreateMenu(None),
                             HitTarget::SearchButton,
                             HitTarget::SettingsButton,
                         ] {

@@ -138,7 +138,13 @@ pub(super) fn help_options(path: CommandPath) -> Vec<&'static str> {
 pub(super) fn usage_value(usage: &str, flag: &str) -> Option<String> {
     let rest = usage[usage_position(usage, flag)? + flag.len()..].strip_prefix(' ')?;
     if rest.starts_with('<') {
-        return rest.find('>').map(|close| rest[..=close].to_owned());
+        let value = rest.find('>')? + 1;
+        // What may follow in the same word belongs to the value: `<name>[:<base>]`.
+        let tail = rest[value..]
+            .strip_prefix('[')
+            .and_then(|tail| tail.find(']'))
+            .map_or(0, |close| close + 2);
+        return Some(rest[..value + tail].to_owned());
     }
     let token: String = rest
         .chars()

@@ -698,11 +698,44 @@ Absolute wire paths accept a POSIX leading slash or an ASCII drive letter follow
 
 ## Retained Worktree operations
 
-[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns the separate `workbench.worktree.operation` request and `workbench.worktree.operation.result` reply. OBWP kinds 19/20 carry these directions with independent 384 KiB pre-allocation bounds. Operation IDs remain distinct from exchange request IDs; Start retains optional requested Project membership and intent, Read observes, and Resume fences the prior attempt (1–64). Outcomes preserve Git facts and Workspace disposition independently, including closed-before-remove failures. A Remove intent's optional `leaveConfirmed` and the unavailable reason `page-unsaved` follow [Web page commands](#web-page-commands). A progress's `files`, the `done` and `total` files a pending step writes or deletes, and the failure `file-in-use`, with the nullable `path` below the checkout and `program` that keeps it open, go only to a Client whose `client-server` handshake lists the [`worktree-progress` capability](../connection/README.md#generation-registry); the [progress corpus](v1/workbench-worktree-progress-conformance-v1.json) covers them. The [shared corpus](v1/workbench-worktree-conformance-v1.json) is consumed by both Rust and TypeScript, with structural JSON Schema checks and explicit semantic byte/cross-field checks. These wire contracts do not themselves grant mutation authority or imply Desktop support. Runtime and CLI lifecycle belong to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md).
+[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns the separate `workbench.worktree.operation` request and `workbench.worktree.operation.result` reply. OBWP kinds 19/20 carry these directions with independent 384 KiB pre-allocation bounds. Operation IDs remain distinct from exchange request IDs; Start retains optional requested Project membership and intent, Read observes, and Resume fences the prior attempt (1–64). Outcomes preserve Git facts and Workspace disposition independently, including closed-before-remove failures. A Remove intent's optional `leaveConfirmed` and the unavailable reason `page-unsaved` follow [Web page commands](#web-page-commands). A progress's `files`, the `done` and `total` files a pending step writes or deletes, and the failure `file-in-use`, with the nullable `path` below the checkout and `program` that keeps it open, go only to a Client whose `client-server` handshake lists the [`worktree-progress` capability](../connection/README.md#generation-registry); the [progress corpus](v1/workbench-worktree-progress-conformance-v1.json) covers them. The [shared corpus](v1/workbench-worktree-conformance-v1.json) is consumed by both Rust and TypeScript, with structural JSON Schema checks and explicit semantic byte/cross-field checks. These wire contracts do not themselves grant mutation authority or imply Desktop support. Runtime and CLI lifecycle belong to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md). What an operation on several repositories adds is under [Repositories in reach](#repositories-in-reach).
 
 ## Source-based Worktree queries
 
 [`workbench-worktree-query.schema.json`](v1/workbench-worktree-query.schema.json) owns `workbench.worktree.query` and its result, OBWP kinds 21/22. Requests retain the 16 KiB intent cap; responses have a separate 32 KiB pre-allocation cap. Workspace, `workspace-directory` or literal directory sources need no mutation operation. Results include Git checkout facts and zero or more canonical Workspace associations. Required nullable source/exit-status fields, strict closed failure variants, UTF-8 path/reference bounds, unique checkout/Workspace identities and source/root/linked relationships are enforced by Rust and TypeScript. Both consume the [shared query corpus](v1/workbench-worktree-query-conformance-v1.json); JSON Schema covers structural constraints while bindings also enforce byte bounds and cross-entry relationships. Runtime behavior belongs to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md).
+
+## Repositories in reach
+
+[`workbench-repositories.schema.json`](v1/workbench-repositories.schema.json) owns
+`workbench.repositories` and its `.result`, OBWP kinds 101/102: the repositories a new branch can be
+made in and the branches that can be opened, from where a Workspace, a Project or a folder stands. It
+changes and fetches nothing. A Client sends it, and everything below, only to a Server whose
+`client-server` answer lists the [`worktree-sets` capability](../connection/README.md#generation-registry).
+
+The work on one feature often needs several repositories. It stays one Workspace, whose folder holds a
+worktree of each repository under the repository's own name, all on the same branch. That folder needs
+no record: the Server finds from the folder itself, each time, that it holds nothing but worktrees, so
+a set made by hand, by an Agent or by another Client is the same thing as one made here, and nothing
+can disagree with the disk.
+
+- A Create intent's `repositories` names them, and its `path` is then the folder. The operation makes
+  all of them or none; the worktrees already there on that branch count as made, which is how a
+  repository is added later.
+- A Remove intent's `members` names the worktrees to delete, each with its own `deleteBranch`, because
+  a branch may be merged in one repository and not in the other.
+- A Delete intent names a folder of worktrees that no Workspace has, as one that has closed leaves
+  it, and its `members` where it holds several. It names no source, and its Start no Project.
+- A progress names the `repository` it is at, and the results carry every checkout.
+- [Removal facts](#worktree-removal-facts) take the `checkout` they are asked about, one read for each.
+- A [Workspace's Git status](#workspace-git-status-reads) names the `repositories` its folder holds;
+  the counts beside them are their sums.
+- `branch-checked-out` and `folder-taken` name the path that is in the way. A Client without the
+  capability reads Git's own refusal in their place.
+
+The [sets corpus](v1/workbench-worktree-sets-conformance-v1.json) covers these shapes in Rust and
+TypeScript. What a person can do with the answer is worked out in the Clients, by one rule in each
+language that the [choices corpus](v1/worktree-choices-conformance-v1.json) pins: which branches exist
+and what opening each does, which worktrees are one Workspace's, and when new worktrees share a folder.
 
 ## Project organization and Close wire contract
 
@@ -1270,7 +1303,7 @@ owns its admission, refusals and the one commit that installs the template.
 
 The [Windows configuration owner](../../apps/orchbee/docs/windows-cli-configuration.md#live-configuration-reload) owns authorization, frozen path, candidate validation, publication, Client installation and shutdown. A publication is not an acknowledgement from every Client. Lost submitted reload replies remain unknown and are not retried automatically. No Desktop command is added; matched private cohorts roll out together without a persisted migration.
 
-Snapshots also carry the creation defaults the native Client consumes: exactly one of the Worktree location members, and required string `newCwd` (`terminal.new_cwd`: `follow`, `home`, `current`, `workspace`, or a nonempty control-free absolute path of at most 4096 UTF-8 bytes). Native CLI creation reads `newCwd` from the current snapshot instead of `config.toml`. A Server sends string `worktreesPath` only to a Client whose handshake answer lists the [`worktrees-path` capability](../connection/README.md#generation-registry): the Worktree location rule in force as written (`worktrees.path`, else the rule the earlier `worktrees.directory` stands for, else `../{repo}-worktrees/{branch}`; a nonempty control-free rule of at most 4096 UTF-8 bytes that holds `{branch}` and no brace outside `{repo}` and `{branch}`). That Server resolves the rule for each creation, and such a Client uses it only to preview the destination and edits it only through `worktrees.path`. Any other Client, such as 0.1.0-beta.31, reads the sealed nullable `worktreesDirectory` its [corpus](v1/workbench-configuration-conformance-v1.json) pins: the absolute folder when the rule is that folder followed by `{repo}` and `{branch}`, else null. Under a folder that Client places a create itself, and under null it sends no path and the Server places the checkout by the rule. A Client reads either member, so from a Server without the capability it places a create under the folder as that release's Clients did and shows no location. The [`worktreesPath` corpus](v1/workbench-configuration-worktrees-path-conformance-v1.json) pins the newer member and that a snapshot carries exactly one of the two. The [Worktree location corpus](v1/worktree-path-conformance-v1.json) pins the rule's admission, folder names, resolution and settings-page display for the Rust and TypeScript bindings, so a preview names the folder the Server creates. Snapshots carry no launch program or theme: the settings snapshot carries the default launch profile and application appearance. Matched private cohorts change together, and the sole version-1 public CLI configuration document projects the same fields.
+Snapshots also carry the creation defaults the native Client consumes: exactly one of the Worktree location members, and required string `newCwd` (`terminal.new_cwd`: `follow`, `home`, `current`, `workspace`, or a nonempty control-free absolute path of at most 4096 UTF-8 bytes). Native CLI creation reads `newCwd` from the current snapshot instead of `config.toml`. A Server sends string `worktreesPath` only to a Client whose handshake answer lists the [`worktrees-path` capability](../connection/README.md#generation-registry): the Worktree location rule in force as written (`worktrees.path`, else the rule the earlier `worktrees.directory` stands for, else `../{repo}-worktrees/{branch}`; a nonempty control-free rule of at most 4096 UTF-8 bytes that holds `{branch}` and no brace outside `{repo}` and `{branch}`). That Server resolves the rule for each creation, and such a Client uses it only to preview the destination and edits it only through `worktrees.path`. Any other Client, such as 0.1.0-beta.31, reads the sealed nullable `worktreesDirectory` its [corpus](v1/workbench-configuration-conformance-v1.json) pins: the absolute folder when the rule is that folder followed by `{repo}` and `{branch}`, else null. Under a folder that Client places a create itself, and under null it sends no path and the Server places the checkout by the rule. A Client reads either member, so from a Server without the capability it places a create under the folder as that release's Clients did and shows no location. The [`worktreesPath` corpus](v1/workbench-configuration-worktrees-path-conformance-v1.json) pins the newer member and that a snapshot carries exactly one of the two. The [Worktree location corpus](v1/worktree-path-conformance-v1.json) pins the rule's admission, folder names, resolution, the folder of several repositories, where `{repo}` stands for the name of their group, and settings-page display for the Rust and TypeScript bindings, so a preview names the folder the Server creates. Snapshots carry no launch program or theme: the settings snapshot carries the default launch profile and application appearance. Matched private cohorts change together, and the sole version-1 public CLI configuration document projects the same fields.
 
 ## Transient Client notifications
 
@@ -1875,10 +1908,11 @@ two intents, the bounds and the rejected shapes.
 
 [`workbench-workspace-git.schema.json`](v1/workbench-workspace-git.schema.json)
 owns `workbench.workspace-git` and its `.result`, OBWP kinds 49/50, with independent
-8 KiB pre-allocation caps. Observed replies retain Workbench revision and required
+16 KiB pre-allocation caps. Observed replies retain Workbench revision and required
 nullable branch/divergence; failures are denied/unavailable/not-found/source-changed/
 timeout/malformed. Branches cap at 1024 UTF-8 bytes, counts at uint32, and a null
-branch forbids divergence. An observed reply may add `changes`, the lines uncommitted
+branch forbids divergence unless the reply names several `repositories`, which may be on different
+branches. An observed reply may add `changes`, the lines uncommitted
 changes add and remove as uint32 `added` and `removed`, absent while unknown and never
 null; a Server sends it only to a Client whose handshake answer lists the `client-server`
 capability `workspace-git-changes`. The [shared corpus](v1/workbench-workspace-git-conformance-v1.json)
@@ -2202,8 +2236,10 @@ covers Rust, TypeScript and structural schema validation. The
 
 [`workbench-worktree-removal-facts.schema.json`](v1/workbench-worktree-removal-facts.schema.json)
 owns `workbench.worktree-removal-facts` and its `.result`, OBWP kinds 85/86: what removing one
-Workspace's linked checkout would discard, without changing or fetching anything. The request names
-the Session and the Workspace. An outcome is `observed`, with the Workbench revision, the
+linked checkout would discard, without changing or fetching anything. The request names the Session
+and the Workspace whose checkout it is, the `checkout` beside it where the Workspace's folder holds
+several, or the `checkout` alone where no Workspace has it. An outcome is `observed`, with the
+Workbench revision, the
 checkout's `uncommitted` files (`counted` changed and untracked, `many`, or `unknown`) and, unless
 the checkout is detached, its `branch`: name, tip, nullable `target`, `merged`, nullable
 `uniqueCommits` and `deletable`; or `failed` with `denied`, `unavailable`, `not-found`,

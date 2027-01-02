@@ -2,7 +2,7 @@
 
 use super::{KeyRow, MenuAction, MenuTarget, TabMenuScope};
 use crate::localization::Locale;
-use crate::terminal_text::sanitize_terminal_text;
+use crate::terminal_text::{native_path, sanitize_terminal_text};
 use std::borrow::Cow;
 
 /// A row's name: its action's title in the menu's language, or what the owner labels it with.
@@ -20,7 +20,6 @@ pub(crate) fn action_name(
         action,
         MenuAction::JoinWorkspaceProject(_)
             | MenuAction::WorkspaceInFolder(_)
-            | MenuAction::OpenWorktreeAt(_)
             | MenuAction::JoinGroup(_)
             | MenuAction::MoveContent(_)
             | MenuAction::MoveTab(_)
@@ -37,6 +36,16 @@ pub(crate) fn action_name(
     };
     if let MenuAction::Key(row) = action {
         return key_row_label(locale, *row, separator);
+    }
+    if let MenuAction::OpenBranch(branch) = action {
+        return match &branch.branch {
+            Some(name) => sanitize_terminal_text(name.as_str()),
+            None => native_path(branch.name()),
+        }
+        .into_owned();
+    }
+    if let MenuAction::BranchesNote(note) = action {
+        return locale.branches_note(*note).to_owned();
     }
     if let MenuAction::MoveToMachine(_) = action {
         return machine_name(label.unwrap_or_default(), locale).into_owned();

@@ -3,7 +3,10 @@ use super::{WorkbenchClientUi, WorktreeNotice};
 use crate::workbench_client::ui::{ActionBuildError, ClientProjectionStatus, finish_action};
 use crate::workbench_state::{ClientPhaseKind, OperationDeadlines};
 use orchbee_client_exchange::time::Instant;
-use orchbee_workbench_protocol::{Snapshot, WorkbenchWorktreeOutcome, WorktreeOperationStatus};
+use orchbee_workbench_protocol::{
+    Snapshot, WorkbenchWorktreeOutcome, WorktreeOperationStatus, directory_spelling_within,
+    same_directory_spelling,
+};
 use std::time::Duration;
 pub(super) struct Entry {
     member: crate::workbench_projection::ClientMemberTarget,
@@ -304,6 +307,7 @@ fn target_context(
         checkout,
         reused,
         terminal_outcome,
+        members,
     } = status.as_ref()
     else {
         return None;
@@ -321,17 +325,24 @@ fn target_context(
     }
     let workspace = snapshot.navigation.workspace(workspace_id)?;
     let directory = snapshot.navigation.workspace_directory(workspace_id);
-    // A reused Workspace may stand at the checkout only by following its first terminal there.
-    let names_checkout = |path: &orchbee_workbench_protocol::WorkbenchDirectoryPath| {
-        orchbee_workbench_protocol::same_directory_spelling(path.as_str(), checkout.path.as_str())
+    // Several worktrees have a Workspace in the folder that holds them, or in one of them. A reused
+    // one may stand there only by following its first terminal.
+    let stands_there = |path: &orchbee_workbench_protocol::WorkbenchDirectoryPath| {
+        let in_one = members
+            .iter()
+            .chain([checkout])
+            .any(|worktree| same_directory_spelling(path.as_str(), worktree.path.as_str()));
+        in_one
+            || (!members.is_empty()
+                && members.iter().all(|worktree| {
+                    directory_spelling_within(worktree.path.as_str(), path.as_str())
+                }))
     };
-    let at_checkout = directory.is_some_and(|directory| names_checkout(&directory.path))
-        || workspace
+    if !directory.is_some_and(|directory| stands_there(&directory.path))
+        && !workspace
             .terminal_directory
             .as_ref()
-            .is_some_and(names_checkout);
-    if !at_checkout
-        || directory.is_some_and(|directory| directory.worker_id != op.plan.discovery.worker)
+            .is_some_and(stands_there)
     {
         return None;
     }

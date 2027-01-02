@@ -150,6 +150,7 @@ commands! {
     WorktreeCreate => ["worktree", "create"], 0, Operand, Portable, true, true, false;
     WorktreeOpen => ["worktree", "open"], 0, Operand, Portable, true, true, false;
     WorktreeRemove => ["worktree", "remove"], 0, Operand, Portable, true, true, false;
+    RepositoryList => ["repository", "list"], 0, Operand, Portable, true, true, false;
     LaunchProfileList => ["launch-profile", "list"], 0, Operand, Portable, true, true, false;
     LaunchProfileGet => ["launch-profile", "get"], 1, Operand, Portable, true, true, false;
     LaunchProfileCreate => ["launch-profile", "create"], 0, Operand, Portable, true, true, false;

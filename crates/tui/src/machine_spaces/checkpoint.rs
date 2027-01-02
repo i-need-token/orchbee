@@ -6,7 +6,7 @@
 use crate::client_context::ClientContextTarget;
 use orchbee_workbench_protocol::{
     GitChanges, GitDivergence, MetadataTokens, SessionId, WorkbenchDirectoryPath,
-    WorkbenchProjectId, WorkbenchRevision,
+    WorkbenchProjectId, WorkbenchRevision, WorkspaceRepository,
 };
 use std::sync::Arc;
 
@@ -20,6 +20,40 @@ pub struct Git {
     /// The lines the checkout's uncommitted changes add and remove; `None` while unknown, which
     /// shows nothing, never zero.
     pub changes: Option<GitChanges>,
+    /// The worktrees of several repositories that the Workspace's folder holds, whose shared branch
+    /// and summed counts the others then are; empty for a folder in one repository.
+    pub repositories: Vec<WorkspaceRepository>,
+}
+impl Git {
+    /// What the line below the Workspace `name` says where its folder holds the worktrees of several
+    /// repositories: their names, after the branch they share where that is not the Workspace's name
+    /// already, or each with its own branch.
+    pub(crate) fn repositories_line(&self, name: Option<&str>) -> Option<String> {
+        if self.repositories.is_empty() {
+            return None;
+        }
+        let differ = self
+            .repositories
+            .iter()
+            .any(|repository| repository.branch != self.repositories[0].branch);
+        let repositories = self.repositories.iter().map(|repository| {
+            match repository.branch.as_ref().filter(|_| differ) {
+                Some(branch) => format!("{}: {branch}", repository.folder),
+                None => repository.folder.clone(),
+            }
+        });
+        let shared = self
+            .branch
+            .clone()
+            .filter(|branch| !differ && Some(branch.as_str()) != name);
+        Some(
+            shared
+                .into_iter()
+                .chain(repositories)
+                .collect::<Vec<_>>()
+                .join(" · "),
+        )
+    }
 }
 /// What a row keeps presenting, as one settled whole, while the Git facts of its new directory are
 /// unknown: a name that moved with the commit waits for the line below it, so a directory change

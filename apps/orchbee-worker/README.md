@@ -1883,7 +1883,9 @@ Linux and macOS admit absolute paths and canonicalize them before use. Inherited
 applies only to this command's source repository; global config is never changed.
 
 Create makes a missing branch at its base before it checks it out; base
-is ignored for an existing branch, and an optional base the repository lacks becomes `HEAD`. `git
+is ignored for an existing branch, and an optional base the repository lacks becomes `HEAD`. A branch
+that only remotes have is taken from the one `checkout.defaultRemote` names, else `origin`, else the
+first that has it, where `git switch` refuses a branch of several remotes. `git
 branch` can write the repository's configuration and fails where another Git holds that file, so
 jobs take turns for this step. Open selects one registered checkout by path or branch.
 
@@ -1904,6 +1906,8 @@ repeated removal possible and safe:
 - `.git` goes last of the folder, then the repository's record, then the branch where that was asked.
   Until the record is gone, every attempt finds the same worktree and goes on with what is left.
 - A link or junction goes as a link; nothing behind it is touched.
+- The folder that held the worktree beside those of other repositories was made for them, so it goes
+  with the last one, and stays as soon as anything else is in it.
 - Only the worktree's own folder is deleted: the one whose `.git` names the record or, once a
   removal took that file, the one made within a minute of the record. Anything else at the path
   fails with CheckoutNotFound, and so does a path Git no longer lists while a file is left there.
@@ -1927,6 +1931,15 @@ InspectSource resolves the checkout containing the source directory; Open permit
 ## Source-based Worktree reads
 
 `Start` with a present `trust_repository` reuses the discovery owner and physical slot for source discovery. Admission validates path syntax only: a drive path on Windows, an absolute path on Linux and macOS. Its owned task canonicalizes the directory and prepares trust, rechecks cancellation/deadline before spawning, and observes common Git directory and checkout root, then lists porcelain entries under one five-second job budget. Shared `git_repository` removes inherited `GIT_*` repository/config injection and applies optional trust to the exact canonical repository for this command only; mutations use the same command preparation. An absent trust policy selects registered-directory listing. Real Git tests cover main/linked subdirectories, untouched dirty files/configuration, exact trust scope and owner shutdown. See the [source-query contract](../orchbee/docs/windows-worktrees.md#source-based-discovery).
+
+A survey finds every repository in reach: of the folders a person stands in and of the others their
+Project stands in. A folder in no repository stands for those one level below it, which is where the
+worktrees of one piece of work lie and where many people keep a front end beside its back end. Of
+several checkouts of one repository there the main one counts. A folder that only collects its
+worktrees stands for none of them, or a new branch would start from whichever is first by name.
+Deeper levels are left out, since looking through them takes as long as the disk needs. Which folders
+belong to one repository is read from the file system; only then is Git asked, a few reads at a time
+and for at most four seconds, so a slow repository costs its own rows and not the answer.
 
 ## Windows interactive PowerShell directory model
 

@@ -51,6 +51,7 @@ mod labels;
 mod launch_profile;
 mod panel;
 mod project;
+mod repository;
 mod server;
 mod tab;
 mod terminal;
@@ -64,6 +65,7 @@ mod workspace_group_close;
 mod workspace_layout;
 mod worktree;
 pub(crate) use labels::CliLabels;
+pub(crate) use worktree::WorktreeSubject;
 
 /// The start of a command that a message suggests: `orchbee`, with the Session `session` that this
 /// invocation selected, since the same handle names another place in another Session.
@@ -74,6 +76,11 @@ fn orchbee(session: Option<&str>) -> String {
         Some(name) => format!("orchbee --session {name}"),
         None => "orchbee".to_owned(),
     }
+}
+
+/// [`orchbee`] with the Session that this invocation selected.
+fn orchbee_here() -> String {
+    orchbee(crate::local_activation::selected_session_name().as_deref())
 }
 
 /// Each failure `resource` token with the word text names it by and the

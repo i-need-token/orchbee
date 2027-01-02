@@ -1,6 +1,7 @@
 use super::{authority, command, create, identity, project_id, submit};
 use crate::{
     WorkbenchAuthority, WorkbenchGrant, WorkbenchWorkspaceCloseBegin, WorktreeOperationPlan,
+    WorktreeTogether,
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommandOutcome, WorkbenchDirectoryPath,
@@ -116,6 +117,7 @@ impl Fixture {
                 agent_start: None,
                 agent_choices: None,
                 agent_message: None,
+                repositories: vec![],
             },
             source,
             source_workspace_id: Some(workspace_id),
@@ -129,7 +131,9 @@ impl Fixture {
                 git_effect: WorktreeGitEffect::None,
                 files: None,
                 restoration: None,
+                repository: None,
             },
+            together: WorktreeTogether::default(),
         };
         assert!(self.authority.associate_worktree_source(
             &plan,

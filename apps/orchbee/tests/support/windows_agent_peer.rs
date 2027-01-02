@@ -382,11 +382,35 @@ pub(super) fn peer_for<'fixture>(
     words: &[&str],
     script: impl FnOnce(LocalStream) + Send + 'static,
 ) -> PeerGuard<'fixture> {
-    if declares_activation(words) {
-        activating_peer(fixture, listener, script)
-    } else {
-        peer(fixture, listener, script)
-    }
+    peer_for_answering(
+        fixture,
+        listener,
+        words,
+        orchbee_workbench_client::test_support::local_client::handshake::answer_offer,
+        script,
+    )
+}
+
+/// [`peer_for`] with a handshake answer of its own, as [`peer_answering`] has.
+#[allow(
+    dead_code,
+    reason = "Shared integration fixture helpers are consumed by separate test crate owners."
+)]
+pub(super) fn peer_for_answering<'fixture>(
+    fixture: &'fixture Fixture,
+    listener: LocalListener,
+    words: &[&str],
+    answer: fn(&mut LocalStream) -> std::io::Result<()>,
+    script: impl FnOnce(LocalStream) + Send + 'static,
+) -> PeerGuard<'fixture> {
+    serve(
+        fixture,
+        listener,
+        Duration::from_secs(15),
+        answer,
+        declares_activation(words),
+        script,
+    )
 }
 
 fn serve(

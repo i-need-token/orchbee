@@ -9,14 +9,14 @@ use orchbee_capability_node_protocol::{
 use orchbee_workbench_protocol::{PanelNode, WorkbenchTerminalOutcome};
 use std::num::NonZeroU64;
 
-fn launch(fixture: &mut Fixture) -> AuthorizedTerminalLaunch {
+pub(super) fn launch(fixture: &mut Fixture) -> AuthorizedTerminalLaunch {
     let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = fixture.next_request().unwrap()
     else {
         panic!("launch")
     };
     launch
 }
-fn started(launch: &AuthorizedTerminalLaunch, index: u8) -> TerminalLaunchOutcome {
+pub(super) fn started(launch: &AuthorizedTerminalLaunch, index: u8) -> TerminalLaunchOutcome {
     let TerminalLaunchMode::Immediate(geometry) = launch.mode() else {
         panic!("immediate shell")
     };
@@ -29,7 +29,7 @@ fn started(launch: &AuthorizedTerminalLaunch, index: u8) -> TerminalLaunchOutcom
         HostLaunchState::Started(geometry),
     ))
 }
-fn reply_launch(
+pub(super) fn reply_launch(
     fixture: &mut Fixture,
     launch: &AuthorizedTerminalLaunch,
     outcome: TerminalLaunchOutcome,
@@ -42,7 +42,7 @@ fn reply_launch(
     )
     .unwrap();
 }
-fn add_shell(fixture: &mut Fixture, index: u8) {
+pub(super) fn add_shell(fixture: &mut Fixture, index: u8) {
     let state = snapshot(&fixture.service);
     let context = state.navigation.workspaces[0].terminal_context_id.clone();
     let command = WorkbenchCommand {
@@ -142,7 +142,7 @@ pub(super) fn complete_job(
         WorktreeMutationOutcome::Poll(WorktreeMutationPollOutcome::Completed(completion)),
     );
 }
-fn git_failed() -> Completion {
+pub(super) fn git_failed() -> Completion {
     Completion::Failed(
         WorktreeMutationFailure::new(
             WorktreeMutationStage::Mutate,
@@ -168,6 +168,7 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
             trust_repository: false,
             delete_branch: None,
             leave_confirmed: false,
+            members: vec![],
         });
         fixture.finish_job(checkout(false));
         let remove = disposed_before_remove(&mut fixture, 2);
@@ -296,6 +297,7 @@ fn failed_remove_restores_original_slots_with_fresh_default_shells_and_keeps_par
                 Completion::Removed {
                     path: AbsoluteCwd::new("C:/w").unwrap(),
                     branch: None,
+                    holder_kept: false,
                 },
             );
             assert!(matches!(fixture.settled(), Status::Removed { .. }));
@@ -322,6 +324,7 @@ fn failed_checkout_verification_preserves_original_git_failure_and_starts_no_she
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     });
     fixture.finish_job(checkout(false));
     let remove = disposed_before_remove(&mut fixture, 1);
@@ -389,6 +392,7 @@ pub(super) fn half_removed(fixture: &mut Fixture) {
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     });
     fixture.finish_job(checkout(false));
     let remove = disposed_before_remove(fixture, 1);
@@ -448,7 +452,7 @@ fn resume_to_remove(fixture: &mut Fixture, expected_attempt: u32) -> WorktreeMut
     assert!(
         matches!(&remove.action, WorktreeMutationJobAction::Start(intent)
             if intent.source().as_str() == "C:/repo"
-                && matches!(intent.mutation(), WorktreeMutation::Remove { path, expected_common_directory, force: false, delete_branch: None }
+                && matches!(intent.mutation(), WorktreeMutation::Remove { path, expected_common_directory, force: false, delete_branch: None, with_holder: false }
                     if path.as_str() == "C:/w" && expected_common_directory.as_str() == "C:/repo/.git"))
     );
     remove
@@ -493,6 +497,7 @@ fn resumed_half_removal_settles_the_unregistered_residue_and_finishes_the_close(
         Completion::Removed {
             path: AbsoluteCwd::new("C:/w").unwrap(),
             branch: None,
+            holder_kept: false,
         },
     );
     let status = fixture.settled();

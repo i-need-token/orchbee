@@ -44,7 +44,8 @@ fn held_publication_preserves_zero_and_multi_terminal_layout_and_fences_stale_at
                             force: true,
                             trust_repository: false,
                             delete_branch: None,
-                            leave_confirmed: false
+                            leave_confirmed: false,
+                            members: vec![],
                         }
                     }
                 ),
@@ -234,7 +235,8 @@ fn recovery_rebind_preserves_slots_and_cancels_only_the_owned_quiescent_close() 
                         force: true,
                         trust_repository: false,
                         delete_branch: None,
-                        leave_confirmed: false
+                        leave_confirmed: false,
+                        members: vec![],
                     }
                 }
             ),

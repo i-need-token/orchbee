@@ -195,6 +195,16 @@ orchbee panel resize --current --direction right --amount 0.05
 
 Directions are `left|right|up|down`; Tab order uses `--order previous|next|first|last`. Close ends something that runs, delete destroys a stored record, remove takes a member out, and dissolve keeps what a group held.
 
+## One branch in several repositories
+
+```text
+orchbee repository list
+orchbee worktree create --branch login --repository shop --repository api:develop
+orchbee worktree create --into-workspace login --repository docs
+```
+
+`repository list` shows the repositories in reach by name, with their checkouts and newest branches. The second command opens the branch `login`, new or existing, in two of them or in neither; a new one in `api` starts at `develop`. The worktrees lie in one folder and one Workspace stands for it, so an Agent started there sees every repository in it. `--into-workspace` adds a repository to that Workspace while its terminals go on. `worktree remove --workspace login --confirm` removes all its worktrees, and `--delete-branch` their branches too. A Workspace that was only closed has left them on disk: `worktree remove --path <folder> --confirm` deletes them. Without `--repository`, `worktree create` makes one worktree, of the repository you are in.
+
 ## Save and restore a layout
 
 `layout export --tab <tab>`, or `--workspace <workspace>` for a whole Workspace, writes terminals, files and pages. `layout apply --file layout.json --workspace <workspace>` opens a Tab layout there, each file by its path and each page at its address, on its machine. A Tab it replaces closes once the new one is ready; a file there with unsaved changes or a page there that asks before it is left refuses that Close (`content-unsaved`, `page-unsaved`), and both Tabs stay. `--focus` shows the result in a Client.
@@ -377,6 +387,10 @@ orchbee workspace list --format json | ConvertFrom-Json
 # Changes
 
 Each entry lists what came after the version it names. Read the entries that name the version in your notes or a newer one. The rest is not new to you.
+
+## After 0.1.0-beta.38
+
+- New: `worktree create --repository <repository>`, given once for each, opens one branch in several repositories, and `--into-workspace <workspace>` adds repositories to a Workspace that has worktrees. `repository list` shows the repositories in reach. `worktree remove` removes all the worktrees of such a Workspace, and with `--path <folder>` those that a closed Workspace left.
 
 ## After 0.1.0-beta.34
 

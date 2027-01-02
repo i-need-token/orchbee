@@ -61,6 +61,7 @@ mod recovery_fence;
 pub(crate) mod rename_draft;
 pub(crate) mod retired_membership;
 mod room_wait;
+mod work_source;
 pub use plugin_overlays::{OverlayJob, OverlayResult};
 mod switch_membership;
 mod tab_close;

@@ -228,6 +228,7 @@ impl FakePage {
                         branch: Some("main".to_owned()),
                         divergence: None,
                         changes: None,
+                        repositories: vec![],
                     },
                 })
             }

@@ -1,30 +1,41 @@
-//! Client-owned Worktree drafts, immutable confirmation and retained observation; Git and terminal
-//! attachment remain with their existing owners.
+//! Client-owned Worktree forms and questions, immutable confirmation and retained observation; Git
+//! and terminal attachment remain with their existing owners.
 pub mod addressed;
-mod draft;
+mod form;
 mod origin;
 mod removal;
 mod repository_defaults;
+mod survey;
+mod view;
 use crate::client_context::ClientContextLocation;
+use crate::existing_branch::ExistingBranch;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
-use draft::{Draft, intent_mode};
-pub(crate) use draft::{WorktreeEdit, WorktreeStage};
+use crate::typed_folder::TypedFolders;
+use addressed::AddressedWorktreeSource;
+pub(crate) use form::{
+    ANOTHER_FIELD, FIRST_BASE_FIELD, FormFocus, FormView, NAME_FIELD, RepositoryLine, WorktreeEdit,
+};
+use form::{Addition, Form, Refused, Submission, Ticked};
 use orchbee_workbench_protocol::{
-    SettingChange, SettingScalar, SettingsSnapshot, WorkbenchDirectoryPath, WorkbenchProjectId,
-    WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkerId, WorktreeFileCount, WorktreeIntent,
-    WorktreeLocation, WorktreeOperationStatus, WorktreePathPattern, WorktreeProgress,
-    WorktreeQueryEntry, WorktreeQuerySource, WorktreeRepositorySettings, WorktreeSource,
-    directory_spelling_within, same_directory_spelling,
+    SettingChange, SettingScalar, SettingsSnapshot, Snapshot, SurveyedRepository,
+    WorkbenchDirectoryPath, WorkbenchRequestId, WorkbenchWorkspaceId, WorkbenchWorktreeOutcome,
+    WorkerId, WorktreeGitEffect, WorktreeIntent, WorktreeLocation, WorktreeOperationFailure,
+    WorktreeOperationStatus, WorktreePathPattern, WorktreeProgress, WorktreeQueryEntry,
+    WorktreeQuerySource, WorktreeSelector, WorktreeSource, directory_spelling_within,
+    same_directory_spelling,
 };
 pub(crate) use origin::{Origin, Preparation};
-use removal::Recovery;
+use removal::Question;
 pub use removal::Removal;
+pub(crate) use removal::{RemovalDecision, RemovalPart};
 use repository_defaults::Repositories;
 pub use repository_defaults::RepositoryDefault;
+pub use survey::Survey;
+pub(crate) use view::{WorktreeLocationPreview, WorktreeTarget, WorktreeView};
 
 use crate::localization::WorktreeDefaultBase;
-pub(crate) use crate::localization::WorktreeMode;
 pub use crate::localization::WorktreeNotice;
+pub(crate) use crate::localization::{WorktreeStage, WorktreeSubject, WorktreeWork};
 
 /// One non-reused draw/input authority.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,11 +47,7 @@ impl WorktreeToken {
     }
 }
 
-/// Read-only projection consumed by renderer and input adapters.
-#[derive(Clone, Copy)]
-pub(crate) struct WorktreeView<'a> {
-    launcher: &'a Launcher,
-}
+/// The checkouts that a Server without `worktree-sets` listed for one source.
 #[derive(Clone, Debug)]
 pub struct Discovery {
     pub source: WorktreeQuerySource,
@@ -49,16 +56,42 @@ pub struct Discovery {
 }
 #[derive(Clone, Debug)]
 pub struct Plan {
-    pub sidebar: Option<Box<addressed::SidebarDiscovery>>,
     pub operation_id: WorkbenchRequestId,
     pub origin: Origin,
-    pub source: WorktreeSource,
-    pub discovery: Discovery,
-    pub project: Option<WorkbenchProjectId>,
+    /// The Workspace that the work starts from, or that closes.
+    pub addressed: AddressedWorktreeSource,
     pub intent: WorktreeIntent,
-    pub removal: Option<Removal>,
-    /// What the repository takes as its own default once this worktree exists.
-    pub(crate) new_default: Option<RepositoryDefault>,
+    pub(crate) subject: WorktreeSubject,
+    pub(crate) work: WorktreeWork,
+    pub(crate) removal: Option<Removal>,
+    /// What the repositories take as their own defaults once the worktrees exist.
+    pub(crate) new_defaults: Vec<RepositoryDefault>,
+}
+impl Plan {
+    /// Whether `fresh` still holds what the person confirmed: a Workspace that closes as the
+    /// question named it, and otherwise the one that the work starts from.
+    pub fn still_stands(&self, fresh: &Snapshot) -> bool {
+        let Some(current) = AddressedWorktreeSource::capture(fresh, self.addressed.workspace_id())
+        else {
+            return false;
+        };
+        match (&self.removal, &self.intent) {
+            (Some(removal), _) => self.addressed.moved_to(&current) && removal.stands_for(&current),
+            // Such a source names the folder by its Workspace alone.
+            (
+                None,
+                WorktreeIntent::Create {
+                    source: WorktreeSource::Workspace { .. },
+                    ..
+                }
+                | WorktreeIntent::Open {
+                    source: WorktreeSource::Workspace { .. },
+                    ..
+                },
+            ) => self.addressed.own_directory() == current.own_directory(),
+            _ => true,
+        }
+    }
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Operation {
@@ -66,8 +99,19 @@ pub(crate) struct Operation {
     pub(crate) outcome: Option<WorkbenchWorktreeOutcome>,
     pub(crate) focus_allowed: bool,
     pub(crate) attempt: u32,
+    /// What a stopped removal left was asked for since this attempt.
+    left_read: bool,
 }
 impl Operation {
+    fn begun(plan: Plan, focus_allowed: bool) -> Self {
+        Self {
+            plan,
+            outcome: None,
+            focus_allowed,
+            attempt: 1,
+            left_read: false,
+        }
+    }
     /// The progress of this very attempt while the Server last said that it runs.
     fn running(&self) -> Option<&WorktreeProgress> {
         match self.outcome.as_ref()? {
@@ -77,27 +121,81 @@ impl Operation {
                 WorktreeOperationStatus::Pending { progress, .. } => Some(progress),
                 WorktreeOperationStatus::Opened { .. }
                 | WorktreeOperationStatus::Removed { .. }
+                | WorktreeOperationStatus::Deleted { .. }
                 | WorktreeOperationStatus::Failed { .. } => None,
             },
             // Another attempt's status, or an operation the Server does not have.
             _ => None,
         }
     }
+    /// Why this very attempt failed, and how far it had come.
+    fn failed(&self) -> Option<(&WorktreeOperationFailure, &WorktreeProgress)> {
+        match self.outcome.as_ref()? {
+            WorkbenchWorktreeOutcome::Available {
+                attempt, status, ..
+            } if *attempt == self.attempt => match status.as_ref() {
+                WorktreeOperationStatus::Failed {
+                    reason, progress, ..
+                } => Some((reason, progress)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+/// A form that waits for the repositories in reach.
+#[derive(Clone, Debug)]
+pub(crate) struct Reading {
+    pub(crate) addressed: AddressedWorktreeSource,
+    /// The folder the focused Panel stands in, where the Workspace's row names another.
+    here: Option<WorkbenchDirectoryPath>,
+    /// What an operation names as its source to a Server without `worktree-sets`; absent, that
+    /// Server is asked where the Workspace stands.
+    pub(crate) source: Option<WorktreeSource>,
+    agent: Option<&'static str>,
+    around: Around,
+}
+/// What the Server found around the Workspace, while the Panel's own folder is still to be read.
+#[derive(Clone, Debug)]
+enum Around {
+    Unread,
+    Found(Option<Box<Survey>>),
+}
+/// An accepted operation until the Server's first answer.
+struct Starting {
+    plan: Plan,
+    /// A branch chosen in the list goes out with the first frame that shows it.
+    sent: bool,
 }
 enum Phase {
     Idle,
-    Preparing(Box<Preparation>),
-    Querying {
-        preparation: Box<Preparation>,
-        source: WorktreeSource,
-    },
-    Draft(Box<Draft>),
-    Starting(Box<Plan>),
+    /// The focused Panel's folder is being read. The menu that offered the form may have surveyed
+    /// its Workspace already.
+    Preparing(Box<Preparation>, Option<Box<Survey>>),
+    Reading(Box<Reading>),
+    Form(Box<Form>),
+    /// A Workspace is about to close with its worktrees.
+    Question(Box<Question>),
+    Starting(Box<Starting>),
     Observing(Box<Operation>),
     Result(Box<Operation>),
-    /// A retained removal result awaiting one explicit recovery decision.
+    /// A retained removal result awaiting its decision.
     Confirm(Box<Operation>, Recovery),
     Resuming(Box<Operation>),
+}
+/// The explicit decision a retained removal result is waiting for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Recovery {
+    /// Send one Resume for the failed attempt.
+    Resume,
+    /// Forget the local receipt; Server work and its status remain.
+    Abandon,
+}
+/// What a submitted form or an answered question asks for.
+pub(crate) enum Confirmed {
+    /// Go to the Workspace that has the branch already; nothing is made.
+    Enter(WorkbenchWorkspaceId),
+    Start(Plan),
 }
 pub(crate) struct Launcher {
     phase: Phase,
@@ -115,19 +213,24 @@ pub(crate) struct Launcher {
     focus_revoked: bool,
     presentation: PresentationPhase,
     presentation_notice: Option<WorktreeNotice>,
-    /// The requested mode, kept for a failure that leaves no draft, such as a failed preparation
-    /// or a removal refused before submission.
-    requested: WorktreeMode,
+    /// What was asked for, kept for a failure that leaves neither a form nor an operation, such as
+    /// a failed preparation or a removal refused before submission.
+    requested: WorktreeSubject,
+    /// The form whose operation runs, which comes back with what was typed when the Server refuses
+    /// it before anything is made.
+    submitted: Option<Box<Form>>,
+    /// The repositories that took part in the last forms.
+    ticked: Ticked,
     /// This Client process's working directory, supplied only where a process keeps its working
     /// directory in use (Windows).
     client_directory: Option<String>,
     /// Where a create without a path of its own goes, by the applied Server configuration.
     placement: Option<Placement>,
-    /// What a blank Base takes, by the Session's settings, in a repository without its own.
+    /// What a blank base takes, by the Session's settings, in a repository without its own.
     default_base: WorktreeDefaultBase,
     /// The repositories with settings of their own, as the Session's settings list them.
     repositories: Repositories,
-    /// The last frame had no room for the New Worktree form's box, which then takes no key.
+    /// The last frame had no room for the form's box, which then takes no key.
     box_cut: bool,
 }
 /// Where a create without a base starts by the Session's settings, in a repository without its own.
@@ -154,8 +257,8 @@ fn default_base(settings: &SettingsSnapshot) -> WorktreeDefaultBase {
 /// Where a create without a path of its own goes, by the applied Server configuration.
 #[derive(Clone, Debug)]
 pub(crate) enum Placement {
-    /// A Server whose handshake lists `worktrees-path` places it by this rule, which the New
-    /// Worktree form previews.
+    /// A Server whose handshake lists `worktrees-path` places it by this rule, which the form
+    /// previews.
     Rule(WorktreePathPattern),
     /// A Server without it, such as 0.1.0-beta.31: this Client places it under the folder the
     /// sealed `worktreesDirectory` names, as that release's Clients did.
@@ -189,7 +292,9 @@ impl Default for Launcher {
             focus_revoked: false,
             presentation: PresentationPhase::Pending,
             presentation_notice: None,
-            requested: WorktreeMode::Create,
+            requested: WorktreeSubject::New { place: None },
+            submitted: None,
+            ticked: Ticked::default(),
             client_directory: None,
             placement: None,
             default_base: WorktreeDefaultBase::default(),
@@ -209,13 +314,13 @@ impl Launcher {
         self.default_base = default_base(settings);
         self.repositories = Repositories::of(settings);
     }
-    /// Records whether the frame just painted had no room for the New Worktree form's box.
+    /// Records whether the frame just painted had no room for the form's box.
     pub(crate) const fn set_box_cut(&mut self, cut: bool) {
         self.box_cut = cut;
     }
-    /// What the worktree that just opened makes its repository's default, once: a create that
+    /// What the worktrees that just opened make their repositories' defaults, once: a create that
     /// failed keeps nothing, so a mistyped base never stops the next one.
-    pub(crate) fn take_new_default(&mut self) -> Option<RepositoryDefault> {
+    pub(crate) fn take_new_defaults(&mut self) -> Vec<RepositoryDefault> {
         match &mut self.phase {
             Phase::Result(op)
                 if matches!(
@@ -223,117 +328,130 @@ impl Launcher {
                     WorktreeNotice::Opened | WorktreeNotice::EntryDeferred
                 ) =>
             {
-                op.plan.new_default.take()
+                std::mem::take(&mut op.plan.new_defaults)
             }
-            _ => None,
+            _ => Vec::new(),
         }
     }
-    /// The settings change that keeps `default`; none while the list cannot be changed.
-    pub(crate) fn default_change(&self, default: &RepositoryDefault) -> Option<SettingChange> {
-        self.repositories.with(default)
+    /// The one settings change that keeps `defaults`; none while the list cannot be changed.
+    pub(crate) fn defaults_change(&self, defaults: &[RepositoryDefault]) -> Option<SettingChange> {
+        self.repositories.with(defaults)
     }
-    pub(crate) fn open_sidebar(
-        &mut self,
-        origin: Origin,
-        sidebar: addressed::SidebarDiscovery,
-        mode: WorktreeMode,
-        checkout: Option<&WorkbenchDirectoryPath>,
-    ) -> bool {
-        if !(matches!(self.phase, Phase::Idle) || self.hidden_opened_result())
-            || !sidebar.valid(origin.cache.canonical_snapshot())
-            || (mode == WorktreeMode::Open) != checkout.is_some()
-        {
+    /// Whether a new form, question or operation may take the surface.
+    fn takes_new(&self) -> bool {
+        matches!(self.phase, Phase::Idle) || self.hidden_opened_result()
+    }
+    /// Shows `phase` as a surface of its own.
+    fn begin(&mut self, subject: WorktreeSubject, phase: Phase) -> bool {
+        if !self.put(subject, phase) {
             return false;
         }
-        let mut draft = Draft::new(
-            origin,
-            sidebar.source.clone(),
-            sidebar.discovery.clone(),
-            mode,
-        );
-        if mode == WorktreeMode::Remove {
-            let Some(removal) = Removal::capture(&sidebar) else {
-                return false;
-            };
-            draft.removal = Some(removal);
-        }
-        if let Some(checkout) = checkout {
-            let Some(index) = sidebar.discovery.entries.iter().position(|entry| {
-                matches!(&entry.checkout.path, orchbee_workbench_protocol::WorktreeEntryText::Utf8(path) if path == checkout.as_str())
-            }) else { return false; };
-            if !draft.choose_checkout(index) {
-                return false;
-            }
-        }
-        draft.sidebar = Some(Box::new(sidebar));
-        let Some(token) = self.advance_token() else {
-            return false;
-        };
-        draft.token = token;
-        self.phase = Phase::Draft(Box::new(draft));
-        self.requested = mode;
         self.visible = true;
         self.focus_revoked = false;
-        self.notice = WorktreeNotice::Preparing;
         self.presentation = PresentationPhase::Pending;
         self.presentation_notice = None;
         true
     }
-    /// Opens the Remove draft again over the plan Git refused, holding the decision it asks.
-    fn redraft_removal(&mut self, plan: &Plan, decision: removal::Decision) -> bool {
-        let mut draft = Draft::new(
-            plan.origin.clone(),
-            plan.source.clone(),
-            plan.discovery.clone(),
-            WorktreeMode::Remove,
-        );
-        draft.removal.clone_from(&plan.removal);
-        draft.sidebar.clone_from(&plan.sidebar);
-        draft.decision = decision;
-        let Some(token) = self.advance_token() else {
+    /// Shows `phase` in the surface that is open.
+    fn put(&mut self, subject: WorktreeSubject, phase: Phase) -> bool {
+        if self.advance_token().is_none() {
             return false;
-        };
-        draft.token = token;
-        self.phase = Phase::Draft(Box::new(draft));
+        }
+        self.phase = phase;
+        self.requested = subject;
+        self.submitted = None;
         self.notice = WorktreeNotice::Preparing;
         true
     }
-    /// The painted token and exact row authorize one Open, without arming a
-    /// replacement token for a selection that has never been drawn.
-    pub(crate) fn choose_and_confirm(
+    /// Opens the form of a new branch over what is in reach of `addressed`, another Workspace than
+    /// the one the person is in. Without a survey the form waits for its own read.
+    pub(crate) fn open_new_branch(
         &mut self,
-        token: WorktreeToken,
-        index: usize,
-        operation_id: WorkbenchRequestId,
-        origin: &Origin,
-        locale: crate::localization::Locale,
-    ) -> Option<Plan> {
-        if self.token() != Some(token)
-            || self.shown != Some(token)
-            || !self.presentation.interactive()
-        {
-            return None;
-        }
-        let Phase::Draft(draft) = &mut self.phase else {
-            return None;
-        };
-        if !draft.origin.unchanged(origin) || !draft.choose_checkout(index) {
-            return None;
-        }
-        self.confirm(token, operation_id, origin, locale)
-    }
-
-    pub(crate) fn scroll_choices(&mut self, token: WorktreeToken, up: bool, lines: usize) -> bool {
-        if self.token() != Some(token)
-            || self.shown != Some(token)
-            || !self.presentation.interactive()
-            || !self
-                .view()
-                .is_some_and(|view| view.stage() == WorktreeStage::Checkout)
-        {
+        snapshot: &Snapshot,
+        addressed: AddressedWorktreeSource,
+        survey: Option<Survey>,
+    ) -> bool {
+        if !self.takes_new() || !addressed.current(snapshot) {
             return false;
         }
-        self.edit(token, WorktreeEdit::ScrollChoices { up, lines })
+        match survey {
+            Some(survey) => {
+                let form = Form::new(survey, None, None, &self.ticked);
+                self.begin(form.subject(), Phase::Form(Box::new(form)))
+            }
+            None => self.begin(
+                WorktreeSubject::New { place: None },
+                Phase::Reading(Box::new(Reading {
+                    addressed,
+                    here: None,
+                    source: None,
+                    agent: None,
+                    around: Around::Unread,
+                })),
+            ),
+        }
+    }
+    /// Opens the form that gives the surveyed Workspace the worktree of one more repository.
+    pub(crate) fn open_addition(&mut self, snapshot: &Snapshot, survey: Survey) -> bool {
+        if !self.takes_new() || !survey.valid(snapshot) {
+            return false;
+        }
+        let Some(adds) = Addition::of(&survey) else {
+            return false;
+        };
+        let form = Form::new(survey, Some(adds), None, &self.ticked);
+        self.begin(form.subject(), Phase::Form(Box::new(form)))
+    }
+    /// Opens `row`, a branch chosen in the list; its first frame then sends the operation.
+    pub(crate) fn open_existing(
+        &mut self,
+        origin: Origin,
+        survey: &Survey,
+        row: &ExistingBranch,
+        operation_id: WorkbenchRequestId,
+    ) -> bool {
+        if !self.takes_new() || !survey.addressed.current(origin.cache.canonical_snapshot()) {
+            return false;
+        }
+        let Some(intent) =
+            form::geometry(&origin).and_then(|geometry| survey.opening(row, geometry))
+        else {
+            return false;
+        };
+        let plan = Plan {
+            operation_id,
+            origin,
+            addressed: survey.addressed.clone(),
+            intent,
+            subject: WorktreeSubject::Existing,
+            work: if row.on_disk {
+                WorktreeWork::Opening
+            } else {
+                WorktreeWork::Creating
+            },
+            removal: None,
+            new_defaults: Vec::new(),
+        };
+        let pending = WorktreeNotice::Pending(plan.work);
+        let begun = self.begin(
+            WorktreeSubject::Existing,
+            Phase::Starting(Box::new(Starting { plan, sent: false })),
+        );
+        self.notice = pending;
+        begun
+    }
+    /// The operation of a branch chosen in the list, once its surface is on screen.
+    pub(crate) fn take_unsent(&mut self) -> Option<Plan> {
+        if !self.focus_effect_allowed() {
+            return None;
+        }
+        match &mut self.phase {
+            Phase::Starting(starting) if !starting.sent => {
+                starting.sent = true;
+                Some(starting.plan.clone())
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn visible(&self) -> bool {
@@ -350,25 +468,14 @@ impl Launcher {
             && self.notice == WorktreeNotice::Opened
             && matches!(&self.phase, Phase::Result(operation)
                 if operation.focus_allowed && matches!(&operation.outcome,
-                    Some(WorkbenchWorktreeOutcome::Available { project_id, status, .. })
-                        if project_id == &operation.plan.project
-                            && matches!(status.as_ref(), WorktreeOperationStatus::Opened { .. })))
+                    Some(WorkbenchWorktreeOutcome::Available { status, .. })
+                        if matches!(status.as_ref(), WorktreeOperationStatus::Opened { .. })))
     }
     pub(crate) fn token(&self) -> Option<WorktreeToken> {
         self.visible.then_some(WorktreeToken(self.last_token))
     }
     pub(crate) fn accepts_input(&self, token: WorktreeToken) -> bool {
         self.token() == Some(token) && self.presentation.interactive() && self.input_frame_live
-    }
-    /// The menu already chose one exact checkout. Its complete source form
-    /// must still be painted before the choice can start an operation.
-    pub(crate) fn sidebar_open_ready(&self) -> bool {
-        self.visible
-            && self.shown == self.token()
-            && self.presentation.interactive()
-            && !self.focus_revoked
-            && matches!(&self.phase, Phase::Draft(draft)
-                if draft.sidebar.is_some() && draft.is_checkout())
     }
     fn focus_effect_allowed(&self) -> bool {
         self.visible
@@ -381,6 +488,14 @@ impl Launcher {
         self.shown = None;
         self.input_frame_live = false;
         Some(WorktreeToken(self.last_token))
+    }
+    /// The form or question changed under its drawn frame, so the next key waits for the frame that
+    /// shows it.
+    fn revise(&mut self) {
+        if self.advance_token().is_none() {
+            self.shown = None;
+            self.input_frame_live = false;
+        }
     }
     pub(crate) fn reopen(&mut self) -> bool {
         if matches!(self.phase, Phase::Idle) {
@@ -395,124 +510,256 @@ impl Launcher {
         self.presentation = PresentationPhase::Pending;
         true
     }
-    pub(crate) fn open(&mut self, mut preparation: Preparation) -> bool {
+    /// Starts the form of a new branch beside the focused Panel, whose folder is read first.
+    /// `survey` is what a menu found around its Workspace.
+    pub(crate) fn open(
+        &mut self,
+        mut preparation: Preparation,
+        survey: Option<Box<Survey>>,
+    ) -> bool {
         if !matches!(self.phase, Phase::Idle) {
             return self.reopen();
         }
-        let Some(token) = self.advance_token() else {
+        let Some(next) = self.last_token.checked_add(1) else {
             return false;
         };
-        preparation.token = token;
-        self.requested = preparation.mode;
-        self.visible = true;
-        self.input_frame_live = false;
-        self.notice = WorktreeNotice::Preparing;
-        self.focus_revoked = false;
-        self.presentation = PresentationPhase::Pending;
-        self.presentation_notice = None;
-        self.phase = Phase::Preparing(Box::new(preparation));
-        true
+        preparation.token = WorktreeToken(next);
+        self.begin(
+            WorktreeSubject::New { place: None },
+            Phase::Preparing(Box::new(preparation), survey),
+        )
     }
     pub(crate) fn preparation(&self) -> Option<&Preparation> {
         match &self.phase {
-            Phase::Preparing(p) => Some(p),
+            Phase::Preparing(p, _) => Some(p),
             _ => None,
         }
     }
+    /// What the Server's current-directory answer for the focused Panel named as the source.
     pub(crate) fn prepared(&mut self, p: &Preparation, source: Option<WorktreeSource>) -> bool {
         if self.preparation() != Some(p) {
             return false;
         }
-        let Some(source) = source else {
-            self.fail(WorktreeNotice::SourceUnavailable);
-            return true;
-        };
-        self.phase = Phase::Querying {
-            preparation: Box::new(p.clone()),
-            source,
-        };
-        true
-    }
-    pub(crate) fn query_input(&self) -> Option<(&Preparation, &WorktreeSource)> {
-        match &self.phase {
-            Phase::Querying {
-                preparation,
-                source,
-            } => Some((preparation, source)),
-            _ => None,
-        }
-    }
-    pub(crate) fn discovered(
-        &mut self,
-        token: WorktreeToken,
-        result: Result<Discovery, WorktreeNotice>,
-    ) -> bool {
-        let Phase::Querying {
-            preparation,
-            source,
-        } = &self.phase
+        let Phase::Preparing(preparation, known) = std::mem::replace(&mut self.phase, Phase::Idle)
         else {
             return false;
         };
-        if preparation.token != token {
-            return false;
-        }
-        let discovery = match result {
-            Ok(d) => d,
-            Err(n) => {
-                self.fail(n);
-                return true;
+        let origin = preparation.origin;
+        let addressed = match origin.cache.location() {
+            ClientContextLocation::Workspace { workspace_id, .. } => {
+                AddressedWorktreeSource::capture(origin.cache.canonical_snapshot(), workspace_id)
             }
+            _ => None,
         };
-        if !discovery.matches_source(&preparation.origin, source) {
-            self.fail(WorktreeNotice::SourceChanged);
-            return true;
-        }
-        let mut draft = Draft::new(
-            preparation.origin.clone(),
-            source.clone(),
-            discovery,
-            preparation.mode,
-        )
-        .starting(preparation.agent);
-        let Some(next) = self.advance_token() else {
+        let (Some(source), Some(addressed)) = (source, addressed) else {
             self.fail(WorktreeNotice::SourceUnavailable);
             return true;
         };
-        draft.token = next;
+        let here = match &source {
+            WorktreeSource::Workspace { .. } => addressed.own_directory(),
+            WorktreeSource::WorkspaceDirectory { path, .. }
+            | WorktreeSource::Directory { path } => Some(path),
+        }
+        .filter(|here| {
+            addressed
+                .stands_in()
+                .is_none_or(|row| !same_directory_spelling(here.as_str(), row.as_str()))
+        })
+        .cloned();
+        let agent = preparation.agent;
+        // The menu's answer stands for a Panel that is where its Workspace's row says.
+        if here.is_none()
+            && let Some(survey) = known
+            && survey.sets()
+            && survey.valid(origin.cache.canonical_snapshot())
+            && survey.addressed.workspace_id() == addressed.workspace_id()
+        {
+            return self.put_form(*survey, agent);
+        }
+        self.phase = Phase::Reading(Box::new(Reading {
+            addressed,
+            here,
+            source: Some(source),
+            agent,
+            around: Around::Unread,
+        }));
+        true
+    }
+    /// The form that waits for what is in reach of its Workspace.
+    pub(crate) fn survey_wanted(&self) -> Option<&Reading> {
+        match &self.phase {
+            Phase::Reading(reading) if matches!(reading.around, Around::Unread) => Some(reading),
+            _ => None,
+        }
+    }
+    /// What was found in reach of `source`, which the form waits for; where its Panel stands
+    /// elsewhere, that folder is read next.
+    pub(crate) fn surveyed(
+        &mut self,
+        source: &AddressedWorktreeSource,
+        result: Result<Survey, WorktreeNotice>,
+    ) -> bool {
+        let Phase::Reading(reading) = &mut self.phase else {
+            return false;
+        };
+        if !matches!(reading.around, Around::Unread) || !reading.addressed.stands_with(source) {
+            return false;
+        }
+        let agent = reading.agent;
+        match result {
+            Ok(survey) if reading.here.is_some() && survey.sets() => {
+                reading.around = Around::Found(Some(Box::new(survey)));
+            }
+            Err(WorktreeNotice::NotRepository) if reading.here.is_some() => {
+                reading.around = Around::Found(None);
+            }
+            Ok(survey) => {
+                self.phase = Phase::Idle;
+                if !self.put_form(survey, agent) {
+                    self.fail(WorktreeNotice::SourceUnavailable);
+                }
+            }
+            Err(notice) => {
+                self.phase = Phase::Idle;
+                self.fail(notice);
+            }
+        }
+        true
+    }
+    /// The form of a new branch takes the surface that waited for it.
+    fn put_form(&mut self, survey: Survey, agent: Option<&'static str>) -> bool {
+        let form = Form::new(survey, None, agent, &self.ticked);
+        self.put(form.subject(), Phase::Form(Box::new(form)))
+    }
+    /// The folder whose repositories the form waits for, the one its Panel stands in or one typed
+    /// into it, and the Workspace that the form starts from.
+    pub(crate) fn folder_wanted(
+        &self,
+    ) -> Option<(&AddressedWorktreeSource, &WorkbenchDirectoryPath)> {
+        match &self.phase {
+            Phase::Reading(reading) if matches!(reading.around, Around::Found(_)) => {
+                Some((&reading.addressed, reading.here.as_ref()?))
+            }
+            Phase::Form(form) => Some((&form.survey.addressed, form.folder_wanted()?)),
+            _ => None,
+        }
+    }
+    /// What the Server found in `folder`; `None` when it did not say.
+    pub(crate) fn settle_folder(
+        &mut self,
+        folder: &WorkbenchDirectoryPath,
+        found: Option<Vec<SurveyedRepository>>,
+    ) -> bool {
+        if self
+            .folder_wanted()
+            .is_none_or(|(_, wanted)| wanted != folder)
+        {
+            return false;
+        }
+        match &mut self.phase {
+            Phase::Reading(reading) => {
+                let Around::Found(around) = std::mem::replace(&mut reading.around, Around::Unread)
+                else {
+                    return false;
+                };
+                let (addressed, agent) = (reading.addressed.clone(), reading.agent);
+                self.phase = Phase::Idle;
+                let survey = found
+                    .ok_or(WorktreeNotice::ListingUnavailable)
+                    .and_then(|found| {
+                        Survey::beside(
+                            addressed,
+                            folder.clone(),
+                            found,
+                            around.map(|around| *around),
+                        )
+                        .ok_or(WorktreeNotice::NotRepository)
+                    });
+                match survey {
+                    Ok(survey) => {
+                        if !self.put_form(survey, agent) {
+                            self.fail(WorktreeNotice::SourceUnavailable);
+                        }
+                    }
+                    Err(notice) => self.fail(notice),
+                }
+            }
+            Phase::Form(form) => {
+                form.settle_folder(folder, found);
+                self.revise();
+            }
+            _ => return false,
+        }
+        true
+    }
+    /// The folder that those typed into the form start from.
+    pub(crate) fn form_folder(&self) -> Option<&WorkbenchDirectoryPath> {
+        match &self.phase {
+            Phase::Form(form) => Some(form.survey.here()),
+            _ => None,
+        }
+    }
+    /// `enter`, or a press on the primary button, where the control with the keys takes it: the
+    /// folder that the form asks for is looked up, and the link asks for it. False where it
+    /// submits.
+    pub(crate) fn activate_control(
+        &mut self,
+        token: WorktreeToken,
+        folders: &TypedFolders,
+        enter: bool,
+    ) -> bool {
+        if !self.accepts_input(token) {
+            return false;
+        }
+        let Phase::Form(form) = &mut self.phase else {
+            return false;
+        };
+        if !form.activate(folders, enter) {
+            return false;
+        }
+        self.revise();
+        true
+    }
+    /// `Esc` in a field that opened inside the form, which gives up that field alone; false where the
+    /// keys are in none.
+    pub(crate) fn leave_field(&mut self, token: WorktreeToken) -> bool {
+        if self.token() != Some(token) {
+            return false;
+        }
+        let Phase::Form(form) = &mut self.phase else {
+            return false;
+        };
+        if !form.leave_field() {
+            return false;
+        }
         self.notice = WorktreeNotice::Preparing;
-        self.phase = Phase::Draft(Box::new(draft));
+        self.revise();
         true
     }
     pub(crate) fn edit(&mut self, token: WorktreeToken, edit: WorktreeEdit<'_>) -> bool {
         if !self.accepts_input(token) {
             return false;
         }
-        let choice_stage = matches!(&self.phase, Phase::Draft(draft) if draft.is_checkout());
-        let remove_stage =
-            matches!(&self.phase, Phase::Draft(draft) if draft.stage() == WorktreeStage::Remove);
-        // Moving the keys must be drawn before Enter acts on where they went.
-        let revokes_input_frame = matches!(
-            &edit,
-            WorktreeEdit::NextField
-                | WorktreeEdit::Field(_)
-                | WorktreeEdit::Previous
-                | WorktreeEdit::Next
-                | WorktreeEdit::ScrollChoices { .. }
-        ) || choice_stage
-            && matches!(
-                &edit,
-                WorktreeEdit::Left | WorktreeEdit::Right | WorktreeEdit::Home | WorktreeEdit::End
-            )
-            || remove_stage && matches!(&edit, WorktreeEdit::Left | WorktreeEdit::Right);
-        if matches!(edit, WorktreeEdit::Completeness(false)) {
-            self.shown = None;
-        }
-        let boxed = !self.box_cut && self.new_default().is_some();
-        let Phase::Draft(draft) = &mut self.phase else {
-            return false;
+        let boxed = self.boxed();
+        let (result, moved) = match &mut self.phase {
+            Phase::Form(form) => {
+                // Text whose end is still to come is not what the frame shows.
+                if matches!(edit, WorktreeEdit::Completeness(false)) {
+                    self.shown = None;
+                }
+                let before = form.focus();
+                let result = form.edit(edit, boxed);
+                let moved = form.focus() != before;
+                (result, moved)
+            }
+            Phase::Question(question) => {
+                let before = question.focus();
+                let changed = question.edit(edit);
+                (Ok(changed), question.focus() != before)
+            }
+            _ => return false,
         };
-        let changed = match draft.edit(edit, boxed) {
+        let changed = match result {
             Ok(changed) => changed,
             Err(n) => {
                 self.notice = n;
@@ -522,23 +769,40 @@ impl Launcher {
         };
         if changed {
             self.notice = WorktreeNotice::Preparing;
-            let retain_input_frame = self.input_frame_live && !revokes_input_frame;
-            if let Some(next) = self.advance_token() {
-                if let Phase::Draft(draft) = &mut self.phase {
-                    draft.token = next;
-                    self.input_frame_live = retain_input_frame;
-                }
-            } else {
-                // A changed draft can never retain a submit proof when its
-                // revision token cannot advance.
-                self.shown = None;
-                self.input_frame_live = false;
-            }
-            if revokes_input_frame {
-                self.input_frame_live = false;
-            }
+            // Moving the keys must be drawn before Enter acts on where they went.
+            let retain_input_frame = self.input_frame_live && !moved;
+            self.revise();
+            self.input_frame_live = retain_input_frame;
         }
         true
+    }
+    /// The wheel moved `lines` lines over the repositories of the form or the worktrees of the
+    /// question; false at the list's end.
+    pub(crate) fn scroll(&mut self, token: WorktreeToken, up: bool, lines: usize) -> bool {
+        /// About the lines that the question has on one worktree.
+        const PART: usize = 3;
+        if !self.accepts_input(token) {
+            return false;
+        }
+        let (scrolled, moved) = match &mut self.phase {
+            Phase::Form(form) => {
+                let before = form.focus();
+                let steps = (0..lines).take_while(|_| form.scroll(up)).count();
+                (steps > 0, form.focus() != before)
+            }
+            Phase::Question(question) => {
+                let before = question.focus();
+                let parts = lines.div_ceil(PART);
+                let steps = (0..parts).take_while(|_| question.scroll(up)).count();
+                (steps > 0, question.focus() != before)
+            }
+            _ => return false,
+        };
+        if scrolled {
+            self.revise();
+            self.input_frame_live = !moved;
+        }
+        scrolled
     }
     pub(crate) fn draw(&mut self, token: Option<WorktreeToken>) {
         self.shown = token.filter(|token| self.token() == Some(*token));
@@ -559,14 +823,17 @@ impl Launcher {
         self.shown = None;
         self.input_frame_live = false;
         let settlement = self.presentation.geometry_blocked();
-        let accepted = matches!(
-            &self.phase,
-            Phase::Starting(_)
-                | Phase::Observing(_)
-                | Phase::Result(_)
-                | Phase::Confirm(..)
-                | Phase::Resuming(_)
-        );
+        let accepted = match &self.phase {
+            Phase::Starting(starting) => starting.sent,
+            Phase::Observing(_) | Phase::Result(_) | Phase::Confirm(..) | Phase::Resuming(_) => {
+                true
+            }
+            Phase::Idle
+            | Phase::Preparing(..)
+            | Phase::Reading(_)
+            | Phase::Form(_)
+            | Phase::Question(_) => false,
+        };
         if accepted {
             self.suppress_focus();
         }
@@ -587,12 +854,103 @@ impl Launcher {
         self.shown = None;
         self.input_frame_live = false;
     }
+    /// Enter moves the keys to the first control whose value keeps the form from being submitted.
+    pub(crate) fn correct(&mut self, token: WorktreeToken) -> bool {
+        if !self.accepts_input(token) {
+            return false;
+        }
+        let Phase::Form(form) = &mut self.phase else {
+            return false;
+        };
+        if form.first_invalid().is_none() {
+            return false;
+        }
+        if form.correct() {
+            self.revise();
+        }
+        true
+    }
+    /// What the painted form or question asks for, from `origin`, the Client's view as it is at
+    /// this moment.
     pub(crate) fn confirm(
         &mut self,
         token: WorktreeToken,
         operation_id: WorkbenchRequestId,
         origin: &Origin,
-        locale: crate::localization::Locale,
+    ) -> Option<Confirmed> {
+        if self.token() != Some(token)
+            || self.shown != Some(token)
+            || !self.presentation.interactive()
+        {
+            return None;
+        }
+        let plan = match &self.phase {
+            Phase::Question(question) => question.plan(operation_id, origin.clone()),
+            Phase::Form(form) => {
+                let submission =
+                    form.submission(origin, |root, branch| self.destination(root, branch));
+                let (intent, work) = match submission {
+                    Some(Submission::Enter(workspace)) => {
+                        self.dismiss();
+                        return Some(Confirmed::Enter(workspace));
+                    }
+                    Some(Submission::Start(intent, work)) => (intent, work),
+                    None => {
+                        self.notice = WorktreeNotice::InvalidInput;
+                        return None;
+                    }
+                };
+                Plan {
+                    operation_id,
+                    origin: origin.clone(),
+                    addressed: form.survey.addressed.clone(),
+                    subject: form.subject(),
+                    work,
+                    removal: None,
+                    new_defaults: if form.keeps_bases() {
+                        self.new_defaults()
+                    } else {
+                        Vec::new()
+                    },
+                    intent,
+                }
+            }
+            _ => return None,
+        };
+        if plan.origin.cache.session_id() != plan.addressed.cache.session_id()
+            || !plan.still_stands(origin.cache.canonical_snapshot())
+        {
+            self.fail(WorktreeNotice::SourceChanged);
+            return None;
+        }
+        // Git would fail only after the Workspace closed, so nothing is submitted.
+        if let (Some(removal), Some(client)) = (&plan.removal, &self.client_directory)
+            && directory_spelling_within(client, removal.path.as_str())
+        {
+            self.fail(WorktreeNotice::ClientInCheckout);
+            return None;
+        }
+        // Keep the current frame proof only as automatic-entry eligibility for
+        // this accepted operation; the next draw receipt may revoke it.
+        self.notice = WorktreeNotice::Pending(plan.work);
+        let starting = Phase::Starting(Box::new(Starting {
+            plan: plan.clone(),
+            sent: true,
+        }));
+        if let Phase::Form(form) = std::mem::replace(&mut self.phase, starting) {
+            if let Some(group) = form.ticked() {
+                self.ticked.keep(group);
+            }
+            self.submitted = Some(form);
+        }
+        Some(Confirmed::Start(plan))
+    }
+    /// Opens the worktree that has the branch a create just asked for, which its result offers.
+    pub(crate) fn open_checked_out(
+        &mut self,
+        token: WorktreeToken,
+        operation_id: WorkbenchRequestId,
+        origin: &Origin,
     ) -> Option<Plan> {
         if self.token() != Some(token)
             || self.shown != Some(token)
@@ -600,64 +958,51 @@ impl Launcher {
         {
             return None;
         }
-        let new_default = self
-            .new_default()
-            .filter(|_| matches!(&self.phase, Phase::Draft(draft) if draft.keeps_base()));
-        let Phase::Draft(draft) = &mut self.phase else {
+        let Phase::Result(op) = &self.phase else {
             return None;
         };
-        if !draft.origin.unchanged(origin) {
-            self.fail(WorktreeNotice::SourceChanged);
-            return None;
-        }
-        if draft.removal.is_some()
-            && draft.sidebar.as_ref().is_none_or(|source| {
-                !source.valid(origin.cache.canonical_snapshot())
-                    || Removal::capture(source) != draft.removal
-            })
-        {
-            self.fail(WorktreeNotice::SourceChanged);
-            return None;
-        }
-        // Git would fail only after the Workspace closed, so nothing is submitted.
-        if let (Some(removal), Some(client)) = (&draft.removal, &self.client_directory)
-            && directory_spelling_within(client, removal.path.as_str())
-        {
-            self.fail(WorktreeNotice::ClientInCheckout);
-            return None;
-        }
-        let folder = match &self.placement {
-            Some(Placement::Folder(folder)) => Some(folder),
-            _ => None,
+        let path = op.checked_out()?.clone();
+        let plan = Plan {
+            operation_id,
+            origin: origin.clone(),
+            addressed: op.plan.addressed.clone(),
+            intent: WorktreeIntent::Open {
+                source: WorktreeSource::WorkspaceDirectory {
+                    workspace_id: op.plan.addressed.workspace_id().clone(),
+                    path: path.clone(),
+                },
+                selector: WorktreeSelector::Path { path },
+                label: None,
+                geometry: form::geometry(origin)?,
+                trust_repository: false,
+            },
+            subject: WorktreeSubject::Existing,
+            work: WorktreeWork::Opening,
+            removal: None,
+            new_defaults: Vec::new(),
         };
-        let Some(mut plan) = draft.plan(operation_id, folder) else {
-            self.notice = WorktreeNotice::InvalidInput;
-            return None;
-        };
-        plan.new_default = new_default;
-        // A create whose Branch was left blank takes a generated branch, so its Workspace takes
-        // the first unused short name (Worktree 1, Worktree 2, …) instead of that branch.
-        if let WorktreeIntent::Create {
-            branch: None,
-            label,
-            ..
-        } = &mut plan.intent
-        {
-            let workspaces = &origin.cache.canonical_snapshot().navigation.workspaces;
-            let generated = (1..=workspaces.len() + 1)
-                .map(|ordinal| locale.worktree_default_workspace(ordinal))
-                .find(|candidate| {
-                    workspaces
-                        .iter()
-                        .all(|workspace| workspace.label != *candidate)
-                })?;
-            *label = Some(orchbee_workbench_protocol::WorkbenchLabel::parse(&generated).ok()?);
-        }
-        // Keep the current frame proof only as automatic-entry eligibility for
-        // this accepted operation; the next draw receipt may revoke it.
-        self.notice = WorktreeNotice::Pending;
-        self.phase = Phase::Starting(Box::new(plan.clone()));
+        self.notice = WorktreeNotice::Pending(plan.work);
+        self.phase = Phase::Starting(Box::new(Starting {
+            plan: plan.clone(),
+            sent: true,
+        }));
         Some(plan)
+    }
+    /// The folder that this Client gives a create of one repository, on a Server that leaves that
+    /// to its Clients.
+    fn destination(
+        &self,
+        root: &WorkbenchDirectoryPath,
+        branch: &str,
+    ) -> Option<Option<WorkbenchDirectoryPath>> {
+        match &self.placement {
+            Some(Placement::Folder(folder)) => {
+                crate::worktree_destination::destination(folder, root, branch)
+                    .ok()
+                    .map(Some)
+            }
+            _ => Some(None),
+        }
     }
     pub(crate) fn start_settled(
         &mut self,
@@ -665,19 +1010,13 @@ impl Launcher {
         result: Result<WorkbenchWorktreeOutcome, bool>,
     ) -> bool {
         let focus_allowed = self.focus_effect_allowed();
-        let Phase::Starting(plan) = &self.phase else {
+        let Phase::Starting(starting) = &self.phase else {
             return false;
         };
-        if &plan.operation_id != operation {
+        if &starting.plan.operation_id != operation {
             return false;
         }
-        let plan = plan.as_ref().clone();
-        let op = Operation {
-            plan,
-            outcome: None,
-            focus_allowed,
-            attempt: 1,
-        };
+        let op = Operation::begun(starting.plan.clone(), focus_allowed);
         self.phase = Phase::Observing(Box::new(op));
         self.observed(operation, result)
     }
@@ -692,15 +1031,6 @@ impl Launcher {
     }
     pub(crate) fn pending(&self) -> bool {
         matches!(self.phase, Phase::Observing(_))
-    }
-    /// How many of the checkout's files the running operation has written or deleted, once the
-    /// Server counts them.
-    pub(crate) fn files(&self) -> Option<(WorktreeMode, WorktreeFileCount)> {
-        let Phase::Observing(op) = &self.phase else {
-            return None;
-        };
-        let files = op.running()?.files.filter(|files| files.total > 0)?;
-        Some((intent_mode(&op.plan.intent), files))
     }
     pub(crate) fn begin_read(&mut self) -> Option<Plan> {
         if let Phase::Result(op) = &self.phase {
@@ -718,7 +1048,7 @@ impl Launcher {
             let operation = op.plan.operation_id.clone();
             return self.resume_settled(&operation, Err(true));
         }
-        if matches!(self.phase, Phase::Starting(_)) {
+        if matches!(&self.phase, Phase::Starting(starting) if starting.sent) {
             self.fail(WorktreeNotice::Unknown);
             return true;
         }
@@ -744,7 +1074,8 @@ impl Launcher {
         match result {
             // One read without an answer says nothing about an operation that runs; the window
             // it is observed in decides how long that may go on.
-            Err(true) if self.notice == WorktreeNotice::Pending && op.running().is_some() => {}
+            Err(true)
+                if matches!(self.notice, WorktreeNotice::Pending(_)) && op.running().is_some() => {}
             Err(submitted) => {
                 self.notice = if submitted {
                     WorktreeNotice::Unknown
@@ -757,49 +1088,26 @@ impl Launcher {
             }
             Ok(outcome) => {
                 if let WorkbenchWorktreeOutcome::Available {
-                    project_id,
-                    attempt,
-                    status,
+                    attempt, status, ..
                 } = &outcome
                 {
-                    if project_id != &op.plan.project
-                        || (op.plan.removal.is_some() && *attempt != op.attempt)
-                    {
+                    if op.plan.removal.is_some() && *attempt != op.attempt {
                         self.notice = WorktreeNotice::Unknown;
                         return true;
                     }
                     match status.as_ref() {
                         WorktreeOperationStatus::Pending { .. } => {
-                            self.notice = WorktreeNotice::Pending
+                            self.notice = WorktreeNotice::Pending(op.plan.work);
                         }
-                        WorktreeOperationStatus::Opened { checkout, .. } => {
+                        // The Server and its Worker own where the worktrees are; their correlated
+                        // receipt is canonical.
+                        WorktreeOperationStatus::Opened { .. } => {
                             terminal = true;
                             op.focus_allowed &= focus_effect_allowed;
-                            let path_matches = match &op.plan.intent {
-                                WorktreeIntent::Remove { .. } => false,
-                                WorktreeIntent::Open {
-                                    selector:
-                                        orchbee_workbench_protocol::WorktreeSelector::Path { path },
-                                    ..
-                                } => same_directory_spelling(path.as_str(), checkout.path.as_str()),
-                                // The Server/Worker owns Create destination identity. Its correlated
-                                // receipt is canonical; the configured operand preserves spelling.
-                                _ => true,
-                            };
-                            self.notice = if checkout.repository_root
-                                == op.plan.discovery.source.repository_root
-                                && checkout.common_directory
-                                    == op.plan.discovery.source.common_directory
-                                && path_matches
-                            {
-                                if op.focus_allowed {
-                                    WorktreeNotice::Opened
-                                } else {
-                                    WorktreeNotice::EntryDeferred
-                                }
+                            self.notice = if op.focus_allowed {
+                                WorktreeNotice::Opened
                             } else {
-                                op.focus_allowed = false;
-                                WorktreeNotice::SourceChanged
+                                WorktreeNotice::EntryDeferred
                             };
                         }
                         WorktreeOperationStatus::Removed {
@@ -817,6 +1125,11 @@ impl Launcher {
                             } else {
                                 WorktreeNotice::SourceChanged
                             };
+                        }
+                        WorktreeOperationStatus::Deleted { .. } => {
+                            terminal = true;
+                            op.focus_allowed = false;
+                            self.notice = WorktreeNotice::Removed;
                         }
                         WorktreeOperationStatus::Failed { .. } => {
                             terminal = true;
@@ -851,8 +1164,45 @@ impl Launcher {
                 return false;
             };
             self.phase = Phase::Result(op);
+            self.return_to_form();
+            // What a result offers to open waits for the frame that says so.
+            if self
+                .operation()
+                .is_some_and(|op| op.checked_out().is_some())
+            {
+                self.shown = None;
+            }
         }
         true
+    }
+    /// Gives the open form back with what was typed where the Server refused it and nothing was
+    /// made; the form then says why. A branch that is checked out keeps its result, which offers to
+    /// open it.
+    fn return_to_form(&mut self) {
+        let Some(mut form) = self.submitted.take() else {
+            return;
+        };
+        let Phase::Result(op) = &self.phase else {
+            return;
+        };
+        let Some((reason, progress)) = op.failed().filter(|(reason, progress)| match reason {
+            WorktreeOperationFailure::FolderTaken { .. } => true,
+            WorktreeOperationFailure::Git { .. } => progress.git_effect == WorktreeGitEffect::None,
+            _ => false,
+        }) else {
+            return;
+        };
+        if !self.visible {
+            return;
+        }
+        form.refused = Some(Refused {
+            reason: reason.clone(),
+            repository: progress.repository.clone(),
+            opening: op.plan.work == WorktreeWork::Opening,
+        });
+        self.phase = Phase::Form(form);
+        self.notice = WorktreeNotice::Preparing;
+        self.revise();
     }
     pub(crate) fn suppress_focus(&mut self) {
         self.focus_revoked = true;
@@ -868,17 +1218,17 @@ impl Launcher {
         self.known = Some(self.notice);
         self.shown = None;
         self.input_frame_live = false;
-        match self.phase {
-            Phase::Preparing(_) | Phase::Querying { .. } | Phase::Draft(_) => {
-                self.phase = Phase::Idle
+        match &self.phase {
+            Phase::Preparing(..) | Phase::Reading(_) | Phase::Form(_) | Phase::Question(_) => {
+                self.phase = Phase::Idle;
             }
-            Phase::Result(_) => {}
-            Phase::Idle => {}
+            Phase::Starting(starting) if !starting.sent => self.phase = Phase::Idle,
+            Phase::Result(_) | Phase::Idle => {}
             _ => self.suppress_focus(),
         }
     }
     pub(crate) fn forget_terminal(&mut self) {
-        if matches!(self.phase, Phase::Result(_)) || matches!(self.phase, Phase::Idle) {
+        if matches!(self.phase, Phase::Result(_) | Phase::Idle) {
             self.phase = Phase::Idle;
             self.visible = false;
         }
@@ -891,12 +1241,9 @@ impl Launcher {
         self.shown = None;
         self.input_frame_live = false;
         let operation = match &self.phase {
-            Phase::Starting(plan) => Some(Operation {
-                plan: plan.as_ref().clone(),
-                outcome: None,
-                focus_allowed: false,
-                attempt: 1,
-            }),
+            Phase::Starting(starting) if starting.sent => {
+                Some(Operation::begun(starting.plan.clone(), false))
+            }
             Phase::Observing(op)
             | Phase::Result(op)
             | Phase::Confirm(op, _)
@@ -915,7 +1262,7 @@ impl Launcher {
         !self.visible
             && self.operation().is_some()
             && match self.notice {
-                N::Pending => true,
+                N::Pending(_) => true,
                 N::Failed
                 | N::NotSubmitted
                 | N::PageUnsaved
@@ -931,60 +1278,43 @@ impl Launcher {
             self.known = Some(self.notice);
         }
     }
-    /// `Preparing` also marks a quiet draft; it is stated only while the source is being read.
+    /// `Preparing` also marks a quiet form; it is stated only while its source is being read.
     pub(crate) fn stated_notice(&self) -> Option<WorktreeNotice> {
         (self.notice != WorktreeNotice::Preparing
-            || matches!(self.phase, Phase::Preparing(_) | Phase::Querying { .. }))
+            || matches!(self.phase, Phase::Preparing(..) | Phase::Reading(_)))
         .then_some(self.notice)
     }
-    fn new_default(&self) -> Option<RepositoryDefault> {
-        WorktreeView { launcher: self }.new_default()
+    /// What the bases typed into the form would change for their repositories, which its box offers
+    /// to keep.
+    fn new_defaults(&self) -> Vec<RepositoryDefault> {
+        WorktreeView { launcher: self }.new_defaults()
+    }
+    /// Whether the form shows that box, which takes the keys and presses only then.
+    fn boxed(&self) -> bool {
+        !self.box_cut && !self.new_defaults().is_empty()
     }
     pub(crate) fn view(&self) -> Option<WorktreeView<'_>> {
         self.visible.then_some(WorktreeView { launcher: self })
     }
-    pub(crate) fn failure(&self) -> Option<&orchbee_workbench_protocol::WorktreeOperationFailure> {
-        if let Some(WorkbenchWorktreeOutcome::Available { status, .. }) =
-            self.operation().and_then(|operation| operation.outcome.as_ref())
-            && let WorktreeOperationStatus::Failed { progress, .. } = status.as_ref()
-            && let Some(reason @ orchbee_workbench_protocol::WorktreeOperationFailure::LaunchRequestTooLarge {}) =
-                progress.restoration.as_ref().and_then(|receipt| receipt.failure.as_ref())
+    /// Why the last operation failed.
+    pub(crate) fn failure(&self) -> Option<&WorktreeOperationFailure> {
+        let (reason, progress) = self.operation()?.failed()?;
+        match progress
+            .restoration
+            .as_ref()
+            .and_then(|receipt| receipt.failure.as_ref())
         {
-            return Some(reason);
+            Some(shells @ WorktreeOperationFailure::LaunchRequestTooLarge {}) => Some(shells),
+            _ => Some(reason),
         }
-        WorktreeView { launcher: self }.removal_failure()
     }
 }
-impl Discovery {
-    fn matches_source(&self, origin: &Origin, source: &WorktreeSource) -> bool {
-        if self.entries.is_empty() {
-            return false;
-        }
-        match source {
-            WorktreeSource::Workspace { workspace_id } => {
-                self.source.workspace_id.as_ref() == Some(workspace_id)
-                    && origin.cache.directory().is_some_and(|d| {
-                        d.path == self.source.requested_path && d.worker_id == self.worker
-                    })
-            }
-            // Git ran where the Server said the Workspace's first terminal stands, on the Worker
-            // that holds the Workspace's own directory when it has one, as the Server requires.
-            WorktreeSource::WorkspaceDirectory { workspace_id, path } => {
-                path == &self.source.requested_path
-                    && self.source.workspace_id.as_ref() == Some(workspace_id)
-                    && matches!(origin.cache.location(), ClientContextLocation::Workspace { workspace_id: expected, .. } if expected == workspace_id)
-                    && origin
-                        .cache
-                        .directory()
-                        .is_none_or(|d| d.worker_id == self.worker)
-            }
-            WorktreeSource::Directory { path } => {
-                path == &self.source.requested_path
-                    && self.source.workspace_id.is_none()
-                    && origin
-                        .primary_binding()
-                        .is_some_and(|binding| binding.worker_id() == &self.worker)
-            }
+impl Operation {
+    /// The worktree that has the branch this create asked for, where that stopped it.
+    fn checked_out(&self) -> Option<&WorkbenchDirectoryPath> {
+        match self.failed()?.0 {
+            WorktreeOperationFailure::BranchCheckedOut { path } => Some(path),
+            _ => None,
         }
     }
 }

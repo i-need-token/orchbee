@@ -480,10 +480,10 @@ impl Row {
                 .setting(F::LaunchProfiles, C::Catalog, E::NewDefaultLaunch)
                 .applies(NEW_TERMINALS),
             // The page shows an example in place of this line; search still finds it.
-            Self::WorktreePath => row("Worktree location", "工作树位置")
+            Self::WorktreePath => row("Worktree location", "Worktree 位置")
                 .described(
                     "Where a new worktree goes; {repo} and {branch} fill in.",
-                    "新工作树的位置，{repo} 和 {branch} 会被替换。",
+                    "新 worktree 的位置，{repo} 和 {branch} 会被替换。",
                 )
                 .key("worktrees.path", KeyControl::Text),
             Self::WorktreeBase => row("Default base", "默认起点")

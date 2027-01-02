@@ -45,6 +45,7 @@ impl Ignoring {
             expected_common_directory: self.checkout.common_directory().clone(),
             force,
             delete_branch: None,
+            with_holder: false,
         }
     }
 
@@ -54,6 +55,7 @@ impl Ignoring {
             &Completion::Removed {
                 path: self.checkout.path().clone(),
                 branch: None,
+                holder_kept: false,
             }
         );
         assert!(!self.folder.exists() && !self.records.exists());
@@ -344,4 +346,31 @@ fn an_entry_in_use_ends_a_removal_before_it_deletes_anything() {
         assert!(work.folder.join("target/debug/0").is_file());
     }
     work.assert_removed(&work.remove(false));
+}
+
+#[test]
+fn the_folder_that_held_the_last_worktree_goes_with_it_unless_something_is_in_it() {
+    let fixture = Fixture::new();
+    fs::create_dir(fixture.root.join("set")).unwrap();
+    let remove = |checkout: &WorktreeCheckout| WorktreeMutation::Remove {
+        path: checkout.path().clone(),
+        expected_common_directory: checkout.common_directory().clone(),
+        force: false,
+        delete_branch: None,
+        with_holder: true,
+    };
+    let (web, api) = (
+        fixture.create("set/web", "web", "HEAD"),
+        fixture.create("set/api", "api", "HEAD"),
+    );
+    let holder_kept = |completion| match completion {
+        Completion::Removed { holder_kept, .. } => holder_kept,
+        other => panic!("{other:?}"),
+    };
+    assert!(holder_kept(fixture.execute(remove(&web))));
+    assert!(fixture.root.join("set/api/seed.txt").is_file());
+    fs::write(fixture.root.join("set/.DS_Store"), b"").unwrap();
+    assert!(!holder_kept(fixture.execute(remove(&api))));
+    assert!(!fixture.root.join("set").exists());
+    assert!(fixture.root.join("repo/seed.txt").is_file());
 }

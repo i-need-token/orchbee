@@ -428,10 +428,17 @@ fn action_availability(
     {
         return ActionAvailability::Disabled(MenuUnavailable::WorkspaceRequired);
     }
-    // Worktrees ▸ needs the same host effect as the global Open Worktree…, and the Agent rows and
-    // the submenus of them the same as Start Agent….
+    // A row that the keys do not have needs the same host effect as the one it stands beside: about
+    // branches as Open Existing Branch ▸, another Workspace as the one in the same folder, and the
+    // Agent rows and the submenus of them as Start Agent….
     let effect = match action {
-        MenuAction::WorkspaceWorktrees => MenuAction::OpenWorktree.client_action(),
+        MenuAction::OpenBranch(_)
+        | MenuAction::BranchesNote(_)
+        | MenuAction::AddRepository
+        | MenuAction::RemoveWorktree => MenuAction::OpenWorktree.client_action(),
+        MenuAction::WorkspaceFolders
+        | MenuAction::WorkspaceInFolder(_)
+        | MenuAction::WorkspaceAtHome => MenuAction::QuickWorkspace.client_action(),
         MenuAction::StartAgentInTab(_)
         | MenuAction::StartAgentInChild(_)
         | MenuAction::MoreAgents
@@ -711,18 +718,22 @@ fn action_availability(
             (!available).then_some(MenuUnavailable::OperationBusy),
         );
     }
-    if matches!(target, Target::Project { .. }) && action == MenuAction::WorkspaceCreation {
-        // The submenu reports each choice's own availability.
-        return ActionAvailability::Enabled;
-    }
+    let level = matches!(target, Target::Workspace { .. } | Target::Project { .. });
+    // A submenu reports each choice's own availability, and a note in it has none.
     if matches!(
         action,
-        MenuAction::OpenWorktreeAt(_)
-            | MenuAction::NewWorktree
-            | MenuAction::RemoveWorktree
-            | MenuAction::WorkspaceWorktrees
-    ) && matches!(target, Target::Workspace { .. } | Target::Project { .. })
+        MenuAction::WorkspaceFolders | MenuAction::BranchesNote(_)
+    ) || (level && action == MenuAction::OpenWorktree)
     {
+        return ActionAvailability::Enabled;
+    }
+    if matches!(&action, MenuAction::OpenBranch(branch)
+        if matches!(branch.opens, crate::existing_branch::Opens::Workspace(_)))
+    {
+        return ActionAvailability::Enabled;
+    }
+    // The global menu's row is the key's, which says itself why it cannot run.
+    if sidebar::worktree_row(&action) && (level || matches!(action, MenuAction::OpenBranch(_))) {
         return ActionAvailability::from_disabled_reason(
             state
                 .and_then(WorkbenchClientState::worktree_origin)
@@ -770,15 +781,18 @@ fn setup_row(target: &Target, action: &MenuAction) -> bool {
         action,
         MenuAction::WorkspaceAtDirectory
             | MenuAction::WorkspaceInFolder(_)
+            | MenuAction::WorkspaceAtHome
             | MenuAction::WorkspaceProjects
             | MenuAction::CreateWorkspaceProject
             | MenuAction::LeaveWorkspaceProject
             | MenuAction::JoinWorkspaceProject(_)
-    ) || (matches!(target, Target::Project { .. })
-        && matches!(
-            action,
-            MenuAction::QuickWorkspace | MenuAction::RenameProject | MenuAction::DeleteProject
-        ))
+    ) || (matches!(target, Target::Project { .. } | Target::Workspace { .. })
+        && *action == MenuAction::QuickWorkspace)
+        || (matches!(target, Target::Project { .. })
+            && matches!(
+                action,
+                MenuAction::RenameProject | MenuAction::DeleteProject
+            ))
 }
 
 /// Change machine and the rows of its list, which act on their level wherever it stands.
@@ -817,7 +831,7 @@ fn intent_availability(
     );
     if availability.is_enabled() {
         ActionAvailability::from_disabled_reason(
-            sidebar::unavailable(intent.entry(), discovery, &action)
+            sidebar::unavailable(intent, discovery, &action)
                 .or_else(|| machines::unavailable(intent, &action))
                 .or_else(|| super::content_moves::unavailable(intent.entry(), state, &action))
                 .or_else(|| super::area_moves::unavailable(intent.entry(), state, &action)),
@@ -1057,10 +1071,8 @@ impl WorkbenchClientUi {
             },
             target => target,
         };
-        let creation_only = matches!(
-            target,
-            MenuTarget::Create(_) | MenuTarget::CreationWorktrees(_)
-        );
+        // These two name the global menu or a Project as what they act on.
+        let starts_work = matches!(target, MenuTarget::Create(_) | MenuTarget::Branches(_));
         let entry = target.clone();
         let tab_creation = matches!(target, MenuTarget::TabCreate(_));
         // More Agents ▸ opens where the menu it belongs to does.
@@ -1161,10 +1173,10 @@ impl WorkbenchClientUi {
             return false;
         }
         let target = match target {
-            MenuTarget::WorkspaceCreation(project)
+            MenuTarget::WorkspaceFolders(project)
             | MenuTarget::Create(Some(project))
-            | MenuTarget::CreationWorktrees(Some(project)) => MenuTarget::Project(project),
-            MenuTarget::Create(None) | MenuTarget::CreationWorktrees(None) => MenuTarget::Global,
+            | MenuTarget::Branches(Some(project)) => MenuTarget::Project(project),
+            MenuTarget::Create(None) | MenuTarget::Branches(None) => MenuTarget::Global,
             MenuTarget::TabCreate(_)
             | MenuTarget::TabProfiles(_)
             | MenuTarget::ChildProfiles(_)
@@ -1185,7 +1197,7 @@ impl WorkbenchClientUi {
             target => target,
         };
         let live = self.menu_carrier_live();
-        if creation_only && !live {
+        if starts_work && !live {
             return false;
         }
         // Fixed now: a lookup result that arrives while the menu is open changes no row.
@@ -1337,7 +1349,7 @@ impl WorkbenchClientUi {
             }
             MenuTarget::Workspace(location)
             | MenuTarget::WorkspaceProjects(location)
-            | MenuTarget::WorkspaceWorktrees(location)
+            | MenuTarget::WorkspaceBranches(location)
             | MenuTarget::WorkspaceAgents(location) => {
                 if !live {
                     return false;
@@ -1417,8 +1429,8 @@ impl WorkbenchClientUi {
             | MenuTarget::AreaMenu(_)
             | MenuTarget::ProcessesRow(_)
             | MenuTarget::UsagePage(_)
-            | MenuTarget::WorkspaceCreation(_)
-            | MenuTarget::CreationWorktrees(_)
+            | MenuTarget::WorkspaceFolders(_)
+            | MenuTarget::Branches(_)
             | MenuTarget::Machines(_)
             | MenuTarget::MoreAgents { .. } => {
                 return false;
@@ -1427,13 +1439,6 @@ impl WorkbenchClientUi {
         // The menu keeps the rows it opens with; what the lookup finds is there at the next opening.
         if self.menu_looks_for_agents(&entry, &target) {
             self.board.request_catalog_refresh();
-        }
-        if matches!(
-            entry,
-            MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
-        ) {
-            // Discovery supplies every row of a Worktrees submenu.
-            actions = Vec::new();
         }
         if matches!(entry, MenuTarget::WorkspaceAgents(_)) {
             // Fixed now, as the new-Tab menu's Agents are.
@@ -1504,22 +1509,6 @@ impl WorkbenchClientUi {
             actions = machines::actions(&choices);
             choices
         });
-        if creation_only {
-            actions.retain(|action| {
-                matches!(
-                    action,
-                    MenuAction::NewWorkspace
-                        | MenuAction::WorkspaceAtDirectory
-                        | MenuAction::QuickWorkspace
-                        | MenuAction::NewWorktree
-                        | MenuAction::OpenWorktree
-                )
-            });
-            if matches!(target, Target::Project { .. }) {
-                // The exact-Project path also works for an empty Project.
-                actions.sort_by_key(|action| *action != MenuAction::QuickWorkspace);
-            }
-        }
         if !live {
             actions.retain(|a| {
                 matches!(
@@ -1710,24 +1699,34 @@ impl WorkbenchClientUi {
         {
             return false;
         }
-        let folders = sidebar::creation_folders(&entry, state);
-        actions = sidebar::actions(
+        // What is known of the repositories in reach of the Workspace that the menu starts from
+        // decides its rows from the first frame on.
+        let work = state.and_then(|state| sidebar::source(&entry, state));
+        if let (Some(work), Some(state)) = (&work, state)
+            && live
+            && self.makes_worktrees()
+        {
+            sidebar::discover(&mut self.menus, &entry, work, state, self.clock.now());
+        }
+        actions = sidebar::Work::of(
             &entry,
-            actions,
+            work.as_ref(),
+            state,
             self.menus.discovery(),
-            &folders,
-            |action| {
-                !action_availability(
-                    self.capabilities,
-                    state,
-                    &target,
-                    action.clone(),
-                    pointer_released,
-                    facts,
-                )
-                .is_hidden()
-            },
-        );
+            self.home_folder().is_some(),
+        )
+        .rows(&entry, actions);
+        actions.retain(|action| {
+            !action_availability(
+                self.capabilities,
+                state,
+                &target,
+                action.clone(),
+                pointer_released,
+                facts,
+            )
+            .is_hidden()
+        });
         // Start Agent ▸ leads a Workspace's menu while an installed Agent can start there.
         if matches!(&entry, MenuTarget::Workspace(_))
             && live
@@ -1802,6 +1801,11 @@ impl WorkbenchClientUi {
             pointer_released,
             project_choices,
         );
+        // A submenu of a list that starts no work leaves what its parent knows in place.
+        let starts_here = state
+            .and_then(WorkbenchClientState::active_workspace)
+            .is_some_and(|active| work.as_ref() == Some(active));
+        let intent = intent.with_work(work);
         let intent = match machine_choices {
             Some(choices) => intent.with_machines(choices),
             None => intent,
@@ -1811,8 +1815,10 @@ impl WorkbenchClientUi {
             .menu
             .open_for(intent.entry().clone(), title, actions, anchor)
         {
+            self.menus.clear_discovery();
             return false;
         }
+        self.menus.menu.set_starts_here(starts_here);
         self.menus.menu.set_search_children(search_children);
         if matches!(intent.entry(), MenuTarget::Global) {
             self.menus.menu.set_listing(self.authored_locale());
@@ -1834,10 +1840,8 @@ impl WorkbenchClientUi {
             }),
             _ => None,
         };
-        let choices = sidebar::ChoiceLabels::new(
-            self.menus.menu.view().map_or(&[][..], |menu| menu.actions),
-            self.menus.discovery(),
-        );
+        let folders =
+            sidebar::folder_names(self.menus.menu.view().map_or(&[][..], |menu| menu.actions));
         let (level_machine, level_color) = self.level_machine(intent.target());
         self.menus.menu.set_labels(|action| match action {
             MenuAction::JoinWorkspaceProject(id) => intent
@@ -1845,9 +1849,10 @@ impl WorkbenchClientUi {
                 .iter()
                 .find(|project| project.project_id == id)
                 .map(|project| project.label.to_string()),
-            action @ (MenuAction::OpenWorktreeAt(_) | MenuAction::WorkspaceInFolder(_)) => {
-                choices.label(&action)
-            }
+            MenuAction::WorkspaceInFolder(folder) => folders
+                .iter()
+                .find(|(known, _)| *known == folder)
+                .map(|(_, name)| name.clone()),
             MenuAction::JoinGroup(index) => state
                 .and_then(|state| state.cache().groups().get(usize::from(index)))
                 .map(|group| group.label.clone()),
@@ -2001,6 +2006,7 @@ impl WorkbenchClientUi {
             ))
         });
         if !self.menus.menu.active() {
+            self.menus.clear_discovery();
             return false;
         }
         // Move to… opens on the first place the content can go, as the GUI's list does.
@@ -2008,7 +2014,6 @@ impl WorkbenchClientUi {
             self.menus.menu.select_first_available();
         }
         self.menus.begin(intent);
-        self.prepare_sidebar_worktrees();
         if let Some(state) = self.state.as_mut() {
             state.cancel_project_quick_entry();
         }
@@ -2488,11 +2493,11 @@ impl WorkbenchClientUi {
                     MenuAction::QuickWorkspace
                         | MenuAction::WorkspaceAtDirectory
                         | MenuAction::DeleteProject
-                        | MenuAction::WorkspaceCreation
-                        | MenuAction::WorkspaceWorktrees
+                        | MenuAction::WorkspaceFolders
                         | MenuAction::WorkspaceInFolder(_)
                         | MenuAction::NewWorktree
-                        | MenuAction::OpenWorktreeAt(_)
+                        | MenuAction::OpenWorktree
+                        | MenuAction::OpenBranch(_)
                         | MenuAction::RenameProject
                         | MenuAction::CloseProjectWorkspaces
                 ) =>
@@ -2515,8 +2520,10 @@ impl WorkbenchClientUi {
                         | MenuAction::DeleteWorkspace
                         | MenuAction::RemoveWorktree
                         | MenuAction::NewWorktree
-                        | MenuAction::WorkspaceWorktrees
-                        | MenuAction::OpenWorktreeAt(_)
+                        | MenuAction::OpenWorktree
+                        | MenuAction::OpenBranch(_)
+                        | MenuAction::QuickWorkspace
+                        | MenuAction::AddRepository
                         | MenuAction::ChangeMachine
                         | MenuAction::MoveToMachine(_)
                         | MenuAction::ManageMachines
@@ -2704,33 +2711,10 @@ impl WorkbenchClientUi {
                         .filter(|action| self.menu_target_selected(intent.target(), action.clone()))
                         .is_some()
                         .then(|| Stage::Offered(current.clone(), deadline)),
-                    Target::Workspace { location, .. }
-                        if matches!(
-                            self.menus.menu.confirmed(),
-                            Some(
-                                MenuAction::CloseWorkspace
-                                    | MenuAction::WorkspaceProjects
-                                    | MenuAction::CreateWorkspaceProject
-                                    | MenuAction::LeaveWorkspaceProject
-                                    | MenuAction::JoinWorkspaceProject(_)
-                                    | MenuAction::DeleteWorkspace
-                                    | MenuAction::RemoveWorktree
-                                    | MenuAction::NewWorktree
-                                    | MenuAction::WorkspaceWorktrees
-                                    | MenuAction::OpenWorktreeAt(_)
-                                    | MenuAction::ChangeMachine
-                                    | MenuAction::MoveToMachine(_)
-                                    | MenuAction::ManageMachines
-                                    | MenuAction::WorkspaceAgents
-                                    | MenuAction::MoreAgents
-                                    | MenuAction::StartAgentInTab(_)
-                                    | MenuAction::OpenProcesses
-                                    | MenuAction::OpenUsage
-                            )
-                        ) || self
-                            .state
-                            .as_ref()
-                            .is_some_and(|s| s.cache().location() == location) =>
+                    Target::Workspace { .. }
+                        if self.menus.menu.confirmed().is_some_and(|action| {
+                            self.menu_target_selected(intent.target(), action)
+                        }) =>
                     {
                         Some(Stage::Offered(current.clone(), deadline))
                     }
@@ -2881,7 +2865,7 @@ impl WorkbenchClientUi {
         let action = self.menus.menu.confirmed()?;
         if !self.target_valid(intent.target())
             || !self.menu_target_selected(intent.target(), action.clone())
-            || sidebar::unavailable(intent.entry(), self.menus.discovery(), &action).is_some()
+            || sidebar::unavailable(intent, self.menus.discovery(), &action).is_some()
             || !action_availability(
                 self.capabilities,
                 self.state.as_ref(),
@@ -2974,19 +2958,13 @@ impl WorkbenchClientUi {
             (Target::Workspace { location, .. }, MenuAction::WorkspaceProjects) => {
                 Some(MenuTarget::WorkspaceProjects(location.clone()))
             }
-            (Target::Workspace { location, .. }, MenuAction::WorkspaceWorktrees) => {
-                Some(MenuTarget::WorkspaceWorktrees(location.clone()))
+            (Target::Workspace { location, .. }, MenuAction::OpenWorktree) => {
+                Some(MenuTarget::WorkspaceBranches(location.clone()))
             }
-            // A Project's menu and its `+` read the repository of its first Workspace, the
-            // sidebar's `+` the current Workspace's.
-            (Target::Project { project, .. }, MenuAction::WorkspaceWorktrees) => Some(
-                MenuTarget::CreationWorktrees(Some(project.project_id.clone())),
-            ),
-            (Target::Global, MenuAction::WorkspaceWorktrees)
-                if matches!(intent.entry(), MenuTarget::Create(None)) =>
-            {
-                Some(MenuTarget::CreationWorktrees(None))
+            (Target::Project { project, .. }, MenuAction::OpenWorktree) => {
+                Some(MenuTarget::Branches(Some(project.project_id.clone())))
             }
+            (Target::Global, MenuAction::OpenWorktree) => Some(MenuTarget::Branches(None)),
             (Target::Workspace { location, .. }, MenuAction::ChangeMachine) => Some(
                 MenuTarget::Machines(Box::new(MenuTarget::Workspace(location.clone()))),
             ),
@@ -3024,8 +3002,8 @@ impl WorkbenchClientUi {
                     })
                     .collect(),
             }),
-            (Target::Project { project, .. }, MenuAction::WorkspaceCreation) => {
-                Some(MenuTarget::WorkspaceCreation(project.project_id.clone()))
+            (Target::Project { project, .. }, MenuAction::WorkspaceFolders) => {
+                Some(MenuTarget::WorkspaceFolders(project.project_id.clone()))
             }
             (Target::Tab { tab, .. }, MenuAction::ManageGroups) => {
                 Some(MenuTarget::TabGroupChoices(tab.tab_id().clone()))
@@ -3312,34 +3290,34 @@ impl WorkbenchClientUi {
         if setup_row(intent.target(), &action) && self.state.as_ref()?.background_refresh_only() {
             return None;
         }
-        let worktree_row = match &action {
-            MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) => matches!(
-                intent.entry(),
-                MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
-            ),
-            // Close and Remove Worktree… stands under Close in the Workspace's own menu.
-            MenuAction::RemoveWorktree => matches!(intent.entry(), MenuTarget::Workspace(_)),
-            _ => false,
-        };
-        if worktree_row {
-            // Its row may show the answer from before a `cd`. The action runs against the answer
-            // about where the first terminal stands now, which later turns bring or expire.
-            let discovery = self.menus.discovery()?.ready()?.clone();
-            if !discovery.valid(self.state.as_ref()?.cache().canonical_snapshot()) {
-                return None;
-            }
-            let checkout = match &action {
-                MenuAction::OpenWorktreeAt(path) => Some(path.clone()),
-                _ => None,
-            };
+        // A branch that a Workspace has already is gone to, whatever holds the worktrees.
+        if let MenuAction::OpenBranch(branch) = &action
+            && let crate::existing_branch::Opens::Workspace(workspace) = &branch.opens
+        {
+            let workspace = workspace.clone();
             self.menus.menu.take()?;
             self.menus.end();
-            let opened = if action == MenuAction::RemoveWorktree {
-                self.remove_sidebar_worktree(discovery)
-            } else {
-                self.open_sidebar_worktree(discovery, checkout)
+            if !self.enter_workspace(&workspace) {
+                self.note_action_menu_unavailable();
+            }
+            return None;
+        }
+        if sidebar::worktree_row(&action) {
+            let Some(work) = intent.work().cloned() else {
+                self.fail_action_menu();
+                return None;
             };
-            if !opened {
+            let known = self.menus.discovery();
+            let found = match &action {
+                // The form reads what this menu has not heard yet.
+                MenuAction::NewWorktree => known.and_then(Discovery::answered),
+                MenuAction::OpenBranch(_) => known.and_then(Discovery::listed),
+                _ => known.and_then(Discovery::recognized),
+            };
+            let found = found.cloned();
+            self.menus.menu.take()?;
+            self.menus.end();
+            if !self.run_worktree_row(&work, &action, found) {
                 self.note_action_menu_unavailable();
             }
             return None;
@@ -3429,25 +3407,17 @@ impl WorkbenchClientUi {
                 .into()
             }
             (
-                Target::Project { project, .. },
+                Target::Project { .. } | Target::Workspace { .. },
                 action @ (MenuAction::QuickWorkspace
                 | MenuAction::WorkspaceAtDirectory
                 | MenuAction::WorkspaceInFolder(_)),
-            ) => {
-                let folder = match &action {
-                    MenuAction::WorkspaceInFolder(folder) => Some(folder.clone()),
-                    _ => None,
-                };
-                let request = crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest::capture(
-                    self.state.as_ref()?,
-                    project,
-                    folder,
-                    intent.stage().deadline()?,
-                )?;
+            )
+            | (_, action @ MenuAction::WorkspaceAtHome) => {
+                let request = Box::new(self.workspace_request(intent, &action)?);
                 if action == MenuAction::WorkspaceAtDirectory {
-                    crate::workbench_client::InputAction::workspace_at_directory(Box::new(request))
+                    crate::workbench_client::InputAction::workspace_at_directory(request)
                 } else {
-                    crate::workbench_client::InputAction::project_quick_workspace(Box::new(request))
+                    crate::workbench_client::InputAction::project_quick_workspace(request)
                 }
             }
             (Target::Project { project, .. }, MenuAction::RenameProject) => {
@@ -3565,8 +3535,9 @@ impl WorkbenchClientUi {
         };
         let cascade = intent.entry().context_menu();
         let in_box = self.menus.opens_in_box();
-        // A list of machines filters by machine; what found its parent row is no machine's name.
-        let inherits_query = !cascade && !matches!(child, MenuTarget::Machines(_));
+        // A list of machines or branches filters by their names; what found its parent row is none.
+        let inherits_query =
+            !cascade && !matches!(child, MenuTarget::Machines(_)) && !child.lists_branches();
         // A child of Search filters by the text Search matched, without a `>` that chose Actions.
         let matched = self.menus.menu.matched_query().map(str::to_owned);
         let parent = ParentMenu {
@@ -3598,7 +3569,7 @@ impl WorkbenchClientUi {
                 self.menus.menu.set_query(matched.as_deref());
             }
         } else {
-            self.menus.clear_parents();
+            self.menus.end();
         }
     }
 

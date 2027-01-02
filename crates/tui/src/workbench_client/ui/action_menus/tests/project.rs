@@ -4,6 +4,7 @@ use crate::time::TestClock;
 use crate::workbench_client::mailbox::EventDeadline;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::ui::CommandMailbox;
+use crate::workbench_state::workspace_setup::quick::QuickPlace;
 use crate::workbench_state::workspace_setup::{SetupEdit, SetupStage};
 use orchbee_workbench_protocol::WorkbenchAction;
 use orchbee_workbench_protocol::{
@@ -205,25 +206,6 @@ fn open(ui: &mut WorkbenchClientUi, project: &Project) -> bool {
     )
 }
 
-/// Opens New Workspace ▸ from an open Project menu, which offers no Worktrees ▸ without Git proof.
-fn open_creation(ui: &mut WorkbenchClientUi) {
-    assert_eq!(
-        ui.view().action_menu().unwrap().actions,
-        crate::action_menu::PROJECT_ACTIONS
-            .iter()
-            .filter(|action| **action != MenuAction::WorkspaceWorktrees)
-            .cloned()
-            .collect::<Vec<_>>()
-    );
-    let token = arm(ui);
-    activate_row(ui, token, action_row(ui, MenuAction::WorkspaceCreation));
-    assert_eq!(ui.take_action_menu_action(false), None);
-    assert!(matches!(
-        ui.menus.intent().unwrap().entry(),
-        MenuTarget::WorkspaceCreation(_)
-    ));
-}
-
 #[test]
 fn workspace_project_submenu_uses_exact_ids_with_duplicate_labels_and_keeps_current_focus() {
     for grouped in [false, true] {
@@ -372,21 +354,6 @@ fn confirm_quick(
     action
 }
 
-/// Confirms New Workspace ▸ New Workspace, which leads the submenu of a Project without folders.
-fn confirm_creation_quick(
-    ui: &mut WorkbenchClientUi,
-    project: &Project,
-) -> crate::workbench_client::InputAction {
-    assert!(open(ui, project));
-    open_creation(ui);
-    let action = confirm_open_action(ui, false, MenuAction::QuickWorkspace);
-    assert!(matches!(
-        action.intent(),
-        ClientAction::RequestProjectQuickWorkspace
-    ));
-    action
-}
-
 fn confirm_project_action(
     ui: &mut WorkbenchClientUi,
     project: &Project,
@@ -427,20 +394,40 @@ fn confirm_open_action(
     action
 }
 
+/// A new Workspace of a Project starts where the Workspace that stands for it does: the focused
+/// Panel answers for the one the person is in, and any other is named.
+#[test]
+fn a_workspace_of_a_project_starts_beside_the_one_that_stands_for_it() {
+    for target in 0..2 {
+        let snapshot = snapshot();
+        let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
+        let (mut ui, mailbox) = ready(&snapshot, &location);
+        let action = confirm_quick(&mut ui, &snapshot.navigation.projects[target], false);
+        ui.apply_client_action(action);
+        let lease = mailbox.try_recv().unwrap().unwrap();
+        let QueuedCommand::Refresh(marker) = lease.record() else {
+            panic!("read-only preparation");
+        };
+        let request = marker.quick_preparation().unwrap().target.clone().unwrap();
+        let other = workspace(&snapshot, &snapshot.navigation.projects[1]);
+        let ClientContextLocation::Workspace { workspace_id, .. } = other else {
+            unreachable!("a Workspace's location");
+        };
+        assert_eq!(
+            request.place(),
+            (target == 1)
+                .then_some(QuickPlace::Beside(workspace_id))
+                .as_ref()
+        );
+        mailbox.finish_lease(lease).unwrap();
+        mailbox.close(CarrierFailure::WorkerExited);
+    }
+}
+
 #[test]
 fn project_quick_menu_keeps_exact_target_through_preparation_and_one_launch() {
-    for (source, target, empty) in [
-        (Some(0), 0, false),
-        (Some(0), 1, false),
-        (Some(0), 1, true),
-        (None, 1, false),
-        (None, 1, true),
-    ] {
-        // An empty Project's New Workspace ▸ leads with the same quick path as its [+] menu.
-        for (keyboard, submenu) in [(false, false), (true, false), (false, true)] {
-            if submenu && !empty {
-                continue;
-            }
+    for (source, target) in [(Some(0), 0), (Some(0), 1), (None, 1)] {
+        for keyboard in [false, true] {
             let mut snapshot = snapshot();
             snapshot.terminal_contexts[0].tabs.clear();
             let location = source.map_or_else(
@@ -458,21 +445,13 @@ fn project_quick_menu_keeps_exact_target_through_preparation_and_one_launch() {
                 },
                 |index| workspace(&snapshot, &snapshot.navigation.projects[index]),
             );
-            if empty {
-                let project_id = snapshot.navigation.projects[target].project_id.clone();
-                empty_project(&mut snapshot, &project_id);
-            }
             let project = snapshot.navigation.projects[target].clone();
             assert_eq!(project.label, snapshot.navigation.projects[0].label);
             let (mut ui, mailbox) = ready(&snapshot, &location);
             let clock = ui.clock.clone();
             let origin = Origin::capture(ui.state.as_ref());
             let cursors = mailbox.cursors();
-            let action = if submenu {
-                confirm_creation_quick(&mut ui, &project)
-            } else {
-                confirm_quick(&mut ui, &project, keyboard)
-            };
+            let action = confirm_quick(&mut ui, &project, keyboard);
             assert_eq!(Origin::capture(ui.state.as_ref()), origin);
             assert_eq!(mailbox.cursors(), cursors);
             assert!(mailbox.try_recv().unwrap().is_none());
@@ -501,9 +480,7 @@ fn project_quick_menu_keeps_exact_target_through_preparation_and_one_launch() {
 #[test]
 fn project_quick_cancel_menu_or_preparation_never_creates_or_navigates() {
     for during_preparation in [false, true] {
-        let mut snapshot = snapshot();
-        let project_id = snapshot.navigation.projects[1].project_id.clone();
-        empty_project(&mut snapshot, &project_id);
+        let snapshot = snapshot();
         let location = workspace(&snapshot, &snapshot.navigation.projects[0]);
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let clock = ui.clock.clone();
@@ -609,67 +586,49 @@ fn project_quick_menu_rejects_noncurrent_target_replacement_even_after_taking_th
     }
 }
 
+/// Where nothing says that a repository is there, a Project's menu names no branch, and a Project
+/// without a Workspace has no folder to start another one in. Opening it changes nothing.
 #[test]
-fn project_menu_requires_addressed_git_proof_even_when_its_workspace_is_current() {
-    for current in 0..2 {
-        let snapshot = snapshot();
-        let project = &snapshot.navigation.projects[current];
-        let location = workspace(&snapshot, project);
+fn a_project_menu_starts_only_what_is_known_to_be_there() {
+    for (source, target, empty) in [
+        (Some(0), 0, false),
+        (Some(0), 1, false),
+        (Some(0), 1, true),
+        (None, 0, false),
+        (None, 0, true),
+    ] {
+        let mut snapshot = snapshot();
+        snapshot.terminal_contexts[0].tabs.clear();
+        let location = source.map_or_else(
+            || {
+                let workspace = &snapshot.navigation.workspaces[0];
+                ClientContextLocation::Workspace {
+                    workspace_id: workspace.workspace_id.clone(),
+                    terminal_context_id: workspace.terminal_context_id.clone(),
+                }
+            },
+            |index| workspace(&snapshot, &snapshot.navigation.projects[index]),
+        );
+        if empty {
+            let project = snapshot.navigation.projects[target].project_id.clone();
+            empty_project(&mut snapshot, &project);
+        }
         let (mut ui, mailbox) = ready(&snapshot, &location);
         let origin = Origin::capture(ui.state.as_ref());
         let cursors = mailbox.cursors();
-        assert!(open(&mut ui, project));
-        open_creation(&mut ui);
+        assert!(open(&mut ui, &snapshot.navigation.projects[target]));
+        let same_folder = (!empty).then_some(MenuAction::QuickWorkspace);
+        let expected: Vec<_> = same_folder
+            .into_iter()
+            .chain([MenuAction::WorkspaceAtDirectory])
+            .chain(crate::action_menu::PROJECT_ACTIONS.iter().cloned())
+            .collect();
+        assert_eq!(ui.view().action_menu().unwrap().actions, expected);
         assert_eq!(ui.take_action_menu_action(false), None);
-        assert!(matches!(ui.menus.intent().unwrap().stage(), Stage::Open));
+        ui.cancel_action_menu();
         assert_eq!(Origin::capture(ui.state.as_ref()), origin);
         assert_eq!(mailbox.cursors(), cursors);
         assert!(mailbox.try_recv().unwrap().is_none());
-        ui.cancel_action_menu();
-        assert_eq!(Origin::capture(ui.state.as_ref()), origin);
-    }
-}
-
-#[test]
-fn project_menu_empty_and_noncurrent_targets_do_not_invent_a_worktree_or_change_focus() {
-    for initial_workspace in [true, false] {
-        for empty in [true, false] {
-            let mut snapshot = snapshot();
-            snapshot.terminal_contexts[0].tabs.clear();
-            let target = usize::from(!initial_workspace);
-            let location = if initial_workspace {
-                {
-                    let fixture_context_id = snapshot.navigation.workspaces[0]
-                        .terminal_context_id
-                        .clone();
-                    ClientContextLocation::Workspace {
-                        workspace_id: orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(
-                            fixture_context_id.as_str(),
-                        )
-                        .unwrap(),
-                        terminal_context_id: fixture_context_id,
-                    }
-                }
-            } else {
-                workspace(&snapshot, &snapshot.navigation.projects[0])
-            };
-            if empty {
-                let project = snapshot.navigation.projects[target].project_id.clone();
-                empty_project(&mut snapshot, &project);
-            }
-            let (mut ui, mailbox) = ready(&snapshot, &location);
-            let origin = Origin::capture(ui.state.as_ref());
-            let cursors = mailbox.cursors();
-            assert!(open(&mut ui, &snapshot.navigation.projects[target]));
-            open_creation(&mut ui);
-            assert_eq!(ui.take_action_menu_action(false), None);
-            assert!(matches!(ui.menus.intent().unwrap().stage(), Stage::Open));
-            assert_eq!(Origin::capture(ui.state.as_ref()), origin);
-            assert_eq!(mailbox.cursors(), cursors);
-            assert!(mailbox.try_recv().unwrap().is_none());
-            ui.cancel_action_menu();
-            assert_eq!(Origin::capture(ui.state.as_ref()), origin);
-        }
     }
 }
 

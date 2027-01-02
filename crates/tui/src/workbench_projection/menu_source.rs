@@ -12,7 +12,7 @@ pub(crate) enum MenuContextSource {
 
 /// `workspace` without what its first terminal's directory moves on its own: the observed directory
 /// and an automatic label. Comparing this, a `cd` is not another Workspace.
-pub(crate) fn settled_workspace(workspace: &Workspace) -> Workspace {
+fn settled_workspace(workspace: &Workspace) -> Workspace {
     let mut settled = workspace.clone();
     settled.terminal_directory = None;
     if settled.automatic_label {

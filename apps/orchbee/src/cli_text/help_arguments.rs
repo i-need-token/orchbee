@@ -209,6 +209,7 @@ impl Argument {
             CommandPath::TerminalWaitOutput => &[Argument::TerminalOrPanel],
             CommandPath::TerminalSend => &[Argument::TerminalOrPanel],
             CommandPath::TerminalRun => &[Argument::TerminalOrPanel, Argument::Command],
+            CommandPath::RepositoryList => &[],
             CommandPath::WorktreeList => &[],
             CommandPath::WorktreeCreate => &[],
             CommandPath::WorktreeOpen => &[],

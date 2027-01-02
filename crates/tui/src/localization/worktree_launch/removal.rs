@@ -1,5 +1,6 @@
 //! Localized Remove consequences, canonical failures and retained recovery facts.
 use super::{Locale, WorktreeDiscarded, WorktreeNotice, WorktreeStage};
+use crate::terminal_text::PathText;
 use orchbee_workbench_protocol::{
     WorktreeBranchOutcome, WorktreeGitError, WorktreeOperationFailure, WorktreeShellRestoration,
     WorktreeWorkspaceDisposition,
@@ -7,14 +8,32 @@ use orchbee_workbench_protocol::{
 use std::borrow::Cow;
 
 impl Locale {
-    pub(crate) fn worktree_remove_title(self) -> &'static str {
-        match self {
-            Self::EnUs => "Remove Worktree?",
-            Self::ZhCn => "移除工作树？",
+    pub(crate) fn worktree_remove_title(self, worktrees: usize) -> String {
+        match (self, worktrees) {
+            (Self::EnUs, 0 | 1) => "Remove Worktree?".to_owned(),
+            (Self::EnUs, worktrees) => format!("Remove {worktrees} Worktrees?"),
+            (Self::ZhCn, 0 | 1) => "移除 worktree？".to_owned(),
+            (Self::ZhCn, worktrees) => format!("移除 {worktrees} 个 worktree？"),
         }
     }
-    /// What ends and what is deleted, with counts.
-    pub(crate) fn worktree_remove_scope(self, terminals: usize) -> String {
+    /// What ends and what is deleted, with counts. `together` says that the worktrees are listed
+    /// below.
+    pub(crate) fn worktree_remove_scope(self, terminals: usize, together: bool) -> String {
+        if together {
+            return match (self, terminals) {
+                (Self::EnUs, 0) => "Closes its Workspace and deletes these worktrees.".to_owned(),
+                (Self::EnUs, 1) => {
+                    "Ends 1 terminal, closes its Workspace and deletes these worktrees.".to_owned()
+                }
+                (Self::EnUs, terminals) => format!(
+                    "Ends {terminals} terminals, closes its Workspace and deletes these worktrees."
+                ),
+                (Self::ZhCn, 0) => "将关闭其工作区，并删除这些 worktree。".to_owned(),
+                (Self::ZhCn, terminals) => {
+                    format!("将结束 {terminals} 个终端，关闭其工作区，并删除这些 worktree。")
+                }
+            };
+        }
         match (self, terminals) {
             (Self::EnUs, 0) => "Closes its Workspace and deletes the checkout.".to_owned(),
             (Self::ZhCn, 0) => "将关闭其工作区，并删除检出目录。".to_owned(),
@@ -40,10 +59,87 @@ impl Locale {
         }
     }
     /// The status row while Git is asked what the removal would discard.
-    pub(crate) fn worktree_remove_reading(self) -> &'static str {
-        match self {
-            Self::EnUs => "Checking the checkout and its branch…",
-            Self::ZhCn => "正在检查检出目录和分支…",
+    pub(crate) fn worktree_remove_reading(self, together: bool) -> &'static str {
+        if together {
+            self.pick(
+                "Checking the worktrees and their branches…",
+                "正在检查这些 worktree 和分支…",
+            )
+        } else {
+            self.pick(
+                "Checking the checkout and its branch…",
+                "正在检查检出目录和分支…",
+            )
+        }
+    }
+    /// The same warning under the name of one of several worktrees.
+    pub(crate) fn worktree_part_uncommitted(self, discarded: WorktreeDiscarded) -> String {
+        use WorktreeDiscarded as D;
+        let changed = |count: u32| match count {
+            1 => "1 changed file".to_owned(),
+            count => format!("{count} changed files"),
+        };
+        let untracked = |count: u32| match count {
+            1 => "1 untracked file".to_owned(),
+            count => format!("{count} untracked files"),
+        };
+        match (self, discarded) {
+            (
+                Self::EnUs,
+                D::Counted {
+                    changed: count,
+                    untracked: 0,
+                },
+            ) => {
+                format!("{} will be lost.", changed(count))
+            }
+            (
+                Self::EnUs,
+                D::Counted {
+                    changed: 0,
+                    untracked: count,
+                },
+            ) => {
+                format!("{} will be lost.", untracked(count))
+            }
+            (
+                Self::EnUs,
+                D::Counted {
+                    changed: one,
+                    untracked: other,
+                },
+            ) => {
+                format!("{} and {} will be lost.", changed(one), untracked(other))
+            }
+            (
+                Self::ZhCn,
+                D::Counted {
+                    changed,
+                    untracked: 0,
+                },
+            ) => {
+                format!("有 {changed} 个已修改文件，移除后无法恢复。")
+            }
+            (
+                Self::ZhCn,
+                D::Counted {
+                    changed: 0,
+                    untracked,
+                },
+            ) => {
+                format!("有 {untracked} 个未跟踪文件，移除后无法恢复。")
+            }
+            (Self::ZhCn, D::Counted { changed, untracked }) => {
+                format!("有 {changed} 个已修改文件、{untracked} 个未跟踪文件，移除后无法恢复。")
+            }
+            (_, D::Many) => self.say(
+                "Many uncommitted files will be lost.",
+                "有大量未提交的文件，移除后无法恢复。",
+            ),
+            (_, D::Uncounted) => self.say(
+                "Uncommitted changes will be lost.",
+                "有未提交的改动，移除后无法恢复。",
+            ),
         }
     }
     /// The warning that names the uncommitted files the removal deletes for good.
@@ -189,38 +285,66 @@ impl Locale {
             Self::ZhCn => "仍然移除",
         }
     }
-    /// A finished removal, with what became of the branch it was asked to delete.
-    pub(crate) fn worktree_removed(self, branch: Option<(&str, &WorktreeBranchOutcome)>) -> String {
+    /// A finished removal of one worktree or several, with what became of a branch it was asked to
+    /// delete.
+    pub(crate) fn worktree_removed(
+        self,
+        several: bool,
+        branch: Option<(&str, &WorktreeBranchOutcome)>,
+    ) -> String {
         use WorktreeBranchOutcome as B;
+        let removed = match (self, several) {
+            (Self::EnUs, false) => "Worktree removed",
+            (Self::EnUs, true) => "Worktrees removed",
+            (Self::ZhCn, _) => "Worktree 已移除",
+        };
         match (self, branch) {
+            (Self::EnUs, None) if several => {
+                format!("{removed} and Workspace closed. Branches kept.")
+            }
             (_, None) => self.worktree_notice(WorktreeNotice::Removed).to_owned(),
+            (Self::EnUs, Some((_, B::Deleted {}))) if several => {
+                format!("{removed}, Workspace closed and branches deleted.")
+            }
+            (Self::ZhCn, Some((_, B::Deleted {}))) if several => {
+                format!("{removed}，工作区已关闭，分支已删除。")
+            }
             (Self::EnUs, Some((branch, B::Deleted {}))) => {
-                format!("Worktree removed, Workspace closed and branch {branch} deleted.")
+                format!("{removed}, Workspace closed and branch {branch} deleted.")
             }
             (Self::ZhCn, Some((branch, B::Deleted {}))) => {
-                format!("工作树已移除，工作区已关闭，分支 {branch} 已删除。")
+                format!("{removed}，工作区已关闭，分支 {branch} 已删除。")
             }
             (Self::EnUs, Some((branch, B::Moved {}))) => format!(
-                "Worktree removed and Workspace closed. Branch {branch} changed after you confirmed, so it was kept."
+                "{removed} and Workspace closed. Branch {branch} changed after you confirmed, so it was kept."
             ),
             (Self::ZhCn, Some((branch, B::Moved {}))) => {
-                format!(
-                    "工作树已移除，工作区已关闭。分支 {branch} 在你确认后有了变化，因此已保留。"
-                )
+                format!("{removed}，工作区已关闭。分支 {branch} 在你确认后有了变化，因此已保留。")
             }
-            (Self::EnUs, Some((branch, B::Failed { .. }))) => format!(
-                "Worktree removed and Workspace closed, but Git couldn't delete branch {branch}."
-            ),
+            (Self::EnUs, Some((branch, B::Failed { .. }))) => {
+                format!("{removed} and Workspace closed, but Git couldn't delete branch {branch}.")
+            }
             (Self::ZhCn, Some((branch, B::Failed { .. }))) => {
-                format!("工作树已移除，工作区已关闭，但 Git 没能删除分支 {branch}。")
+                format!("{removed}，工作区已关闭，但 Git 没能删除分支 {branch}。")
             }
             (Self::EnUs, Some((branch, B::Unknown {}))) => format!(
-                "Worktree removed and Workspace closed. Not sure branch {branch} was deleted; check it."
+                "{removed} and Workspace closed. Not sure branch {branch} was deleted; check it."
             ),
             (Self::ZhCn, Some((branch, B::Unknown {}))) => {
-                format!(
-                    "工作树已移除，工作区已关闭，但不确定分支 {branch} 是否已删除，请检查一下。"
-                )
+                format!("{removed}，工作区已关闭，但不确定分支 {branch} 是否已删除，请检查一下。")
+            }
+        }
+    }
+    /// A finished removal that left the folder of the worktrees, as something else is in it.
+    pub(crate) fn worktree_folder_kept(self, path: &str) -> PathText {
+        match self {
+            Self::EnUs => PathText::new(
+                "Worktrees removed. ",
+                path,
+                " holds something else, so it was kept.",
+            ),
+            Self::ZhCn => {
+                PathText::new("Worktree 已移除。", path, " 里还有别的东西，因此保留了它。")
             }
         }
     }
@@ -233,7 +357,7 @@ impl Locale {
             (Self::ZhCn, WorktreeStage::AbandonRemove) => "停止跟踪",
             // Worded as the menu's removal row.
             (Self::EnUs, _) => "Close and Remove Worktree…",
-            (Self::ZhCn, _) => "关闭并移除工作树…",
+            (Self::ZhCn, _) => "关闭并移除 worktree…",
         }
     }
     /// What keeps a checkout from being deleted: a file in it, or the folder itself, which is all
@@ -244,25 +368,25 @@ impl Locale {
                 format!("{program} is using a file in this worktree. Close it, then try again.").into()
             }
             (Self::ZhCn, true, Some(program)) => {
-                format!("{program} 正在使用这个工作树中的文件。请先关闭它，然后重试。").into()
+                format!("{program} 正在使用这个 worktree 中的文件。请先关闭它，然后重试。").into()
             }
             (Self::EnUs, true, None) => {
                 "A program is using a file in this worktree. Close it, then try again.".into()
             }
             (Self::ZhCn, true, None) => {
-                "有程序正在使用这个工作树中的文件。请先关闭它，然后重试。".into()
+                "有程序正在使用这个 worktree 中的文件。请先关闭它，然后重试。".into()
             }
             (Self::EnUs, false, Some(program)) => {
                 format!("{program} is using this worktree's folder. Close it, then try again.").into()
             }
             (Self::ZhCn, false, Some(program)) => {
-                format!("{program} 正在使用这个工作树的目录。请先关闭它，然后重试。").into()
+                format!("{program} 正在使用这个 worktree 的目录。请先关闭它，然后重试。").into()
             }
             (Self::EnUs, false, None) => {
                 "This worktree's folder is in use, for example by a terminal or an editor opened in it. Close it, then try again.".into()
             }
             (Self::ZhCn, false, None) => {
-                "这个工作树的目录正在使用中，例如有终端或编辑器在其中打开。请先关闭它，然后重试。".into()
+                "这个 worktree 的目录正在使用中，例如有终端或编辑器在其中打开。请先关闭它，然后重试。".into()
             }
         }
     }
@@ -332,7 +456,7 @@ impl Locale {
             (Self::EnUs, F::Unsupported { .. }) => {
                 "Orchbee on this machine doesn't support removing worktrees."
             }
-            (Self::ZhCn, F::Unsupported { .. }) => "这台机器上的 Orchbee 不支持移除工作树。",
+            (Self::ZhCn, F::Unsupported { .. }) => "这台机器上的 Orchbee 不支持移除 worktree。",
             (Self::EnUs, F::SessionStopping { .. }) => {
                 "The Session is stopping. Continue after it restarts."
             }
@@ -352,7 +476,7 @@ impl Locale {
                     error: WorktreeGitError::CheckoutNotFound,
                     ..
                 },
-            ) => "Git 不认得这个目录是工作树，因此保留了它。你仍然可以关闭工作区。",
+            ) => "Git 不认得这个目录是 worktree，因此保留了它。你仍然可以关闭工作区。",
             (
                 Self::EnUs,
                 F::Git {
@@ -383,12 +507,22 @@ impl Locale {
                     ..
                 },
             ) => "Git 未能移除检出目录。如有程序正在使用该目录，请先关闭。",
-            (Self::EnUs, F::Git { .. } | F::AssociationFailed { .. } | F::Internal { .. }) => {
-                "Couldn't remove the worktree."
-            }
-            (Self::ZhCn, F::Git { .. } | F::AssociationFailed { .. } | F::Internal { .. }) => {
-                "没能移除工作树。"
-            }
+            (
+                Self::EnUs,
+                F::Git { .. }
+                | F::BranchCheckedOut { .. }
+                | F::FolderTaken { .. }
+                | F::AssociationFailed { .. }
+                | F::Internal { .. },
+            ) => "Couldn't remove the worktree.",
+            (
+                Self::ZhCn,
+                F::Git { .. }
+                | F::BranchCheckedOut { .. }
+                | F::FolderTaken { .. }
+                | F::AssociationFailed { .. }
+                | F::Internal { .. },
+            ) => "没能移除 worktree。",
         };
         text.into()
     }

@@ -34,8 +34,11 @@ type ChildStderr = ChildOutputReader;
 
 mod changes;
 mod checkouts;
+mod folder;
 mod removal;
 mod status;
+mod survey;
+mod together;
 
 const JOB_TTL: Duration = Duration::from_secs(5);
 const RECEIPT_TTL: Duration = Duration::from_secs(60);
@@ -76,6 +79,10 @@ pub(crate) enum JobOutcome {
     },
     /// What removing the checkout would discard.
     RemovalFactsCompleted(orchbee_capability_node_protocol::WorktreeRemovalFacts),
+    /// The status of each worktree that the folder asked about holds.
+    FolderStatusCompleted(Vec<orchbee_capability_node_protocol::WorktreeMemberStatus>),
+    /// The bytes of the repositories found, which are read in parts.
+    SurveyCompleted(Arc<[u8]>),
     SourceCompleted {
         common_dir: Vec<u8>,
         source_checkout: Vec<u8>,
@@ -359,8 +366,9 @@ struct OwnerReport {
     outcome: JobOutcome,
     child_reaped: bool,
     pipes_closed: bool,
-    /// The command whose settlement failed, kept so a later look can still prove it ended.
-    unsettled: Option<Child>,
+    /// The commands whose settlement failed, kept so a later look can still prove they ended; none
+    /// where one is out of reach.
+    unsettled: Vec<Child>,
 }
 
 struct Physical {
@@ -375,12 +383,12 @@ struct Receipt {
     expires: Instant,
 }
 
-/// A job whose command could not be proven ended. The slot admits no new job until a later look at
-/// the retained command proves it ended, which publishes the job's outcome as its receipt; a
-/// panicked owner retains no command, and its slot stays dead.
+/// A job with a command that could not be proven ended. The slot admits no new job until a later
+/// look at the retained commands proves they ended, which publishes the job's outcome as its
+/// receipt; a panicked owner retains no command, and its slot stays dead.
 struct Dead {
     job_id: JobId,
-    unsettled: Option<(Child, JobOutcome)>,
+    unsettled: Option<(Vec<Child>, JobOutcome)>,
 }
 
 struct SlotInner {
@@ -450,6 +458,35 @@ impl WorktreeDiscoverySlot {
         })
     }
 
+    pub(crate) fn start_folder_status(
+        &self,
+        job_id: JobId,
+        folder: &Path,
+        directory: &Path,
+        counted: bool,
+    ) -> StartOutcome {
+        if ![folder, directory]
+            .into_iter()
+            .all(orchbee_git_process::is_admissible_path)
+        {
+            return StartOutcome::InvalidDirectory;
+        }
+        let status = folder::FolderStatus::new(folder, directory, counted, &self.checkouts);
+        self.start_job(job_id, directory, JOB_TTL, move |cancel, deadline| {
+            status.answer(cancel, deadline)
+        })
+    }
+
+    pub(crate) fn start_survey(
+        &self,
+        job_id: JobId,
+        scope: orchbee_capability_node_protocol::WorktreeSurveyScope,
+    ) -> StartOutcome {
+        self.start_owner(job_id, JOB_TTL, move |cancel, deadline| {
+            survey::run(&scope, cancel, deadline)
+        })
+    }
+
     pub(crate) fn start_removal_facts(
         &self,
         job_id: JobId,
@@ -479,7 +516,6 @@ impl WorktreeDiscoverySlot {
         })
     }
 
-    /// Runs `job` as the slot's job, unless one still runs.
     fn start_job(
         &self,
         job_id: JobId,
@@ -493,6 +529,16 @@ impl WorktreeDiscoverySlot {
         {
             return StartOutcome::InvalidDirectory;
         }
+        self.start_owner(job_id, ttl, job)
+    }
+
+    /// Runs `job` as the slot's job, unless one still runs.
+    fn start_owner(
+        &self,
+        job_id: JobId,
+        ttl: Duration,
+        job: impl FnOnce(&AtomicBool, Instant) -> OwnerReport + Send + 'static,
+    ) -> StartOutcome {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         settle(&mut inner);
         purge_expired_receipt(&mut inner);
@@ -630,12 +676,15 @@ fn cleanup_unknown() -> io::Error {
 }
 
 fn settle(inner: &mut SlotInner) {
-    // A retained command that has ended since its cleanup failed settles its job after all.
+    // Retained commands that have ended since their cleanup failed settle their job after all.
     let ended = inner
         .dead
         .as_mut()
         .and_then(|dead| dead.unsettled.as_mut())
-        .is_some_and(|(child, _)| matches!(child.try_wait(), Ok(Some(_))));
+        .is_some_and(|(children, _)| {
+            children.retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
+            children.is_empty()
+        });
     if ended
         && let Some(Dead {
             job_id,
@@ -667,7 +716,8 @@ fn settle(inner: &mut SlotInner) {
         Ok(report) => {
             inner.dead = Some(Dead {
                 job_id,
-                unsettled: report.unsettled.map(|child| (child, report.outcome)),
+                unsettled: (!report.unsettled.is_empty())
+                    .then_some((report.unsettled, report.outcome)),
             });
         }
         Err(_panic) => {
@@ -768,7 +818,7 @@ fn owner_report(outcome: JobOutcome) -> OwnerReport {
         outcome,
         child_reaped: true,
         pipes_closed: true,
-        unsettled: None,
+        unsettled: Vec::new(),
     }
 }
 
@@ -823,7 +873,7 @@ fn run_stage(
                 outcome: JobOutcome::OwnerIo { stage: Some(stage) },
                 child_reaped: false,
                 pipes_closed: true,
-                unsettled: None,
+                unsettled: Vec::new(),
             });
         }
         Err(failure) if failure.error.kind() == io::ErrorKind::NotFound => {
@@ -858,7 +908,7 @@ fn run_stage(
             outcome,
             child_reaped: reaped,
             pipes_closed: true,
-            unsettled,
+            unsettled: unsettled.into_iter().collect(),
         }),
     }
 }

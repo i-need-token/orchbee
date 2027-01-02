@@ -198,9 +198,7 @@ impl WorkbenchClientUi {
     }
     pub(super) fn request_quick_workspace_for(
         &mut self,
-        request: Option<
-            crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest,
-        >,
+        request: Option<crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest>,
     ) -> bool {
         // Quick creation submits its prepared defaults; only the explicit
         // at-directory request opens the directory review.
@@ -209,9 +207,7 @@ impl WorkbenchClientUi {
 
     pub(super) fn request_quick_workspace_with_review(
         &mut self,
-        request: Option<
-            crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest,
-        >,
+        request: Option<crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest>,
         review_directory: bool,
     ) -> bool {
         if !self.admit_capability(crate::tui_capabilities::Capability::DirectoryInput) {

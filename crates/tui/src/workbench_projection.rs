@@ -18,7 +18,7 @@ mod docked_areas;
 pub(crate) use created::validate_created_tab;
 pub(crate) use docked_areas::DockedNode;
 mod menu_source;
-pub(crate) use menu_source::{MenuContextSource, settled_workspace};
+pub(crate) use menu_source::MenuContextSource;
 mod presentations;
 pub(crate) mod renamed;
 mod tab_metadata;

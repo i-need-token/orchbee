@@ -389,6 +389,9 @@ fn main() -> ExitCode {
             Ok(invocation::Request::WorktreeQuery { command, format }) => {
                 cli::run_worktree_query(command, format, locale)
             }
+            Ok(invocation::Request::RepositoryList { command, format }) => {
+                cli::run_repository_list(command, format, locale)
+            }
             Ok(invocation::Request::Worktree { command, format }) => {
                 cli::run_worktree(command, format, locale)
             }

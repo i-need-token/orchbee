@@ -73,6 +73,7 @@ fn git_checkpoint(revision: u64) -> std::sync::Arc<crate::machine_spaces::Checkp
                     branch: Some("main".into()),
                     divergence: None,
                     changes: None,
+                    repositories: Vec::new(),
                 }),
                 git_stale: false,
                 held: None,
@@ -161,6 +162,7 @@ fn only_authoritative_same_source_git_results_can_clear_or_replace_a_retained_br
         branch: None,
         divergence: None,
         changes: None,
+        repositories: Vec::new(),
     }); // Confirmed non-Git.
     rows[2].git = None;
     rows[2].directory.as_mut().unwrap().path = WorkbenchDirectoryPath::parse("C:/other").unwrap();

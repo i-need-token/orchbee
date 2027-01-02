@@ -91,8 +91,9 @@ pub use command::{
     WebContentProfileChoice, WorkbenchWebOpenDestination,
 };
 pub use command::{
-    GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure,
-    WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
+    GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, MAXIMUM_WORKSPACE_REPOSITORIES,
+    WorkspaceGitFailure, WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
+    WorkspaceRepository,
 };
 pub use command::{
     ListedPortHolder, ListedProcess, ListedService, MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES,
@@ -111,6 +112,11 @@ pub use command::{
     NavigationIconTarget, NavigationIconsAction, NavigationIconsFailure, NavigationIconsOutcome,
     NavigationIconsRequest, NavigationIconsResult, ProjectNavigationIcon, WorkbenchNavigationIcons,
     WorkspaceNavigationIcon,
+};
+pub use command::{
+    MAXIMUM_ENCODED_REPOSITORIES_RESULT_BYTES, MAXIMUM_SURVEYED_REPOSITORIES, RepositoriesFailure,
+    RepositoriesOutcome, RepositoriesRequest, RepositoriesResult, RepositoriesScope,
+    SurveyedBranch, SurveyedCheckout, SurveyedRepository,
 };
 pub use command::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
@@ -150,6 +156,10 @@ pub use command::{
     PaneGraphicsLayer, PaneGraphicsOutcome, PaneGraphicsPlacement, PaneGraphicsRequest,
     PaneGraphicsResult, PaneGraphicsStreamImage, PaneGraphicsTarget, PaneGraphicsTransport,
     graphics_base64_bytes, graphics_layer_id, graphics_rgba_bytes,
+};
+pub use command::{
+    MAXIMUM_WORKTREE_SET_MEMBERS, WorktreeMemberRemoval, WorktreeRemoval, WorktreeSetRemoval,
+    WorktreeSetRepository,
 };
 mod contract_error;
 pub use contract_error::ContractError;
@@ -286,10 +296,15 @@ pub use directory::{
     MAXIMUM_DIRECTORY_PATH_BYTES, WorkbenchDirectoryPath, WorkbenchDirectoryPathError,
     directory_spelling_within, same_directory_spelling,
 };
+mod worktree_choices;
+pub use worktree_choices::{
+    BranchChoice, BranchOpening, WorkspaceWorktrees, branch_choices, workspace_worktrees,
+    worktrees_share_folder,
+};
 mod worktree_path;
 pub use worktree_path::{
-    DEFAULT_WORKTREE_PATH, MAXIMUM_WORKTREE_PATH_PATTERN_BYTES, WorktreePathPattern,
-    WorktreePathPatternError, worktree_folder_name,
+    DEFAULT_WORKTREE_PATH, MAXIMUM_REPOSITORY_NAME_BYTES, MAXIMUM_WORKTREE_PATH_PATTERN_BYTES,
+    WorktreePathPattern, WorktreePathPatternError, repository_name, worktree_folder_name,
 };
 
 pub use identity::{

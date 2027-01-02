@@ -2,15 +2,16 @@
 use super::operation::Probe;
 use super::output;
 use super::{Failure, FailureKind, Output, failure_output};
-use crate::cli_text::CliText;
+use crate::cli_text::{CliText, WorktreeSubject};
 use crate::invocation::{WorktreeCommand, WorktreeStartKind};
 use crate::{
     invocation::{OutputFormat, ParsedWorktreeCommand},
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    SessionId, WorkbenchRequestId, WorkbenchTerminalOutcome, WorkbenchWorktreeOutcome,
-    WorkbenchWorktreeResult, WorktreeBranchOutcome, WorktreeOperationStatus,
+    SessionId, Snapshot, WorkbenchRequestId, WorkbenchTerminalOutcome, WorkbenchWorktreeOutcome,
+    WorkbenchWorktreeResult, WorktreeBranchOutcome, WorktreeIntent, WorktreeOperationStatus,
+    WorktreeSelector, directory_spelling_within,
 };
 use serde_json::json;
 
@@ -18,7 +19,9 @@ mod branch_removal;
 mod configured_path;
 mod focus;
 mod post_open;
+mod removal;
 mod selection;
+mod together;
 mod workflow;
 
 #[derive(Debug)]
@@ -40,8 +43,22 @@ struct Answer {
     observation: Observation,
     wait: Option<Wait>,
     post_open: Option<post_open::Receipt>,
+    /// The branches a removal of several leaves although it was to delete them; `None` where this
+    /// invocation judged none.
+    kept_branches: Option<Vec<branch_removal::KeptBranch>>,
+    subject: Option<WorktreeSubject>,
 }
 impl Answer {
+    const fn new(operation_id: WorkbenchRequestId, observation: Observation) -> Self {
+        Self {
+            operation_id,
+            observation,
+            wait: None,
+            post_open: None,
+            kept_branches: None,
+            subject: None,
+        }
+    }
     fn document(&self) -> serde_json::Value {
         let observation = match &self.observation {
             Observation::Server { reply } => json!({"kind":"server","reply":reply}),
@@ -55,11 +72,18 @@ impl Answer {
             Wait::TransportLost => "transport-lost",
             Wait::ObservationFailed => "observation-failed",
         });
-        let mut result = json!({"operationId":self.operation_id,"observation":observation,"wait":wait,"postOpen":null});
+        let kept = self.kept_branches.as_ref().map(|kept| {
+            let kept = kept.iter().map(branch_removal::KeptBranch::document);
+            kept.collect::<Vec<_>>()
+        });
+        let mut result = json!({"operationId":self.operation_id,"observation":observation,"wait":wait,"postOpen":null,"keptBranches":kept});
         if let Some(receipt) = &self.post_open {
             result["postOpen"] = receipt.document();
         }
         result
+    }
+    fn text(&self, locale: Locale) -> String {
+        CliText::new(locale).cli_worktree_result(&self.document(), self.subject.as_ref())
     }
     fn pending(&self) -> bool {
         matches!(&self.observation, Observation::Server { reply } if matches!(&reply.outcome,
@@ -119,14 +143,23 @@ impl Answer {
                     WorktreeOperationStatus::Pending { .. } => 0,
                     // A branch the removal could not delete as asked is classified like an
                     // opened Workspace's terminal: Git or the moved branch declined, or no one
-                    // can say.
-                    WorktreeOperationStatus::Removed { branch, .. } => match branch {
-                        None | Some(WorktreeBranchOutcome::Deleted {}) => 0,
-                        Some(
-                            WorktreeBranchOutcome::Moved {} | WorktreeBranchOutcome::Failed { .. },
-                        ) => 3,
-                        Some(WorktreeBranchOutcome::Unknown {}) => 8,
-                    },
+                    // can say. Of several, one that no one can say outweighs the others.
+                    WorktreeOperationStatus::Removed {
+                        branch, members, ..
+                    }
+                    | WorktreeOperationStatus::Deleted {
+                        branch, members, ..
+                    } => branch
+                        .iter()
+                        .chain(members.iter().filter_map(|member| member.branch.as_ref()))
+                        .map(|branch| match branch {
+                            WorktreeBranchOutcome::Deleted {} => 0,
+                            WorktreeBranchOutcome::Moved {}
+                            | WorktreeBranchOutcome::Failed { .. } => 3,
+                            WorktreeBranchOutcome::Unknown {} => 8,
+                        })
+                        .max()
+                        .unwrap_or(0),
                     WorktreeOperationStatus::Failed {
                         reason, progress, ..
                     } => {
@@ -151,6 +184,8 @@ impl Answer {
                             | F::SourceChanged { .. }
                             | F::CheckoutInUse { .. }
                             | F::FileInUse { .. }
+                            | F::BranchCheckedOut { .. }
+                            | F::FolderTaken { .. }
                             | F::AssociationFailed { .. }
                             | F::CloseIncomplete { .. } => 3,
                         }
@@ -165,6 +200,42 @@ impl Answer {
     }
 }
 
+/// What `intent` is about, as far as a failure does not say it.
+fn subject(
+    kind: &WorktreeStartKind,
+    intent: &WorktreeIntent,
+    snapshot: &Snapshot,
+) -> Option<WorktreeSubject> {
+    match intent {
+        WorktreeIntent::Create { branch, .. } => branch.clone().map(match kind {
+            WorktreeStartKind::Create {
+                into_workspace: true,
+                ..
+            } => WorktreeSubject::Join,
+            _ => WorktreeSubject::Create,
+        }),
+        WorktreeIntent::Open {
+            selector: WorktreeSelector::Branch { branch },
+            ..
+        } => Some(WorktreeSubject::Open(branch.clone())),
+        WorktreeIntent::Delete { path, .. } => {
+            let navigation = &snapshot.navigation;
+            let taken = navigation.workspaces.iter().find(|workspace| {
+                navigation
+                    .workspace_directory(&workspace.workspace_id)
+                    .is_some_and(|own| {
+                        own.machine.is_none()
+                            && directory_spelling_within(own.path.as_str(), path.as_str())
+                    })
+            });
+            Some(WorktreeSubject::Folder(
+                taken.map(|workspace| workspace.workspace_id.clone()),
+            ))
+        }
+        WorktreeIntent::Open { .. } | WorktreeIntent::Remove { .. } => None,
+    }
+}
+
 pub(crate) fn run(command: ParsedWorktreeCommand, format: OutputFormat, locale: Locale) -> Output {
     if let Err(failure) = super::execution::admit(super::execution::Capability::WorktreeOperation) {
         return failure_output(failure, Some(format), locale);
@@ -174,6 +245,7 @@ pub(crate) fn run(command: ParsedWorktreeCommand, format: OutputFormat, locale: 
         crate::invocation::user_path::HOST_GRAMMAR,
         |name| std::env::var_os(name),
         std::env::current_dir,
+        |folder| std::path::Path::new(folder.as_str()).is_dir(),
     ) {
         Ok(command) => command,
         Err(failure) => return super::parse_failure(failure, locale),
@@ -218,15 +290,12 @@ fn emit(
     locale: Locale,
 ) -> Output {
     let status = answer.exit_code();
-    let result = answer.document();
     let encoded = match format {
         OutputFormat::Json => {
             output::encode_document(&json!({"schema":"orchbee.worktree.operation","version":1,
-            "source":{"kind":"local-worktree","sessionId":session_id},"result":result}))
+            "source":{"kind":"local-worktree","sessionId":session_id},"result":answer.document()}))
         }
-        OutputFormat::Text => {
-            output::encode_text(&CliText::new(locale).cli_worktree_result(&result))
-        }
+        OutputFormat::Text => output::encode_text(&answer.text(locale)),
     };
     match encoded {
         Ok(stdout) => Output {

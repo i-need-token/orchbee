@@ -219,7 +219,7 @@ pub fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_th
 ) {
     use crate::client_view::ClientView;
     use crate::localization::Locale;
-    use crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest;
+    use crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest;
     use ratatui::layout::Rect;
 
     for width in [80, 160] {
@@ -234,9 +234,9 @@ pub fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_th
                     "create" => ClientAction::RequestWorkspaceCreate.into(),
                     "quick" => ClientAction::RequestQuickWorkspace.into(),
                     _ => crate::workbench_client::InputAction::project_quick_workspace(Box::new(
-                        ProjectQuickWorkspaceRequest::capture(
+                        QuickWorkspaceRequest::capture(
                             workbench_client.ui_mut().state.as_ref().unwrap(),
-                            &snapshot.navigation.projects[0],
+                            Some(&snapshot.navigation.projects[0]),
                             None,
                             clock.now() + crate::workbench_state::OPERATION_TOTAL,
                         )

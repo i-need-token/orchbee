@@ -25,7 +25,8 @@ fn worktree_removal_facts_have_their_own_carriers_and_exact_correlation() {
         protocol_version: ProtocolVersion,
         request_id: WorkbenchRequestId::parse(&format!("{:032x}", 1)).unwrap(),
         session_id: SessionId::parse(&format!("{:032x}", 2)).unwrap(),
-        workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 3)).unwrap(),
+        workspace_id: Some(WorkbenchWorkspaceId::parse(&format!("{:032x}", 3)).unwrap()),
+        checkout: None,
     };
     let mut bytes = Vec::new();
     let message = WorkbenchRequest::WorktreeRemovalFacts(request.clone());
@@ -65,6 +66,6 @@ fn worktree_removal_facts_have_their_own_carriers_and_exact_correlation() {
         read_workbench_response(&mut bytes.as_slice()).unwrap(),
         response
     );
-    result.workspace_id = WorkbenchWorkspaceId::parse(&format!("{:032x}", 4)).unwrap();
+    result.workspace_id = Some(WorkbenchWorkspaceId::parse(&format!("{:032x}", 4)).unwrap());
     assert!(!result.answers(&request));
 }

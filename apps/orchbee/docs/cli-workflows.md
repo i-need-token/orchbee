@@ -311,6 +311,19 @@ listing is read-only: it never creates, moves, locks, or prunes a worktree.
 Branch names keep their full `refs/heads/…` form; an all-zero `head` is an
 unborn repository and `null` marks the bare entry.
 
+A feature that touches two repositories gets one branch in both, in one folder and one
+Workspace, and is removed in one step once it is merged:
+
+```sh
+orchbee repository list                     # names, checkouts and newest branches
+orchbee worktree create --branch login --repository shop --repository api:develop
+orchbee worktree create --into-workspace login --repository docs
+orchbee worktree remove --workspace login --confirm --delete-branch
+```
+
+A Workspace that is closed instead leaves its files on disk. `workspace create --cwd <folder>` opens
+them again, and `worktree remove --path <folder> --confirm` deletes them.
+
 ## 6. Work with Agents
 
 An Agent that leads others starts them with a name and a task, writes to them, and waits until they

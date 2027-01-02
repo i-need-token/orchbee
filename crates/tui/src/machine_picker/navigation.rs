@@ -356,7 +356,6 @@ pub(crate) enum SidebarFixedAction {
 pub struct DrawnSidebarFixedTarget {
     source: SidebarSource,
     action: SidebarFixedAction,
-    scope: Option<Selection>,
 }
 
 impl DrawnSidebarFixedTarget {
@@ -368,7 +367,6 @@ impl DrawnSidebarFixedTarget {
 /// Existing effect selected by a live, exact fixed-action release.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SidebarFixedActivation {
-    NewWorkspace,
     Search,
     Settings,
 }
@@ -930,14 +928,7 @@ impl Picker {
         }))
     }
 
-    fn sidebar_fixed_scope(&self, action: SidebarFixedAction) -> Option<Selection> {
-        matches!(action, SidebarFixedAction::NewWorkspace).then(|| Selection {
-            machine: self.current.clone(),
-            context: self.current_context.clone().map(Into::into),
-        })
-    }
-
-    /// Binds a fixed action to this frame's source and the action's current effect scope.
+    /// Binds a fixed action to this frame's source.
     pub(crate) fn drawn_sidebar_fixed(
         &self,
         source: &SidebarSource,
@@ -946,7 +937,6 @@ impl Picker {
         DrawnSidebarFixedTarget {
             source: source.clone(),
             action,
-            scope: self.sidebar_fixed_scope(action),
         }
     }
 
@@ -1147,19 +1137,17 @@ impl Picker {
         }
     }
 
-    /// Rebuilds the semantic source once and authorizes no stale fixed-action effect.
+    /// What the release over a fixed action does: nothing once the source changed under the frame, nor
+    /// for New Workspace, whose menu opened on the press.
     pub(crate) fn sidebar_fixed_activation(
         &self,
         drawn: &DrawnSidebarFixedTarget,
     ) -> Option<SidebarFixedActivation> {
         let live = self.sidebar_source();
-        if live != drawn.source || self.sidebar_fixed_scope(drawn.action) != drawn.scope {
+        if live != drawn.source {
             return None;
         }
         match drawn.action {
-            SidebarFixedAction::NewWorkspace if live.0.admitted => {
-                Some(SidebarFixedActivation::NewWorkspace)
-            }
             SidebarFixedAction::Search if live.0.admitted => Some(SidebarFixedActivation::Search),
             SidebarFixedAction::Settings if live.0.settings_admitted => {
                 Some(SidebarFixedActivation::Settings)

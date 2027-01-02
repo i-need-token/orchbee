@@ -30,6 +30,9 @@ pub(crate) const BROWSER_FAILURE_ID: &str = "orchbee.cli.failure.browser";
 /// The `port` and `process` commands' failure envelope: what only a machine, a service or a process
 /// refuses.
 pub(crate) const PROCESSES_FAILURE_ID: &str = "orchbee.cli.failure.processes";
+/// The failure envelope of every command that reads the repositories in reach: why it could not,
+/// or why it took none of them.
+pub(crate) const REPOSITORIES_FAILURE_ID: &str = "orchbee.cli.failure.repositories";
 pub(crate) const TAB_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.tab-move";
 /// Why a Panel move stopped, where its Client or a changed Workbench stopped it.
 pub(crate) const PANEL_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.panel-move";
@@ -486,6 +489,10 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.cli.failure.source.json"),
     ),
     (
+        REPOSITORIES_FAILURE_ID,
+        include_str!("../../cli/schemas/orchbee.cli.failure.repositories.json"),
+    ),
+    (
         WORKTREE_FAILURE_ID,
         include_str!("../../cli/schemas/orchbee.cli.failure.worktree.json"),
     ),
@@ -588,6 +595,10 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
     (
         "orchbee.workspace.list",
         include_str!("../../cli/schemas/orchbee.workspace.list.json"),
+    ),
+    (
+        "orchbee.repository.list",
+        include_str!("../../cli/schemas/orchbee.repository.list.json"),
     ),
     (
         "orchbee.worktree.query",

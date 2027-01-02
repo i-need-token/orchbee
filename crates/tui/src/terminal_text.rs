@@ -10,6 +10,71 @@ mod escape;
 pub use escape::{escape, quoted, unquoted};
 mod line_break;
 pub use line_break::{wrap_str, wrap_text};
+
+/// A path as its machine's own programs write it: Git, and what is made from Git's answers, writes
+/// a Windows path with slashes. Identities and submitted values keep the reported text.
+pub(crate) fn native_path(path: &str) -> Cow<'_, str> {
+    native_path_in(path, path)
+}
+
+/// A path that starts in `folder`, written as [`native_path`] writes that folder.
+pub(crate) fn native_path_in<'a>(folder: &str, path: &'a str) -> Cow<'a, str> {
+    let shown = sanitize_terminal_text(path);
+    if matches!(folder.as_bytes(), [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic()) {
+        Cow::Owned(shown.replace('/', "\\"))
+    } else {
+        shown
+    }
+}
+/// Copy that names a path, which is cut in its middle where a narrow surface has no room for all
+/// of it, so that the words around it stay whole. Copy made from a plain text names none.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct PathText {
+    before: String,
+    path: String,
+    after: String,
+}
+
+impl PathText {
+    /// `path` stands between the two as [`native_path`] writes it.
+    pub(crate) fn new(before: impl Into<String>, path: &str, after: impl Into<String>) -> Self {
+        Self {
+            before: before.into(),
+            path: native_path(path).into_owned(),
+            after: after.into(),
+        }
+    }
+
+    pub(crate) fn path_width(&self) -> usize {
+        display_width(&self.path)
+    }
+
+    /// The copy with at most `cells` of its path.
+    pub(crate) fn with_path_in(&self, cells: usize, ellipsis: &str) -> String {
+        let path = truncate_display_middle(&self.path, cells, ellipsis);
+        format!("{}{path}{}", self.before, self.after)
+    }
+
+    pub(crate) fn whole(&self) -> String {
+        self.with_path_in(self.path_width(), "")
+    }
+}
+
+impl From<String> for PathText {
+    fn from(text: String) -> Self {
+        Self {
+            before: text,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<&str> for PathText {
+    fn from(text: &str) -> Self {
+        text.to_owned().into()
+    }
+}
+
 pub mod line_editor;
 
 use ratatui::{

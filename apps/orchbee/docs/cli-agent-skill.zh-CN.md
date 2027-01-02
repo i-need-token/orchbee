@@ -145,7 +145,7 @@ orchbee panel create-terminal <面板> --child --label server
 
 `port list` 列出会话的终端里运行的服务，包括这台电脑和每台运行着会话终端的机器：端口、程序和启动它的命令、所在的终端或 Agent，以及已运行多久。你自己的工作区排在最前。需要的服务已经在那里运行时，直接用它：再启动一个会换到别的端口，你可能因此测错了对象。
 
-`port get <端口>` 说明你所在电脑的一个端口被谁占用，不论是什么程序。退出码 3 且原因为 `port-free` 表示没有程序占用。端口被不属于你的程序占用时，把你的服务启动在别的端口上，不要动它。常有几个 Agent 同时在同一项目的不同工作树里工作，各有各的服务，所以要看服务所在的工作区来判断它是谁的。
+`port get <端口>` 说明你所在电脑的一个端口被谁占用，不论是什么程序。退出码 3 且原因为 `port-free` 表示没有程序占用。端口被不属于你的程序占用时，把你的服务启动在别的端口上，不要动它。常有几个 Agent 同时在同一项目的不同 worktree 里工作，各有各的服务，所以要看服务所在的工作区来判断它是谁的。
 
 `process list` 列出每个终端里运行的程序，以及 CPU、内存、已运行时间和端口。`--workspace`、`--terminal` 和 `--machine` 缩小列表的范围。
 
@@ -195,6 +195,16 @@ orchbee panel resize --current --direction right --amount 0.05
 
 方向为 `left|right|up|down`，标签页顺序用 `--order previous|next|first|last`。close 结束正在运行的内容，delete 删除保存的记录，remove 移出成员，dissolve 解散分组但保留其中的内容。
 
+## 在多个仓库里使用同一个分支
+
+```text
+orchbee repository list
+orchbee worktree create --branch login --repository shop --repository api:develop
+orchbee worktree create --into-workspace login --repository docs
+```
+
+`repository list` 按名字列出能用到的仓库，以及它们的检出和最新分支。第二条命令在其中两个仓库里打开分支 `login`，新分支或已有分支都可以，要么两个都成功，要么一个都不建；`api` 里的新分支从 `develop` 开始。这些 worktree 放在同一个文件夹里，由一个工作区代表，所以在那里启动的 Agent 能看到其中的每个仓库。`--into-workspace` 给这个工作区再加一个仓库，其中的终端继续运行。`worktree remove --workspace login --confirm` 移除它的全部 worktree，加上 `--delete-branch` 时也删除它们的分支。只是关闭工作区时，这些文件还在磁盘上：`worktree remove --path <文件夹> --confirm` 删除它们。不写 `--repository` 时，`worktree create` 只为你所在的仓库建一个 worktree。
+
 ## 保存和恢复布局
 
 `layout export --tab <标签页>` 或导出整个工作区的 `--workspace <工作区>` 会写出终端、文件和网页。`layout apply --file layout.json --workspace <工作区>` 在那里打开一个标签页布局，按路径打开文件、按地址打开网页，各在自己的机器上。要替换的标签页在新标签页就绪后才关闭；其中有未保存修改的文件或离开前要求确认的网页时，关闭被拒绝（`content-unsaved`、`page-unsaved`），两个标签页都保留。`--focus` 在客户端中显示结果。
@@ -239,7 +249,7 @@ orchbee panel resize --current --direction right --amount 0.05
 
 ## 跟进操作
 
-回执中的请求 ID 就是操作的标识。`operation status <请求 ID>` 可查询工作区、标签页、面板、项目、工作树、客户端、停止会话和 Agent 检测规则的操作，`operation resume <请求 ID> --generation <n> --confirm` 继续可恢复的操作。未完成的工作区、标签页或面板关闭会自行继续，最多约三次、每次 30 秒，之后才报告一次失败。不要用第二个操作代替重试。只有停止、关闭和工作树命令接受 `--request-id` 或 `--detach`。
+回执中的请求 ID 就是操作的标识。`operation status <请求 ID>` 可查询工作区、标签页、面板、项目、worktree、客户端、停止会话和 Agent 检测规则的操作，`operation resume <请求 ID> --generation <n> --confirm` 继续可恢复的操作。未完成的工作区、标签页或面板关闭会自行继续，最多约三次、每次 30 秒，之后才报告一次失败。不要用第二个操作代替重试。只有停止、关闭和 worktree 命令接受 `--request-id` 或 `--detach`。
 
 <!-- topic machine: 使用、连接和管理其他电脑 -->
 
@@ -255,7 +265,7 @@ orchbee panel resize --current --direction right --amount 0.05
 
 `agent start`、`workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 加上 `--machine <名称、ID 或 local>`，新建的内容就在那台机器上运行；`local` 是用户自己的电脑。不写时，后三条命令开在它们的工作区、标签页或主终端所在的机器上。这时 `--cwd` 是那台机器上的目录：绝对路径，或从它的主目录写起的路径，例如 `"~/shop"`，要加引号，否则你的 Shell 会换成你自己的主目录；`current` 和相对路径会被拒绝，除非你自己就在那台机器上。`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时，只列出在那台机器上运行的内容。
 
-`workspace set-machine <工作区> --to <名称、ID 或 local>` 和 `tab set-machine <标签页> --to <名称、ID 或 local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处。标签页可以选择已断开的机器，工作区可以选择它以前用过的已断开机器，链接工作树中的工作区不能换机器。`panel set-machine <面板> --to <名称、ID 或 local> --confirm` 和 `terminal set-machine <终端> --to <名称、ID 或 local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一目录开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，那台机器必须已连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。
+`workspace set-machine <工作区> --to <名称、ID 或 local>` 和 `tab set-machine <标签页> --to <名称、ID 或 local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处。标签页可以选择已断开的机器，工作区可以选择它以前用过的已断开机器，链接的 worktree 中的工作区不能换机器。`panel set-machine <面板> --to <名称、ID 或 local> --confirm` 和 `terminal set-machine <终端> --to <名称、ID 或 local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一目录开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，那台机器必须已连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。
 
 ## 查看和连接机器
 
@@ -378,6 +388,10 @@ orchbee workspace list --format json | ConvertFrom-Json
 
 每一条列出它所写版本之后的变化。请阅读版本号等于或新于你记录中版本的各条，其余的对你来说不是新的。
 
+## 0.1.0-beta.38 之后
+
+- 新增：`worktree create --repository <仓库>` 每个仓库写一次，在多个仓库里打开同一个分支；`--into-workspace <工作区>` 给已有 worktree 的工作区加上仓库。`repository list` 列出能用到的仓库。`worktree remove` 移除这种工作区的全部 worktree；写 `--path <文件夹>` 时，删除已关闭的工作区留下的 worktree。
+
 ## 0.1.0-beta.34 之后
 
 - 新增：`agent start <程序> --name <名字> --task "<文字>"` 给 Agent 命名并交给它第一个任务，`--machine <机器>` 让它在另一台电脑上启动。启动后不再需要 `agent prompt`。
@@ -402,7 +416,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 
 ## 0.1.0-beta.32 之后
 
-- `worktree remove --delete-branch` 同时删除工作树的分支。
+- `worktree remove --delete-branch` 同时删除 worktree 的分支。
 
 ## 0.1.0-beta.30 之后
 

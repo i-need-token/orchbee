@@ -41,6 +41,7 @@ fn git(branch: &str, [added, removed, ahead, behind]: [u32; 4]) -> Option<Git> {
         branch: Some(branch.into()),
         divergence: Some(GitDivergence { ahead, behind }),
         changes: Some(GitChanges { added, removed }),
+        repositories: Vec::new(),
     })
 }
 
@@ -83,6 +84,7 @@ fn shop(level: ColorLevel) -> ClientView {
                 branch: None,
                 divergence: None,
                 changes: None,
+                repositories: Vec::new(),
             }),
         },
     ];

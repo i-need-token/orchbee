@@ -42,6 +42,35 @@ pub(super) const fn family(
                 HelpText::AgentSendExample,
             ),
         ],
+        Family::Worktree => &[
+            (
+                CommandPath::RepositoryList,
+                &[],
+                HelpText::RepositoryListExample,
+            ),
+            (
+                CommandPath::WorktreeCreate,
+                &[
+                    "--branch",
+                    "login",
+                    "--repository",
+                    "shop",
+                    "--repository",
+                    "api",
+                ],
+                HelpText::WorktreeSetExample,
+            ),
+            (
+                CommandPath::WorktreeCreate,
+                &["--into-workspace", "login", "--repository", "docs"],
+                HelpText::WorktreeJoinExample,
+            ),
+            (
+                CommandPath::WorktreeRemove,
+                &["--workspace", "login", "--confirm", "--delete-branch"],
+                HelpText::WorktreeSetRemoveExample,
+            ),
+        ],
         _ => &[],
     }
 }
@@ -208,6 +237,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         }
         CommandPath::TerminalSend => &["terminal:0xabcd", "--text", "git status", "--enter"],
         CommandPath::TerminalRun => &["terminal:0xabcd", "git status"],
+        CommandPath::RepositoryList => &["--cwd", ".", "--match", "login"],
         CommandPath::WorktreeList => &["--cwd", "."],
         CommandPath::WorktreeCreate => &["--cwd", ".", "--branch", "review"],
         CommandPath::WorktreeOpen => &["--cwd", ".", "--branch", "review"],

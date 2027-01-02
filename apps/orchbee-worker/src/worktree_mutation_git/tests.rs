@@ -60,6 +60,7 @@ fn a_branch_is_deleted_with_its_checkout_only_while_it_names_the_commit_the_pers
             branch: GitReference::new(branch).unwrap(),
             tip,
         }),
+        with_holder: false,
     };
     let done = fixture.create("done", "topic/done", "HEAD");
     let seen = tip("topic/done");
@@ -68,6 +69,7 @@ fn a_branch_is_deleted_with_its_checkout_only_while_it_names_the_commit_the_pers
         Completion::Removed {
             path: done.path().clone(),
             branch: Some(Branch::Deleted),
+            holder_kept: false,
         }
     );
     assert!(
@@ -88,6 +90,7 @@ fn a_branch_is_deleted_with_its_checkout_only_while_it_names_the_commit_the_pers
         Completion::Removed {
             path: moved.path().clone(),
             branch: Some(Branch::Moved),
+            holder_kept: false,
         }
     );
     assert_eq!(tip("topic/moved"), later);
@@ -189,6 +192,7 @@ impl Fixture {
             base: GitReference::new(base).unwrap(),
             base_optional: false,
             repeated: false,
+            follow_remote: false,
         });
         let Completion::Checkout(checkout) = result else {
             panic!("create failed: {result:?}")
@@ -246,6 +250,7 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
         expected_common_directory: checkout.common_directory().clone(),
         force,
         delete_branch: None,
+        with_holder: false,
     };
     let refused = fixture.execute(remove(false));
     assert!(
@@ -260,6 +265,7 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
         Completion::Removed {
             path: checkout.path().clone(),
             branch: None,
+            holder_kept: false,
         }
     );
     assert!(!fixture.root.join("checkout one").exists());
@@ -274,6 +280,7 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
         Completion::Removed {
             path: checkout.path().clone(),
             branch: None,
+            holder_kept: false,
         }
     );
 }
@@ -285,11 +292,11 @@ fn existing_branch_ignores_base_and_wrong_repository_or_main_is_never_removed() 
     let checkout = fixture.create("existing", "existing", "missing-base");
     assert_eq!(checkout.branch().unwrap().as_str(), "existing");
     assert!(
-        matches!(fixture.execute(WorktreeMutation::Remove { path: checkout.path().clone(), expected_common_directory: fixture.source.clone(), force: true, delete_branch: None }),
+        matches!(fixture.execute(WorktreeMutation::Remove { path: checkout.path().clone(), expected_common_directory: fixture.source.clone(), force: true, delete_branch: None, with_holder: false }),
         Completion::Failed(failure) if failure.error == Error::RepositoryChanged && failure.effect == WorktreeMutationEffect::None)
     );
     assert!(
-        matches!(fixture.execute(WorktreeMutation::Remove { path: fixture.source.clone(), expected_common_directory: checkout.common_directory().clone(), force: true, delete_branch: None }),
+        matches!(fixture.execute(WorktreeMutation::Remove { path: fixture.source.clone(), expected_common_directory: checkout.common_directory().clone(), force: true, delete_branch: None, with_holder: false }),
         Completion::Failed(failure) if failure.error == Error::MainCheckout)
     );
     assert!(fixture.root.join("repo/seed.txt").exists());
@@ -308,6 +315,7 @@ fn a_missing_base_gives_way_to_head_only_where_it_is_optional() {
             base: GitReference::new(base).unwrap(),
             base_optional,
             repeated: false,
+            follow_remote: false,
         })
     };
     let commit = |reference: &str| fixture.git(&["rev-parse", "--verify", reference]);
@@ -340,6 +348,7 @@ fn cancellation_before_effect_and_output_overflow_have_known_cleanup() {
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
         repeated: false,
+        follow_remote: false,
     });
     let result = run(intent, &AtomicBool::new(true), &Progress::default()).unwrap();
     assert!(
@@ -372,6 +381,7 @@ fn cancellation_during_post_checkout_hook_preserves_possible_effects() {
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
         repeated: false,
+        follow_remote: false,
     });
     let owner = thread::spawn(move || run(intent, &owner_cancel, &Progress::default()));
     let deadline = Instant::now() + Duration::from_secs(8);
@@ -500,6 +510,7 @@ fn pre_host_mutation_is_joined_on_explicit_stop_and_server_disconnect() {
                 base: GitReference::new("HEAD").unwrap(),
                 base_optional: false,
                 repeated: false,
+                follow_remote: false,
             })),
         };
         for expected in [
@@ -609,6 +620,7 @@ fn successful_hook_cannot_hide_a_different_checked_out_branch() {
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
         repeated: false,
+        follow_remote: false,
     });
     assert!(
         matches!(&result, Completion::Failed(failure) if failure.error == Error::RepositoryChanged && failure.effect == WorktreeMutationEffect::MayHaveChanged),

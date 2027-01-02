@@ -1,5 +1,5 @@
-//! What removing a Workspace's linked checkout would discard, read through one settled Worker
-//! discovery job on the Worker that would remove it. It changes nothing and fetches nothing.
+//! What removing a linked checkout would discard, read through one settled Worker discovery job on
+//! the Worker that would remove it. It changes nothing and fetches nothing.
 use super::{
     LocalTerminalService,
     workspace_git::{Driver, Reply},
@@ -8,14 +8,17 @@ use super::{
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_capability_node_protocol as node;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchResponse, WorkbenchWorktreeListOutcome, WorkerId,
-    WorkspaceGitFailure, WorktreeCommit, WorktreeQueryFailure, WorktreeReference,
+    ProtocolVersion, WorkbenchDirectoryPath, WorkbenchResponse, WorkbenchWorktreeListOutcome,
+    WorkerId, WorkspaceGitFailure, WorktreeCommit, WorktreeQueryFailure, WorktreeReference,
     WorktreeRemovalBranch, WorktreeRemovalFactsFailure as Failure,
     WorktreeRemovalFactsOutcome as Outcome, WorktreeRemovalFactsRequest,
-    WorktreeRemovalFactsResult, WorktreeSource, WorktreeUncommittedFiles,
+    WorktreeRemovalFactsResult, WorktreeSource, WorktreeUncommittedFiles, same_directory_spelling,
     serialize_workbench_response,
 };
-use std::time::{Duration, Instant};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 /// Status, the branch listing and the commit counts each take a bounded share of it.
 const BUDGET: Duration = Duration::from_secs(6);
@@ -56,10 +59,16 @@ impl LocalTerminalService {
         request: &WorktreeRemovalFactsRequest,
         deadline: Instant,
     ) -> Result<Outcome, Failure> {
-        let source = WorktreeSource::Workspace {
-            workspace_id: request.workspace_id.clone(),
+        let source = match (&request.workspace_id, &request.checkout) {
+            (Some(workspace_id), _) => WorktreeSource::Workspace {
+                workspace_id: workspace_id.clone(),
+            },
+            (None, Some(checkout)) => WorktreeSource::Directory {
+                path: checkout.clone(),
+            },
+            (None, None) => return Err(Failure::NotFound),
         };
-        let (target, owner, handle, configured) = {
+        let (target, asked, owner, handle, root) = {
             let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
             let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
             // The local Worker removes a checkout, so it reads what that removal would discard.
@@ -67,7 +76,7 @@ impl LocalTerminalService {
                 .request_handle()
                 .filter(|handle| handle.is_active())
                 .ok_or(Failure::Unavailable)?;
-            let owner = worker_id(&handle)?;
+            let owner = worker_id(&handle).ok_or(Failure::Unavailable)?;
             let authority = coordinator
                 .worktree_authority()
                 .ok_or(Failure::Unavailable)?;
@@ -79,26 +88,29 @@ impl LocalTerminalService {
                 Err(WorktreeQueryFailure::NotFound {}) => return Err(Failure::NotFound),
                 Err(_) => return Err(Failure::Unavailable),
             };
-            // The base a repository's settings name, found by the main checkout a retained
-            // association records, else the one for every repository; without either, or where
-            // the repository lacks it, the Worker compares with the remote's default.
-            let root = authority
-                .worktree_checkout(&request.workspace_id)
-                .map(|checkout| checkout.repository_root);
-            let configured = self
-                .configuration
-                .with_settings(|settings| {
-                    root.and_then(|root| {
-                        settings
-                            .worktree_repositories
-                            .iter()
-                            .find(|entry| entry.settings.names(root.as_str()))
-                            .and_then(|entry| entry.settings.base.clone())
-                    })
-                    .or_else(|| settings.worktree_base.clone())
-                })
-                .flatten();
-            (target, owner, handle, configured)
+            let asked = match &request.checkout {
+                Some(checkout)
+                    if request.workspace_id.is_some() && !lies_in(checkout, &target.path) =>
+                {
+                    return Err(Failure::NotFound);
+                }
+                Some(checkout) => checkout.clone(),
+                None => target.path.clone(),
+            };
+            let known = request
+                .workspace_id
+                .as_ref()
+                .map_or(&[][..], |workspace_id| {
+                    authority.worktree_checkouts(workspace_id)
+                });
+            let root = match known {
+                [only] => Some(only),
+                several => several
+                    .iter()
+                    .find(|known| same_directory_spelling(known.path.as_str(), asked.as_str())),
+            }
+            .map(|checkout| checkout.repository_root.clone());
+            (target, asked, owner, handle, root)
         };
         let _permit =
             self.worktree_discovery
@@ -109,13 +121,37 @@ impl LocalTerminalService {
                 })?;
         let worker = handle.worker_id();
         let generation = handle.generation();
+        // No association records a worktree that no Workspace has, so Git says whose it is.
+        let root = root.or_else(|| {
+            request
+                .workspace_id
+                .is_none()
+                .then(|| self.repository_at(handle.clone(), &asked, deadline))
+                .flatten()
+                .map(|repository| repository.root)
+        });
+        // The base that the repository's own settings name, else the one for every repository;
+        // without either, or where the repository lacks it, the Worker compares with the remote's
+        // default.
+        let configured = self
+            .configuration
+            .with_settings(|settings| {
+                root.and_then(|root| {
+                    settings
+                        .worktree_repositories
+                        .iter()
+                        .find(|entry| entry.settings.names(root.as_str()))
+                        .and_then(|entry| entry.settings.base.clone())
+                })
+                .or_else(|| settings.worktree_base.clone())
+            })
+            .flatten();
         let base = configured.and_then(|base| node::GitReference::new(base.as_str()).ok());
-        let checkout = target.path.as_str();
-        let mut facts = self.read(&handle, checkout, None, base.clone(), deadline)?;
+        let mut facts = self.read(&handle, asked.as_str(), None, base.clone(), deadline)?;
         if facts.is_none() {
             // What a removal that stopped halfway left of a checkout cannot say whose it is.
             let repository = self
-                .repository_around(&source, false, &target.path, deadline)
+                .repository_around(&source, false, &asked, deadline)
                 .ok_or(Failure::Unavailable)?;
             let checkout = repository.checkout.as_str();
             let root = Some(repository.root.as_str());
@@ -135,7 +171,7 @@ impl LocalTerminalService {
             .worktree_authority()
             .ok_or(Failure::Unavailable)?;
         // Only the Workspace's own directory fences the facts: another Workspace's change leaves
-        // them true.
+        // them true, and those of a folder alone need no fence.
         if authority.session_id() != &request.session_id
             || authority.worktree_query_target(&source, &owner).ok() != Some(target)
         {
@@ -182,12 +218,20 @@ impl LocalTerminalService {
     }
 }
 
-fn worker_id(handle: &WorkerRequestHandle) -> Result<WorkerId, Failure> {
+pub(super) fn worker_id(handle: &WorkerRequestHandle) -> Option<WorkerId> {
     WorkerId::parse(&format!(
         "{:032x}",
         u128::from_be_bytes(handle.worker_id().as_bytes())
     ))
-    .map_err(|_| Failure::Unavailable)
+    .ok()
+}
+
+/// Whether `checkout` lies directly in `folder`.
+fn lies_in(checkout: &WorkbenchDirectoryPath, folder: &WorkbenchDirectoryPath) -> bool {
+    Path::new(checkout.as_str())
+        .parent()
+        .and_then(Path::to_str)
+        .is_some_and(|holder| same_directory_spelling(holder, folder.as_str()))
 }
 
 /// The job's driver maps its own failures, of which only a timeout is not unavailability.

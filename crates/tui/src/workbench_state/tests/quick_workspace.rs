@@ -2,7 +2,7 @@ use super::*;
 use crate::localization::Locale;
 use crate::workbench_projection::{ClientContextLocation, project_native_context_tabs};
 use crate::workbench_state::workspace_setup::quick::{
-    ProjectQuickWorkspaceRequest, QuickPreparation, QuickProject, QuickWorkspaceFields,
+    QuickPreparation, QuickProject, QuickWorkspaceFields, QuickWorkspaceRequest,
 };
 use crate::workbench_state::workspace_setup::{SetupOperation, SetupStatus, SetupWorkerEvidence};
 use orchbee_workbench_protocol::{
@@ -11,39 +11,51 @@ use orchbee_workbench_protocol::{
 };
 
 #[test]
-fn quick_workspace_defaults_ungrouped_and_selects_only_an_explicit_project() {
+fn a_new_workspace_joins_the_project_of_the_one_the_person_is_in() {
     let cwd = WorkbenchDirectoryPath::parse("C:/项目 space").unwrap();
-    let empty = projected(1, 1);
-    let fields = QuickWorkspaceFields::new(&empty, cwd.clone(), Locale::EnUs);
-    assert_eq!(fields.project(), &QuickProject::Ungrouped);
+    let source = workspace_setup::workspace_state();
+    let joined = source.cache().project_id().unwrap().clone();
+    let fields = QuickWorkspaceFields::new(source.cache(), cwd.clone(), Locale::EnUs);
     assert_eq!(fields.name(), "项目 space");
     assert_eq!(fields.directory(), "C:/项目 space");
-    let mut snapshot = workspace_setup::workspace_snapshot(1, 0);
-    let initial_workspace = project_preferred_workspace(&snapshot).unwrap();
-    assert_eq!(
-        QuickWorkspaceFields::new(&initial_workspace, cwd.clone(), Locale::EnUs).project(),
-        &QuickProject::Ungrouped
-    );
-    let mut second = snapshot.navigation.projects[0].clone();
-    second.project_id = WorkbenchProjectId::parse(&id(79)).unwrap();
-    snapshot.navigation.projects.push(second);
-    let initial_workspace = project_preferred_workspace(&snapshot).unwrap();
-    let mut fields = QuickWorkspaceFields::new(&initial_workspace, cwd.clone(), Locale::EnUs);
-    assert_eq!(fields.project(), &QuickProject::Ungrouped);
-    assert_eq!(fields.plan().unwrap().project, QuickProject::Ungrouped);
-    assert!(fields.select_project(
-        &initial_workspace.projects()[1].project_id,
-        &initial_workspace
-    ));
     assert_eq!(
         fields.plan().unwrap().project,
-        QuickProject::Existing(initial_workspace.projects()[1].project_id.clone())
+        QuickProject::Existing(joined.clone())
     );
-    let source = workspace_setup::workspace_state();
+
+    // From one in no Project it stays in none, until the person names another.
+    let snapshot = workspace_setup::workspace_snapshot(1, 0);
+    let ungrouped = project_preferred_workspace(&snapshot).unwrap();
+    assert!(ungrouped.project_id().is_none());
+    let mut fields = QuickWorkspaceFields::new(&ungrouped, cwd, Locale::EnUs);
+    assert_eq!(fields.plan().unwrap().project, QuickProject::Ungrouped);
+    assert!(fields.select_project(&joined, &ungrouped));
     assert_eq!(
-        QuickWorkspaceFields::new(source.cache(), cwd, Locale::EnUs).project(),
-        &QuickProject::Ungrouped
+        fields.plan().unwrap().project,
+        QuickProject::Existing(joined)
     );
+}
+
+/// What stands for a Project: the Workspace the person is in where it is a member, else the first
+/// of the list.
+#[test]
+fn a_project_starts_work_from_the_workspace_in_it_that_the_person_is_in() {
+    let (state, snapshot, target, _) = targeted_source();
+    let here = state.active_workspace().unwrap().clone();
+    let own = state.cache().project_id().unwrap().clone();
+    assert_eq!(state.project_source(&own), Some(here));
+    assert_eq!(state.project_source(&target.project_id), None);
+
+    let elsewhere = project_preferred_workspace(&snapshot).unwrap();
+    let (elsewhere, _) = WorkbenchClientState::bootstrap(elsewhere, 1, geometry(80)).unwrap();
+    assert_eq!(elsewhere.cache().project_id(), None);
+    let first = snapshot
+        .navigation
+        .workspaces
+        .iter()
+        .find(|workspace| workspace.project_id.as_ref() == Some(&own))
+        .map(|workspace| workspace.workspace_id.clone());
+    assert_eq!(elsewhere.project_source(&own), first);
 }
 
 #[test]
@@ -200,13 +212,9 @@ fn targeted_source() -> (WorkbenchClientState, Snapshot, Project, PaneRef) {
 }
 
 fn begin_targeted(state: &mut WorkbenchClientState, target: &Project) -> QuickPreparation {
-    let request = ProjectQuickWorkspaceRequest::capture(
-        state,
-        target,
-        None,
-        Instant::now() + OPERATION_TOTAL,
-    )
-    .unwrap();
+    let request =
+        QuickWorkspaceRequest::capture(state, Some(target), None, Instant::now() + OPERATION_TOTAL)
+            .unwrap();
     state
         .begin_quick_preparation(
             11,
@@ -358,9 +366,9 @@ fn project_quick_never_substitutes_a_removed_or_same_id_replaced_target() {
     for stage in 0..3 {
         for removed in [false, true] {
             let (mut state, mut snapshot, target, _) = targeted_source();
-            let request = ProjectQuickWorkspaceRequest::capture(
+            let request = QuickWorkspaceRequest::capture(
                 &state,
-                &target,
+                Some(&target),
                 None,
                 Instant::now() + OPERATION_TOTAL,
             )
@@ -663,9 +671,9 @@ fn project_row_and_disclosure_focus_retires_submitted_entering_and_queued_ready_
         for action in [
             ClientAction::ToggleBusinessSidebar.into(),
             crate::workbench_client::InputAction::project_quick_workspace(Box::new(
-                ProjectQuickWorkspaceRequest::capture(
+                QuickWorkspaceRequest::capture(
                     state,
-                    &state.cache().projects()[1],
+                    Some(&state.cache().projects()[1]),
                     None,
                     Instant::now() + OPERATION_TOTAL,
                 )

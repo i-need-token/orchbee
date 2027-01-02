@@ -39,9 +39,7 @@ impl CommandMailbox {
         canonical: &mut WorkbenchClientState,
         deadlines: OperationDeadlines,
         clock: &dyn MailboxClock,
-        request: Option<
-            crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest,
-        >,
+        request: Option<crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest>,
     ) -> bool {
         self.try_enqueue_quick_preparation_with_review(canonical, deadlines, clock, request, false)
     }
@@ -51,9 +49,7 @@ impl CommandMailbox {
         canonical: &mut WorkbenchClientState,
         deadlines: OperationDeadlines,
         clock: &dyn MailboxClock,
-        request: Option<
-            crate::workbench_state::workspace_setup::quick::ProjectQuickWorkspaceRequest,
-        >,
+        request: Option<crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest>,
         review_directory: bool,
     ) -> bool {
         let admission_cutoff = request

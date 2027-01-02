@@ -1,5 +1,5 @@
 //! The repositories with Worktree settings of their own, as the Session's settings list them, and
-//! the change that makes a base typed in the New Worktree form one repository's default.
+//! the change that makes the bases typed in the form of a new branch their own defaults.
 use orchbee_workbench_protocol::{
     SettingChange, SettingEntry, SettingEntryValue, SettingPath, SettingValue, SettingsFile,
     SettingsSnapshot, WorkbenchDirectoryPath, WorktreeReference, WorktreeRepositorySettings,
@@ -8,7 +8,7 @@ use orchbee_workbench_protocol::{
 /// The structured key that holds the list, which an edit writes whole.
 pub(super) const KEY: &str = "worktrees.repositories";
 
-/// A base the New Worktree form makes its repository's default once the worktree exists.
+/// A base that the form of a new branch makes its repository's default once the worktree exists.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepositoryDefault {
     /// The folder of the repository's main checkout.
@@ -56,23 +56,25 @@ impl Repositories {
         self.changeable
     }
 
-    /// The change that gives `default` to its repository and leaves everything else in the list as
-    /// it is; none while the list cannot be changed.
-    pub(super) fn with(&self, default: &RepositoryDefault) -> Option<SettingChange> {
-        if !self.changeable {
+    /// The one change that gives each of `defaults` to its repository and leaves everything else in
+    /// the list as it is; none without any, and while the list cannot be changed.
+    pub(super) fn with(&self, defaults: &[RepositoryDefault]) -> Option<SettingChange> {
+        if !self.changeable || defaults.is_empty() {
             return None;
         }
-        let repository = default.repository.as_str();
         let mut entries: Vec<_> = self.entries.iter().map(entry).collect();
-        let index = self
-            .entries
-            .iter()
-            .position(|entry| entry.names(repository))
-            .unwrap_or_else(|| {
-                entries.push(SettingEntry::from([("root".to_owned(), text(repository))]));
-                entries.len() - 1
-            });
-        entries[index].insert("base".to_owned(), text(default.base.as_str()));
+        for default in defaults {
+            let repository = default.repository.as_str();
+            let index = self
+                .entries
+                .iter()
+                .position(|entry| entry.names(repository))
+                .unwrap_or_else(|| {
+                    entries.push(SettingEntry::from([("root".to_owned(), text(repository))]));
+                    entries.len() - 1
+                });
+            entries[index].insert("base".to_owned(), text(default.base.as_str()));
+        }
         Some(SettingChange::Set {
             key: SettingPath::parse(KEY).ok()?,
             value: SettingValue::Entries(entries),

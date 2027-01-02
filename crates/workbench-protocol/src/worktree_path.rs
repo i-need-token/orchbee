@@ -9,6 +9,8 @@ use serde::{Deserialize, Deserializer, Serialize, de};
 /// Checkouts go into a folder beside the repository, one subfolder per branch.
 pub const DEFAULT_WORKTREE_PATH: &str = "../{repo}-worktrees/{branch}";
 pub const MAXIMUM_WORKTREE_PATH_PATTERN_BYTES: usize = 4096;
+/// The longest folder name that names a repository, in UTF-8 bytes.
+pub const MAXIMUM_REPOSITORY_NAME_BYTES: usize = 255;
 
 const REPO: &str = "{repo}";
 const BRANCH: &str = "{branch}";
@@ -171,26 +173,45 @@ impl WorktreePathPattern {
         repository_root: &WorkbenchDirectoryPath,
         branch: Option<&str>,
     ) -> Option<String> {
+        self.show(repository_root, repository_name(repository_root), branch)
+    }
+
+    /// As [`Self::example`], for the folder [`Self::resolve_group`] names.
+    #[must_use]
+    pub fn group_example(
+        &self,
+        first_root: &WorkbenchDirectoryPath,
+        group: &str,
+        branch: Option<&str>,
+    ) -> Option<String> {
+        self.show(first_root, group, branch)
+    }
+
+    fn show(
+        &self,
+        root: &WorkbenchDirectoryPath,
+        repo: &str,
+        branch: Option<&str>,
+    ) -> Option<String> {
         if self.starts_at_home() {
-            return self.substitute(repository_root.as_str(), branch).ok();
+            return self.substitute(repo, branch).ok();
         }
-        self.locate(repository_root, branch)
+        self.locate(root, repo, branch)
             .ok()
             .map(|path| path.as_str().to_owned())
     }
 
-    /// The pattern's text with `{repo}` and, given one, `{branch}` filled in.
+    /// The pattern's text with `repo` for `{repo}` and, given one, `{branch}` filled in.
     fn substitute(
         &self,
-        root: &str,
+        repo: &str,
         branch: Option<&str>,
     ) -> Result<String, WorkbenchDirectoryPathError> {
-        let windows = !root.starts_with('/');
         let mut text = String::new();
         for part in parts(&self.0).map_err(|_| WorkbenchDirectoryPathError)? {
             match part {
                 Part::Text(value) => text.push_str(value),
-                Part::Repo => text.push_str(repository_name(root, windows)),
+                Part::Repo => text.push_str(repo),
                 Part::Branch => match branch {
                     Some(branch) => text.push_str(&worktree_folder_name(branch)),
                     None => text.push_str(BRANCH),
@@ -224,17 +245,37 @@ impl WorktreePathPattern {
         repository_root: &WorkbenchDirectoryPath,
         branch: &str,
     ) -> Result<WorkbenchDirectoryPath, WorkbenchDirectoryPathError> {
-        self.locate(repository_root, Some(branch))
+        self.locate(
+            repository_root,
+            repository_name(repository_root),
+            Some(branch),
+        )
+    }
+
+    /// Where the folder goes that holds a worktree of `branch` of each of several repositories: as
+    /// [`Self::resolve`] places one of the first, whose main checkout is `first_root`, with the
+    /// folder name `group` for `{repo}`.
+    ///
+    /// # Errors
+    /// As [`Self::resolve`].
+    pub fn resolve_group(
+        &self,
+        first_root: &WorkbenchDirectoryPath,
+        group: &str,
+        branch: &str,
+    ) -> Result<WorkbenchDirectoryPath, WorkbenchDirectoryPathError> {
+        self.locate(first_root, group, Some(branch))
     }
 
     fn locate(
         &self,
         repository_root: &WorkbenchDirectoryPath,
+        repo: &str,
         branch: Option<&str>,
     ) -> Result<WorkbenchDirectoryPath, WorkbenchDirectoryPathError> {
         let root = repository_root.as_str();
         let windows = !root.starts_with('/');
-        let text = self.substitute(root, branch)?;
+        let text = self.substitute(repo, branch)?;
         if starts_at_home(&text) {
             return Err(WorkbenchDirectoryPathError);
         }
@@ -322,8 +363,11 @@ fn normalize(path: &str, windows: bool) -> Result<String, WorkbenchDirectoryPath
     Ok(format!("{root}{}", components.join(&separator.to_string())))
 }
 
-/// The main checkout's folder name, or `repository` where the root names no folder.
-fn repository_name(root: &str, windows: bool) -> &str {
+/// The folder name of a repository's main checkout, or `repository` where its root names no folder.
+#[must_use]
+pub fn repository_name(root: &WorkbenchDirectoryPath) -> &str {
+    let root = root.as_str();
+    let windows = !root.starts_with('/');
     let name = if windows {
         root.split(['/', '\\'])
             .rfind(|part| !part.is_empty() && *part != ".")
@@ -335,6 +379,16 @@ fn repository_name(root: &str, windows: bool) -> &str {
         Some(name) if name != ".." && !(windows && name.ends_with(':')) && name != "?" => name,
         _ => "repository",
     }
+}
+
+/// Whether `name` can name a repository's folder: bounded, and free of separators and control
+/// characters.
+pub(crate) fn is_repository_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAXIMUM_REPOSITORY_NAME_BYTES
+        && !name
+            .chars()
+            .any(|character| character.is_control() || matches!(character, '/' | '\\'))
 }
 
 /// The folder a branch's checkout takes: letters, digits, `-`, `_` and `.` stay, any other

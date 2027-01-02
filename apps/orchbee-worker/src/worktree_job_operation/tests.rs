@@ -218,25 +218,34 @@ fn oversized_payloads_fall_back_to_stageless_too_large() {
     // never be encoded, so it collapses to the stageless TooLarge marker.
     let oversized = vec![b'x'; 8000];
     assert_eq!(
-        super::map_job(JobOutcome::Completed {
-            common_dir: vec![],
-            listing: oversized.clone(),
-            stderr: vec![],
-        }),
+        super::map_job(
+            JobOutcome::Completed {
+                common_dir: vec![],
+                listing: oversized.clone(),
+                stderr: vec![],
+            },
+            0
+        ),
         WorktreeJobPollOutcome::TooLarge { stage: None }
     );
     assert_eq!(
-        super::map_job(JobOutcome::GitFailed {
-            stage: crate::worktree_discovery_job::Stage::List,
-            status: Some(128),
-            stderr: oversized,
-        }),
+        super::map_job(
+            JobOutcome::GitFailed {
+                stage: crate::worktree_discovery_job::Stage::List,
+                status: Some(128),
+                stderr: oversized,
+            },
+            0
+        ),
         WorktreeJobPollOutcome::TooLarge { stage: None }
     );
     assert_eq!(
-        super::map_job(JobOutcome::TooLarge {
-            stage: crate::worktree_discovery_job::Stage::Probe,
-        }),
+        super::map_job(
+            JobOutcome::TooLarge {
+                stage: crate::worktree_discovery_job::Stage::Probe,
+            },
+            0
+        ),
         WorktreeJobPollOutcome::TooLarge {
             stage: Some(WorktreeJobStage::Probe),
         }

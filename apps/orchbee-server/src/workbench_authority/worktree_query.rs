@@ -1,9 +1,9 @@
 //! Canonical source membership and the post-Git Workspace association join.
-use super::{WorkbenchAuthority, WorktreeSourceTarget};
+use super::{WorkbenchAuthority, WorktreeSourceTarget, repositories::association};
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkerId, WorktreeEntry, WorktreeEntryText,
     WorktreeListUnavailableReason, WorktreeQueryEntry, WorktreeQueryFailure as Failure,
-    WorktreeSource, WorktreeWorkspaceAssociation,
+    WorktreeSource,
 };
 
 impl WorkbenchAuthority {
@@ -99,16 +99,8 @@ impl WorkbenchAuthority {
                                 path.as_str(),
                                 source_checkout.as_str(),
                             );
-                        (explicit_source || known.contains(&workspace.workspace_id)).then(|| {
-                            WorktreeWorkspaceAssociation {
-                                project_id: workspace.project_id.clone(),
-                                workspace_id: workspace.workspace_id.clone(),
-                                label: orchbee_workbench_protocol::WorkbenchLabel::parse(
-                                    &workspace.label,
-                                )
-                                .expect("validated Workspace label"),
-                            }
-                        })
+                        (explicit_source || known.contains(&workspace.workspace_id))
+                            .then(|| association(workspace))
                     })
                     .collect();
                 Ok(WorktreeQueryEntry {

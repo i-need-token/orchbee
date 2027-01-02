@@ -414,9 +414,10 @@ for every language, and Rust, TypeScript, and JSON Schema share its
 
 `WorkspaceGitRequest`/`WorkspaceGitResult` add the closed `workbench.workspace-git`
 and `workbench.workspace-git.result` directions, OBWP kinds 49/50, with independent
-8 KiB pre-allocation limits. Required nullable branch/divergence fields distinguish
+16 KiB pre-allocation limits. Required nullable branch/divergence fields distinguish
 absence from zero; branch text is control-free UTF-8 at most 1024 bytes, counts are
-uint32, and detached branches cannot carry divergence. Optional `changes`
+uint32, and detached branches cannot carry divergence, except beside several `repositories`,
+which may be on different branches. Optional `changes`
 (`GitChanges`, uint32 `added` and `removed` lines of uncommitted changes) is absent while
 unknown and never null, a detached checkout may carry it, and a Server sends it only to a
 Client whose handshake answer lists `workspace-git-changes`. Exact request/Session/Workspace
@@ -513,7 +514,8 @@ owns the release.
 
 `WorktreeRemovalFactsRequest`/`WorktreeRemovalFactsResult` add `workbench.worktree-removal-facts`
 and its `.result`, OBWP kinds 85/86. The request names the Session and the Workspace whose linked
-checkout a removal would delete. A `WorktreeRemovalFactsOutcome` is `Observed`, with the Workbench
+checkout a removal would delete, the `checkout` itself, or both, where the Workspace's folder holds
+several. A `WorktreeRemovalFactsOutcome` is `Observed`, with the Workbench
 revision, the checkout's `WorktreeUncommittedFiles` (`Counted` changed and untracked files, `Many`
 past one read, or `Unknown`) and, unless the checkout is detached, its `WorktreeRemovalBranch`:
 name, tip, the nullable `target` it is compared with, `merged`, the nullable `uniqueCommits` and
@@ -530,6 +532,19 @@ or `Unknown`; without `deleteBranch` both fields are absent and the bytes are un
 [schema and shared corpus](../../schemas/workbench/README.md#worktree-removal-facts) cover both Rust
 and TypeScript; the [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
 owns the read and the deletion.
+
+## Several repositories
+
+`RepositoriesRequest`/`RepositoriesResult` add `workbench.repositories` and its `.result`, OBWP kinds
+101/102, and `WorktreeIntent` names several `repositories` or `members`, all behind `worktree-sets`.
+The [schema and shared corpora](../../schemas/workbench/README.md#repositories-in-reach) say how one
+piece of work in several repositories is represented and why no record of it exists.
+
+`worktree_choices` holds what a Client may offer from an answer: `branch_choices`, the existing
+branches with what opening each one does; `workspace_worktrees`, the worktrees that are a Workspace's
+own; and `worktrees_share_folder`. They live here, and not in a Client, because the TUI, the CLI and
+the window must offer the same, and the TypeScript mirror is held to them by the corpus. A change to a
+rule changes the corpus first, then both languages.
 
 ## Worktree progress
 

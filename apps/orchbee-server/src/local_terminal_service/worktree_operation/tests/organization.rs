@@ -106,12 +106,14 @@ fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
             agent_start: None,
             agent_choices: None,
             agent_message: None,
+            repositories: vec![],
         };
         assert!(matches!(
             fixture.start(intent.clone()),
             Outcome::Available { .. }
         ));
         fixture.finish_job(checkout(false));
+        fixture.finish_job(can_create());
         let create = fixture.finish_job(opened());
         assert!(
             matches!(create.action, WorktreeMutationJobAction::Start(intent)
@@ -184,10 +186,12 @@ fn a_create_without_a_path_follows_its_repositorys_own_location_first() {
                 agent_start: None,
                 agent_choices: None,
                 agent_message: None,
+                repositories: vec![],
             }),
             Outcome::Available { .. }
         ));
         fixture.finish_job(checkout(false));
+        fixture.finish_job(can_create());
         let create = fixture.finish_job(opened());
         assert!(
             matches!(create.action, WorktreeMutationJobAction::Start(intent)
@@ -229,12 +233,14 @@ fn create_hands_its_agent_start_to_the_new_workspaces_first_shell_only_when_name
                     agent_start,
                     agent_choices: None,
                     agent_message: None,
+                    repositories: vec![],
                 }),
                 Outcome::Available { .. }
             ),
             "{name}"
         );
         fixture.finish_job(checkout(false));
+        fixture.finish_job(can_create());
         fixture.finish_job(opened());
         assert_eq!(
             complete_one_shell(&mut fixture).as_deref(),

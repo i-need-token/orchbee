@@ -1,14 +1,10 @@
-//! The port through which the UI drives Worktree queries and operations: the jobs it submits, the
+//! The port through which the UI drives Worktree listings and operations: the jobs it submits, the
 //! replies it takes, and the lane that carries one job at a time to the Server.
 
 // module-layer: workflow
 
-use crate::workbench_state::worktree_launch::addressed::{
-    AddressedWorktreeSource, SidebarDiscovery,
-};
-use crate::workbench_state::worktree_launch::{
-    Discovery, Origin, Plan, WorktreeNotice, WorktreeToken,
-};
+use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
+use crate::workbench_state::worktree_launch::{Plan, Survey, WorktreeNotice};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     Snapshot, WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkbenchWorktreeQueryOutcome,
@@ -24,14 +20,11 @@ pub enum Exchange {
     Resume,
 }
 pub enum Action {
-    SidebarQuery {
-        episode: u64,
-        source: Box<AddressedWorktreeSource>,
-    },
-    Query {
-        token: WorktreeToken,
-        source: WorktreeSource,
-        origin: Box<Origin>,
+    /// The checkouts that a Server without `worktree-sets` lists for `source`; without one, for the
+    /// directory in which that Server says the addressed Workspace stands.
+    Listing {
+        addressed: Box<AddressedWorktreeSource>,
+        source: Option<WorktreeSource>,
     },
     Start(Box<Plan>),
     Read(Box<Plan>),
@@ -46,14 +39,7 @@ pub struct Job {
     pub deadline: Instant,
 }
 pub enum Reply {
-    SidebarQuery {
-        episode: u64,
-        result: Result<Box<SidebarDiscovery>, WorktreeNotice>,
-    },
-    Query {
-        token: WorktreeToken,
-        result: Result<Discovery, WorktreeNotice>,
-    },
+    Listing(Result<Box<Survey>, WorktreeNotice>),
     Operation {
         operation: WorkbenchRequestId,
         exchange: Exchange,

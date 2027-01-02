@@ -401,6 +401,55 @@
 				}
 			]
 		},
+		"repositoryName": {
+			"$comment": "The name of a repository's folder. Independent bindings enforce the 255-byte UTF-8 bound.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 255,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f/\\\\]+$"
+		},
+		"setRepository": {
+			"$comment": "One of the repositories a create makes the same branch in: a checkout of it, or its own folder where it is bare, and where its new branch starts, before the create's own base.",
+			"type": "object",
+			"properties": {
+				"directory": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"base": {
+					"$ref": "#/$defs/reference"
+				}
+			},
+			"required": ["directory"],
+			"additionalProperties": false
+		},
+		"setRemoval": {
+			"$comment": "One of the worktrees a removal deletes from the Workspace's folder, and the branch to delete once it is gone. Independent bindings refuse the same path twice.",
+			"type": "object",
+			"properties": {
+				"path": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"deleteBranch": {
+					"$ref": "#/$defs/branchDeletion"
+				}
+			},
+			"required": ["path"],
+			"additionalProperties": false
+		},
+		"memberRemoval": {
+			"$comment": "One worktree a removal deleted, and what became of its branch where the removal was asked to delete it.",
+			"type": "object",
+			"properties": {
+				"path": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"branch": {
+					"$ref": "#/$defs/branchOutcome"
+				}
+			},
+			"required": ["path"],
+			"additionalProperties": false
+		},
 		"intent": {
 			"oneOf": [
 				{
@@ -429,6 +478,15 @@
 						},
 						"path": {
 							"$ref": "#/$defs/directoryPath"
+						},
+						"repositories": {
+							"$comment": "The repositories to make the branch in, all or none of them, each with a worktree named as the repository's folder in the folder that path names. Sent only to a Server that lists worktree-sets.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/setRepository"
+							}
 						},
 						"agentStart": {
 							"$ref": "#/$defs/agentStartProvider",
@@ -493,12 +551,58 @@
 						"deleteBranch": {
 							"$ref": "#/$defs/branchDeletion"
 						},
+						"members": {
+							"$comment": "The worktrees the Workspace's folder holds, where the folder is no checkout itself; each names its own branch to delete. Sent only to a Server that lists worktree-sets.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/setRemoval"
+							}
+						},
 						"leaveConfirmed": {
 							"$comment": "A person confirmed leaving the Workspace's pages that are known to ask before they are left; omitted while false.",
 							"type": "boolean"
 						}
 					},
 					"required": ["kind", "workspaceId", "force", "trustRepository"],
+					"not": {
+						"required": ["deleteBranch", "members"]
+					},
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Deletes worktrees that no Workspace has, as a Close leaves them on disk: the one at path, or members of the folder there. Sent only to a Server that lists worktree-sets.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "delete"
+						},
+						"path": {
+							"$ref": "#/$defs/directoryPath"
+						},
+						"force": {
+							"type": "boolean"
+						},
+						"trustRepository": {
+							"type": "boolean"
+						},
+						"deleteBranch": {
+							"$ref": "#/$defs/branchDeletion"
+						},
+						"members": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/setRemoval"
+							}
+						}
+					},
+					"required": ["kind", "path", "force", "trustRepository"],
+					"not": {
+						"required": ["deleteBranch", "members"]
+					},
 					"additionalProperties": false
 				}
 			]
@@ -539,7 +643,7 @@
 											{
 												"properties": {
 													"kind": {
-														"const": "remove"
+														"enum": ["remove", "delete"]
 													}
 												},
 												"required": ["kind"],
@@ -727,6 +831,10 @@
 				},
 				"files": {
 					"$ref": "#/$defs/fileCount"
+				},
+				"repository": {
+					"$comment": "The repository the operation is at or stopped at, where it has several. Sent only to a Client that lists worktree-sets.",
+					"$ref": "#/$defs/repositoryName"
 				},
 				"restoration": {
 					"$ref": "#/$defs/restoration"
@@ -946,6 +1054,20 @@
 					"additionalProperties": false
 				},
 				{
+					"$comment": "branch-checked-out: another checkout, at path, has the branch. folder-taken: something else is at path, where the worktree goes. Sent only to a Client that lists worktree-sets; another reads git with git-failed.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"enum": ["branch-checked-out", "folder-taken"]
+						},
+						"path": {
+							"$ref": "#/$defs/directoryPath"
+						}
+					},
+					"required": ["kind", "path"],
+					"additionalProperties": false
+				},
+				{
 					"type": "object",
 					"properties": {
 						"kind": {
@@ -1047,6 +1169,15 @@
 									"type": "null"
 								}
 							]
+						},
+						"members": {
+							"$comment": "Every worktree the create asked for, in its order, where it named its repositories; independent bindings require checkout to be the first. Sent only to a Client that lists worktree-sets.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/checkout"
+							}
 						}
 					},
 					"required": ["kind", "checkout", "workspaceId", "reused", "terminalOutcome"],
@@ -1091,9 +1222,62 @@
 						},
 						"branch": {
 							"$ref": "#/$defs/branchOutcome"
+						},
+						"members": {
+							"$comment": "Every worktree the removal named; path is then the folder that held them. Sent only to a Client that lists worktree-sets.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/memberRemoval"
+							}
+						},
+						"folderKept": {
+							"$comment": "Something else is in the folder that held the worktrees, so the folder was kept; omitted while false.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "path", "workspaceId"],
+					"not": {
+						"required": ["branch", "members"]
+					},
+					"dependentRequired": {
+						"folderKept": ["members"]
+					},
+					"additionalProperties": false
+				},
+				{
+					"$comment": "What a delete took away, without a Workspace.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "deleted"
+						},
+						"path": {
+							"$ref": "#/$defs/directoryPath"
+						},
+						"branch": {
+							"$ref": "#/$defs/branchOutcome"
+						},
+						"members": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/memberRemoval"
+							}
+						},
+						"folderKept": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "path"],
+					"not": {
+						"required": ["branch", "members"]
+					},
+					"dependentRequired": {
+						"folderKept": ["members"]
+					},
 					"additionalProperties": false
 				},
 				{

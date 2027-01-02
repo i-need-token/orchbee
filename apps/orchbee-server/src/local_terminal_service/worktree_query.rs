@@ -150,7 +150,7 @@ impl LocalTerminalService {
                 reason @ (Failure::GitFailed { .. }
                 | Failure::SpawnFailed { .. }
                 | Failure::SpawnUnavailable { .. }),
-            ) => self
+            ) if !matches!(request.source, WorktreeSource::Directory { .. }) => self
                 .repository_around(
                     &request.source,
                     request.trust_repository,
@@ -209,9 +209,22 @@ impl LocalTerminalService {
         })
     }
 
-    /// The repository that lists the worktree around `folder`, where the Workspace of `source`
-    /// stands, when Git finds none from inside: a removal that stopped halfway took the worktree's
-    /// `.git` or left no folder.
+    /// The repository that the folder `folder` of this computer is in, as Git finds it there.
+    pub(super) fn repository_at(
+        &self,
+        handle: crate::worker_obcn_carrier::WorkerRequestHandle,
+        folder: &WorkbenchDirectoryPath,
+        deadline: Instant,
+    ) -> Option<Repository> {
+        let base = self.coordinator.lock().ok()?.allocate_identity_block(128)?;
+        let asked = folder.as_str().as_bytes().to_vec();
+        let observed = discover_source(handle, base, asked, false, deadline).ok()?;
+        Repository::read(&observed, folder).ok()
+    }
+
+    /// The repository that lists the worktree around `folder`, which the Workspace of `source`
+    /// stands in or holds where one does, when Git finds none from inside: a removal that stopped
+    /// halfway took the worktree's `.git` or left no folder.
     pub(super) fn repository_around(
         &self,
         source: &WorktreeSource,
@@ -219,17 +232,17 @@ impl LocalTerminalService {
         folder: &WorkbenchDirectoryPath,
         deadline: Instant,
     ) -> Option<Repository> {
-        let (WorktreeSource::Workspace { workspace_id }
-        | WorktreeSource::WorkspaceDirectory { workspace_id, .. }) = source
-        else {
-            return None;
+        let workspace_id = match source {
+            WorktreeSource::Workspace { workspace_id }
+            | WorktreeSource::WorkspaceDirectory { workspace_id, .. } => Some(workspace_id),
+            WorktreeSource::Directory { .. } => None,
         };
         let neighbours = self
             .coordinator
             .lock()
             .ok()?
             .worktree_authority()?
-            .worktree_neighbours(workspace_id);
+            .worktree_neighbours(workspace_id, folder);
         // The checkouts of the repositories that do not know the folder.
         let mut others: Vec<WorkbenchDirectoryPath> = Vec::new();
         for neighbour in neighbours {

@@ -7,6 +7,7 @@ use crate::{
         MenuTarget, MenuView, TabMenuScope, action_name, machine_name,
     },
     client_view::{Binding, Bindings, KeyCode, KeyLabels, Modifiers, join_key_labels},
+    existing_branch::BranchesNote,
     localization::Locale,
     terminal_text::{
         display_width, sanitize_terminal_text, truncate_display, truncate_display_middle,
@@ -50,6 +51,13 @@ struct Keys {
 
 /// The cells a cascaded list's query row leaves for the query itself.
 const QUERY_ROOM: usize = 12;
+
+/// How wide a list of branches is that a query leads, whatever branches a text brings.
+const SEARCHED_BRANCHES_WIDTH: usize = 60;
+/// The cells of a branch's name that its row's end leaves it, where the name has as many.
+const BRANCH_NAME_MINIMUM: usize = 16;
+/// The cells that the end of a branch's row needs to show that a Workspace has it.
+const BRANCH_END_MINIMUM: usize = 12;
 
 /// One menu frame's rows, candidate and natural size, before it is placed.
 struct Measured<'v> {
@@ -385,6 +393,11 @@ fn measure<'v>(
     let desired = reason.map_or(desired, |reason| {
         desired.max(display_width(reason).saturating_add(reason_room))
     });
+    let desired = if menu.source.lists_branches() && menu.query.is_some() {
+        SEARCHED_BRANCHES_WIDTH
+    } else {
+        desired
+    };
     let width = u16::try_from(desired.max(26))
         .unwrap_or(u16::MAX)
         .min(content.width);
@@ -413,8 +426,12 @@ fn measure<'v>(
     } else {
         menu.result_row_height(sized_by, 0, sized_by.len())
     };
-    // A long list of Agents scrolls instead of filling the terminal, as in the window.
-    let result_row_count = if matches!(menu.source, MenuTarget::MoreAgents { .. }) {
+    // A long list of Agents or branches scrolls instead of filling the terminal, as in the window.
+    let searched_branches = menu.source.lists_branches() && menu.query.is_some();
+    let result_row_count = if searched_branches {
+        // A typed text can bring other rows, under which the frame stays as it is.
+        crate::action_menu::ROWS_WITHOUT_QUERY
+    } else if menu.source.lists_branches() || matches!(menu.source, MenuTarget::MoreAgents { .. }) {
         result_row_count.min(crate::action_menu::ROWS_WITHOUT_QUERY)
     } else {
         result_row_count
@@ -699,14 +716,10 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
                 .to_owned()
         } else if matches!(menu.source, MenuTarget::Create(_)) {
             // Every row of a `+` menu creates a Workspace; a Project's name would read as adding one.
-            crate::action_menu::MenuAction::NewWorkspace
-                .title(locale)
-                .to_owned()
-        } else if matches!(menu.source, MenuTarget::CreationWorktrees(None)) {
-            // The sidebar's `+` names no object, so its Worktrees submenu names itself.
-            crate::action_menu::MenuAction::WorkspaceWorktrees
-                .title(locale)
-                .to_owned()
+            locale.start_work_title().to_owned()
+        } else if menu.source.lists_branches() {
+            // Opened by its key, the list names itself.
+            MenuAction::OpenWorktree.title(locale).to_owned()
         } else if let MenuTarget::MainTerminal { main, .. } = match menu.source {
             // A level's Change machine list names the level as its own menu does.
             MenuTarget::Machines(level) => level.as_ref(),
@@ -1193,6 +1206,9 @@ fn search_result_actions(
     if let Some(rows) = menu.machines {
         return machines::results(menu, rows, query, locale);
     }
+    if menu.source.lists_branches() {
+        return branch_results(menu, query);
+    }
     menu.actions
         .iter()
         .enumerate()
@@ -1246,6 +1262,17 @@ fn search_result_actions(
                             })
                 });
             (own_match || child_match).then_some(index)
+        })
+        .collect()
+}
+
+/// The branches `query` names, and what the list says of itself, which no text hides.
+fn branch_results(menu: &MenuView<'_>, query: &str) -> Vec<usize> {
+    (0..menu.actions.len())
+        .filter(|index| match &menu.actions[*index] {
+            MenuAction::OpenBranch(branch) => branch.matches(query),
+            MenuAction::BranchesNote(note) => *note != BranchesNote::More,
+            _ => false,
         })
         .collect()
 }
@@ -1335,6 +1362,15 @@ fn effective_binding(
         && menu.actions.first() == Some(action)
     {
         return effective_binding_for_source(bindings, menu.source, &MenuAction::NewTab, glyphs);
+    }
+    // The menu of the Workspace the person is in starts work where the keys do.
+    if menu.starts_here
+        && matches!(
+            action,
+            MenuAction::NewWorktree | MenuAction::OpenWorktree | MenuAction::QuickWorkspace
+        )
+    {
+        return effective_binding_for_source(bindings, &MenuTarget::Create(None), action, glyphs);
     }
     effective_binding_for_source(bindings, menu.source, action, glyphs)
 }
@@ -1494,14 +1530,32 @@ fn render_row(
             label_left += width + 1;
         }
     }
-    // A label keeps at least one cell beside what the row ends with, and a machine's name enough
-    // to tell it apart; with less room the row ends with nothing.
-    let label_minimum = if matches!(action, MenuAction::MoveToMachine(_)) && menu.machines.is_some()
-    {
-        machines::NAME_MINIMUM
-    } else {
-        1
+    let whole = action_label(
+        locale,
+        menu.source,
+        action,
+        menu.labels[action_index].as_deref(),
+        menu.tabs.map(|tabs| tabs.rows[action_index]),
+        theme.glyphs.middle_dot,
+        theme.glyphs.disclosure_closed,
+    );
+    // A label keeps at least one cell beside what the row ends with, and a machine's or a branch's
+    // name enough to tell it apart; with less room the row ends with nothing.
+    let label_minimum = match action {
+        MenuAction::MoveToMachine(_) if menu.machines.is_some() => machines::NAME_MINIMUM,
+        MenuAction::OpenBranch(_) => BRANCH_NAME_MINIMUM.min(display_width(&whole)),
+        _ => 1,
     };
+    let cut = match action {
+        MenuAction::OpenBranch(_) => cut_end(
+            trailing,
+            usize::from(content_right.saturating_sub(label_left))
+                .saturating_sub(usize::from(ROW_BINDING_GAP) + label_minimum),
+            theme.glyphs.ellipsis,
+        ),
+        _ => None,
+    };
+    let trailing = cut.as_ref().map_or(trailing, std::slice::from_ref);
     let binding_width = Some(trailing_width(trailing))
         .filter(|width| *width > 0)
         .and_then(|width| u16::try_from(width).ok())
@@ -1515,22 +1569,18 @@ fn render_row(
     let binding_rect = binding_width.map(|width| Rect::new(content_right - width, row.y, width, 1));
     let primary_right =
         binding_rect.map_or(row.right(), |rect| rect.x.saturating_sub(ROW_BINDING_GAP));
-    // A folder row names a path, which truncates in the middle (docs/tui/layout.md); every other
-    // label truncates at its end.
-    let truncate = if matches!(action, MenuAction::WorkspaceInFolder(_)) {
+    // A row that names a path truncates it in the middle (docs/tui/layout.md); every other label
+    // truncates at its end.
+    let path = match action {
+        MenuAction::WorkspaceInFolder(_) => true,
+        MenuAction::OpenBranch(branch) => branch.branch.is_none(),
+        _ => false,
+    };
+    let truncate = if path {
         truncate_display_middle
     } else {
         truncate_display
     };
-    let whole = action_label(
-        locale,
-        menu.source,
-        action,
-        menu.labels[action_index].as_deref(),
-        menu.tabs.map(|tabs| tabs.rows[action_index]),
-        theme.glyphs.middle_dot,
-        theme.glyphs.disclosure_closed,
-    );
     let room = usize::from(primary_right.min(content_right).saturating_sub(label_left));
     // A terminal on another machine than the one above it, and a folder on another machine than
     // this computer, names that machine after its name, which gives way first.
@@ -1836,12 +1886,32 @@ fn trailing<'a>(
     if let Some(binding) = binding {
         return vec![(binding.into(), Role::HintKey)];
     }
+    if let MenuAction::OpenBranch(branch) = action {
+        return vec![(
+            sanitize_terminal_text(&locale.branch_end(branch))
+                .into_owned()
+                .into(),
+            Role::TextSecondary,
+        )];
+    }
     if let (MenuAction::ChangeMachine, Some(label)) = (action, menu.labels[index].as_deref()) {
         return vec![(machine_name(label, locale), Role::TextSecondary)];
     }
     menu.notes[index]
         .and_then(|note| locale.menu_row_note(note))
         .map_or_else(Vec::new, |note| vec![(note, Role::TextSecondary)])
+}
+
+/// The end of a branch's row cut to `room` cells; none where it fits, and where what stands first
+/// in it does not.
+fn cut_end(
+    trailing: &[(Cow<'_, str>, Role)],
+    room: usize,
+    ellipsis: &str,
+) -> Option<(Cow<'static, str>, Role)> {
+    let (text, role) = trailing.first()?;
+    (room >= BRANCH_END_MINIMUM && display_width(text) > room)
+        .then(|| (truncate_display(text, room, ellipsis).into(), *role))
 }
 
 fn trailing_width(trailing: &[(Cow<'_, str>, Role)]) -> usize {
@@ -1859,6 +1929,8 @@ fn no_results(menu: &MenuView<'_>, locale: Locale) -> &'static str {
         locale.shell().board.picker.no_match
     } else if matches!(menu.source, MenuTarget::ChildProfiles(_)) {
         locale.new_terminal_no_results()
+    } else if menu.source.lists_branches() {
+        locale.branches_no_results()
     } else {
         locale.menu_search_no_results()
     }

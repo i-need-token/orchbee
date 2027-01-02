@@ -2,7 +2,10 @@
 //! retained worktree read jobs. It represents job progress without running Git, retaining a
 //! process, or settling cancellation.
 
-use crate::{GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId};
+use crate::{
+    GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
+    WorktreeSurveyScope,
+};
 
 /// Byte bound on the Start action's directory operand: one absolute local-platform
 /// path, nonempty and NUL-free.
@@ -63,8 +66,25 @@ pub enum WorktreeJobAction {
         repository: Option<Vec<u8>>,
         base: Option<GitReference>,
     },
+    /// `StartStatusWithChanges`, or `StartStatus` unless `counted`, of each of the worktrees that
+    /// `folder` holds one level below it, where it is in no repository itself and the checkouts it
+    /// holds are all linked ones, and of `directory` otherwise. A Worker that predates it answers
+    /// the frame as unreadable and does nothing.
+    StartFolderStatus {
+        folder: Vec<u8>,
+        directory: Vec<u8>,
+        counted: bool,
+    },
+    /// Finds the repositories that folders stand in, or hold one level below them where they are in
+    /// none. A Worker that predates it answers the frame as unreadable and does nothing.
+    StartSurvey(WorktreeSurveyScope),
     Poll {
         job_id: OperationId,
+    },
+    /// `Poll` for the part of a finished survey that begins at `offset`.
+    PollPart {
+        job_id: OperationId,
+        offset: u32,
     },
     Cancel {
         job_id: OperationId,
@@ -79,8 +99,12 @@ impl WorktreeJobAction {
             Self::Start { .. }
             | Self::StartStatus { .. }
             | Self::StartStatusWithChanges { .. }
-            | Self::StartRemovalFacts { .. } => matches!(outcome, WorktreeJobOutcome::Start(_)),
-            Self::Poll { .. } => matches!(outcome, WorktreeJobOutcome::Poll(_)),
+            | Self::StartRemovalFacts { .. }
+            | Self::StartFolderStatus { .. }
+            | Self::StartSurvey(_) => matches!(outcome, WorktreeJobOutcome::Start(_)),
+            Self::Poll { .. } | Self::PollPart { .. } => {
+                matches!(outcome, WorktreeJobOutcome::Poll(_))
+            }
             Self::Cancel { .. } => matches!(outcome, WorktreeJobOutcome::Cancel(_)),
         }
     }
@@ -107,6 +131,22 @@ impl WorktreeJobAction {
             directory,
             repository,
             base,
+        })
+    }
+
+    pub fn start_folder_status(
+        folder: Vec<u8>,
+        directory: Vec<u8>,
+        counted: bool,
+    ) -> Result<Self, ProtocolError> {
+        check_fields(folder.len() + directory.len())?;
+        for path in [&folder, &directory] {
+            Self::start(path.clone(), None)?;
+        }
+        Ok(Self::StartFolderStatus {
+            folder,
+            directory,
+            counted,
         })
     }
 
@@ -211,6 +251,16 @@ pub struct WorktreeRemovalFacts {
     pub branch: Option<WorktreeRemovalBranch>,
 }
 
+/// The status of one of the worktrees a folder holds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeMemberStatus {
+    /// The name of its folder in the one that holds it.
+    pub folder: String,
+    /// The branch headers `git status` prints, empty where Git gave none.
+    pub status: Vec<u8>,
+    pub changes: Option<WorktreeLineChanges>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeJobPollOutcome {
     Pending,
@@ -227,6 +277,14 @@ pub enum WorktreeJobPollOutcome {
     },
     /// The facts of a `StartRemovalFacts` job.
     RemovalFactsCompleted(WorktreeRemovalFacts),
+    /// The worktrees that the folder of a `StartFolderStatus` job holds, by name.
+    FolderStatusCompleted(Vec<WorktreeMemberStatus>),
+    /// A part of the `total` bytes that `WorktreeSurvey::decode` reads, from the offset asked for;
+    /// empty at their end.
+    SurveyPart {
+        total: u32,
+        part: Vec<u8>,
+    },
     SourceCompleted {
         common_dir: Vec<u8>,
         source_checkout: Vec<u8>,
@@ -281,6 +339,32 @@ impl WorktreeJobPollOutcome {
             stderr,
             changes,
         })
+    }
+
+    pub fn folder_status_completed(
+        members: Vec<WorktreeMemberStatus>,
+    ) -> Result<Self, ProtocolError> {
+        // Each field's length and each count stand beside the text.
+        check_fields(
+            members
+                .iter()
+                .map(|member| member.folder.len() + member.status.len() + 16)
+                .sum(),
+        )?;
+        Ok(Self::FolderStatusCompleted(members))
+    }
+
+    /// The part of `survey`, the bytes of an encoded survey, that begins at `offset`.
+    #[must_use]
+    pub fn survey_part(survey: &[u8], offset: u32) -> Self {
+        let rest = usize::try_from(offset)
+            .ok()
+            .and_then(|offset| survey.get(offset..))
+            .unwrap_or_default();
+        Self::SurveyPart {
+            total: u32::try_from(survey.len()).unwrap_or(u32::MAX),
+            part: rest[..rest.len().min(MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES)].to_vec(),
+        }
     }
 
     pub fn source_completed(

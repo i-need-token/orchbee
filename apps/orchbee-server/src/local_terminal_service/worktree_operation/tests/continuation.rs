@@ -18,6 +18,7 @@ fn create(fixture: &Fixture) -> WorktreeIntent {
         agent_start: None,
         agent_choices: None,
         agent_message: None,
+        repositories: vec![],
     }
 }
 
@@ -28,6 +29,7 @@ fn remove(fixture: &Fixture) -> WorktreeIntent {
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     }
 }
 
@@ -43,6 +45,7 @@ fn removed() -> Completion {
     Completion::Removed {
         path: AbsoluteCwd::new("C:/w").unwrap(),
         branch: None,
+        holder_kept: false,
     }
 }
 
@@ -85,6 +88,7 @@ fn a_create_is_sent_again_as_its_own_once_git_may_have_changed_something() {
             ));
         }
         fixture.finish_job(checkout(false));
+        fixture.finish_job(can_create());
         let create = fixture.finish_job(failed(WorktreeMutationError::Timeout, effect));
         assert_eq!(repeated(&create), expected);
         assert!(matches!(
@@ -102,6 +106,7 @@ fn the_files_a_job_has_done_are_shown_until_it_ends() {
     let mut fixture = Fixture::new();
     fixture.start(create(&fixture));
     fixture.finish_job(checkout(false));
+    fixture.finish_job(can_create());
     let started = fixture.receive();
     fixture.reply(
         &started,
@@ -138,6 +143,7 @@ fn an_operation_goes_on_with_the_worker_that_replaces_its_own() {
     let mut fixture = Fixture::new();
     fixture.start(create(&fixture));
     fixture.finish_job(checkout(false));
+    fixture.finish_job(can_create());
     let started = fixture.receive();
     assert!(!repeated(&started));
     fixture.reply(

@@ -22,7 +22,6 @@
 
 use super::WorkbenchClientUi;
 use super::close_question::CloseQuestion;
-use super::worktree_launch::WorktreeMode;
 use crate::client_view::{ClientAction, ClientActionDisposition, ClientKey, PanelDirection};
 use crate::localization::WorkbenchClientNotice;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
@@ -57,9 +56,11 @@ pub(super) enum HeldIntent {
     /// Close of the current Workspace, aimed at the Context the landing switch was headed for when
     /// the key was pressed. It runs only once the switch landed there; anywhere else it is refused.
     CurrentWorkspaceClose(ClientContextLocation),
-    /// A Worktree form or listing was requested, for a create from the Start Agent picker with the
-    /// Agent its new Workspace's first shell runs.
-    Worktree(WorktreeMode, Option<&'static str>),
+    /// The form of a new branch was requested, from the Start Agent picker with the Agent its new
+    /// Workspace's first shell runs.
+    Worktree(Option<&'static str>),
+    /// The list of the branches that exist already was requested.
+    Branches,
     /// The next or previous Context was requested. Terminal input waits with it.
     Context { next: bool },
     /// A Tab or Panel action of the current Workspace, resolved against the landed projection.
@@ -627,8 +628,12 @@ impl WorkbenchClientUi {
                         }
                         changed = true;
                     }
-                    HeldIntent::Worktree(mode, agent) => {
-                        let _disposition = self.request_worktree_starting(mode, agent);
+                    HeldIntent::Worktree(agent) => {
+                        let _disposition = self.request_worktree(agent, None);
+                        changed = true;
+                    }
+                    HeldIntent::Branches => {
+                        let _disposition = self.request_branches();
                         changed = true;
                     }
                     HeldIntent::Context { next } => {

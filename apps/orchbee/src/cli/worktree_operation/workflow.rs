@@ -2,7 +2,7 @@
 //! Git, Workspace, and restoration outcomes in its receipt. It does not execute Git locally or
 //! replay a mutation after unknown delivery.
 
-use super::{Answer, Observation, Wait, emit};
+use super::{Answer, Observation, Wait, emit, removal, together};
 use crate::cli_text::CliText;
 use crate::{
     cli::{
@@ -11,14 +11,14 @@ use crate::{
         console_interrupt::SignalWatch,
         failure_output,
         operation::Probe,
-        query,
+        query, repository_survey,
     },
     invocation::{OutputFormat, WorktreeCommand, WorktreeStartKind},
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
     SessionId, WorkbenchRequestId, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
-    WorkbenchWorktreeRequest, WorktreeIntent, WorktreeOperationPhase, WorktreeOperationStatus,
+    WorkbenchWorktreeRequest, WorktreeOperationPhase, WorktreeOperationStatus,
 };
 use std::{
     io::Write as _,
@@ -46,15 +46,14 @@ pub(super) fn run(
             .into();
         }
     };
-    let mut answer = Answer {
+    let mut answer = Answer::new(
         operation_id,
-        observation: Observation::Unavailable {
+        Observation::Unavailable {
             reason: "not-submitted",
         },
-        wait: None,
-        post_open: matches!(command, WorktreeCommand::Start(start) if start.focus)
-            .then(super::post_open::Receipt::new),
-    };
+    );
+    answer.post_open = matches!(command, WorktreeCommand::Start(start) if start.focus)
+        .then(super::post_open::Receipt::new);
     let mut session_id = None;
     let result = observe(command, &mut answer, &mut session_id, &mut signals, locale);
     let mut finalization = None;
@@ -125,6 +124,15 @@ fn observe(
     if interrupted(answer, signals, deadline)? {
         return Ok(());
     }
+    if let WorktreeCommand::Start(start) = command
+        && let WorktreeStartKind::Create {
+            repositories: named,
+            ..
+        } = &start.kind
+        && !named.is_empty()
+    {
+        repository_survey::served(&client)?;
+    }
     // An explicit checkout path needs no configured root, and a Server with `worktrees-path`
     // names none: it places the checkout by its own rule.
     let root = if matches!(command, WorktreeCommand::Start(start) if matches!(start.kind, WorktreeStartKind::Create { path: None, .. }))
@@ -142,29 +150,11 @@ fn observe(
     let mut selected = None;
     let action = match command {
         WorktreeCommand::Start(start) => {
-            let (project_id, intent) = if let WorktreeStartKind::Remove {
-                force,
-                delete_branch,
-            } = start.kind
-            {
-                let (project_id, mut intent) =
-                    super::selection::intent(start, &snapshot, std::env::current_dir)?;
-                if delete_branch
-                    && let WorktreeIntent::Remove {
-                        workspace_id,
-                        delete_branch,
-                        ..
-                    } = &mut intent
-                {
-                    *delete_branch = Some(super::branch_removal::deletion(
-                        &mut client,
-                        &snapshot,
-                        workspace_id,
-                        force,
-                        (deadline, signals),
-                    )?);
-                }
-                (project_id, intent)
+            let (project_id, intent) = if let WorktreeStartKind::Remove(asked) = &start.kind {
+                let settled =
+                    removal::settle(start, asked, &mut client, &snapshot, (deadline, signals))?;
+                answer.kept_branches = settled.kept_branches;
+                (None, settled.intent)
             } else {
                 let prepared = crate::cli::worktree_source::workflow::prepare(
                     crate::cli::worktree_source::workflow::Request {
@@ -198,9 +188,17 @@ fn observe(
                         root,
                     )?;
                 }
-                let start = &configured;
-                super::selection::intent_from_source(start, prepared.project, prepared.source)?
+                let repositories = together::settle(
+                    &mut configured,
+                    &prepared.source,
+                    &mut client,
+                    &snapshot,
+                    (deadline, signals),
+                )?;
+                let intent = super::selection::intent(&configured, prepared.source, repositories)?;
+                (prepared.project, intent)
             };
+            answer.subject = super::subject(&start.kind, &intent, &snapshot);
             WorkbenchWorktreeAction::Start {
                 operation_id: answer.operation_id.clone(),
                 project_id,
@@ -335,6 +333,7 @@ fn announce(answer: &Answer, locale: Locale) -> bool {
         answer.operation_id.as_str(),
         *phase == WorktreeOperationPhase::Removing,
         files.total,
+        progress.repository.as_deref(),
     );
     let mut stderr = std::io::stderr().lock();
     // A failed write changes nothing.

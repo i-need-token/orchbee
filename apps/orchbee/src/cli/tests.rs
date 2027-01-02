@@ -1062,6 +1062,7 @@ fn fixed_outputs_are_far_below_the_bound() {
         CommandPath::PanelClearAgentAuthority,
         CommandPath::PanelReleaseAgent,
         CommandPath::WorkspaceMove,
+        CommandPath::RepositoryList,
         CommandPath::WorktreeList,
         CommandPath::WorktreeCreate,
         CommandPath::WorktreeOpen,
@@ -1121,6 +1122,7 @@ fn fixed_outputs_are_far_below_the_bound() {
         "tui",
         "workspace",
         "worktree",
+        "repository",
     ];
     let verbs = [
         "set-project",

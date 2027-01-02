@@ -1,0 +1,286 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.cli.failure.repositories",
+	"title": "Repositories in reach failure",
+	"$comment": "Why a command could not read the repositories in reach or take one it was told. read-unavailable: the folder is on another machine, or its machine is busy. source-changed: the Workspace moved during the read. no-worktree, no-shared-folder, no-shared-branch: the Workspace --into-workspace names has no worktree, one that nothing can lie beside, or worktrees on different branches. Nothing was applied.",
+	"type": "object",
+	"required": ["schema", "version", "failure"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.cli.failure.repositories"
+		},
+		"version": {
+			"const": 1
+		},
+		"failure": {
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "denied"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["read-denied"]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "service-unavailable"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["read-unavailable", "session-unavailable"]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "timeout"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["read-timeout"]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "transport-loss"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["connection-lost"]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "protocol-invalid"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["answer-invalid"]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "not-found"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["source-not-found"]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "rejected"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": [
+										"source-changed",
+										"no-worktree",
+										"no-shared-folder",
+										"no-shared-branch",
+										"too-many-repositories"
+									]
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "not-found"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason", "repository", "candidates"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["repository-not-found"]
+								},
+								"repository": {
+									"description": "The name the command was given.",
+									"type": "string"
+								},
+								"candidates": {
+									"description": "The repositories in reach.",
+									"type": "array",
+									"maxItems": 16,
+									"items": {
+										"$ref": "#/$defs/candidate"
+									}
+								}
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"required": ["kind", "details"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "ambiguous"
+						},
+						"details": {
+							"type": "object",
+							"required": ["stage", "reason", "repository", "candidates", "totalCount"],
+							"additionalProperties": false,
+							"properties": {
+								"stage": {
+									"const": "repositories"
+								},
+								"reason": {
+									"enum": ["repository-ambiguous"]
+								},
+								"repository": {
+									"description": "The name the command was given.",
+									"type": "string"
+								},
+								"candidates": {
+									"description": "The repositories in reach that have the name.",
+									"type": "array",
+									"minItems": 2,
+									"maxItems": 16,
+									"items": {
+										"$ref": "#/$defs/candidate"
+									}
+								},
+								"totalCount": {
+									"type": "integer",
+									"minimum": 2
+								}
+							}
+						}
+					}
+				}
+			]
+		}
+	},
+	"$defs": {
+		"directoryPath": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 4096,
+			"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000]*$"
+		},
+		"candidate": {
+			"type": "object",
+			"required": ["name", "root"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 255
+				},
+				"root": {
+					"$ref": "#/$defs/directoryPath"
+				}
+			}
+		}
+	}
+}

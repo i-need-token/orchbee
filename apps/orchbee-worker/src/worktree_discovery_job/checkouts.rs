@@ -20,7 +20,7 @@ mod watch;
 
 pub(super) use apart::Apart;
 use memory::{Memory, Next, Task};
-pub(super) use place::{Found, Names, Sources, find};
+pub(super) use place::{Found, Held, Names, Place, Sources, find, held, worktrees_in};
 
 /// Whether the system watches each folder by itself, so that folders which came to be in a watched
 /// checkout have to be looked for.

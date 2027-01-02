@@ -681,44 +681,31 @@ impl PointerState {
                 ModalControl::Close => {
                     port.surface_action(SurfaceAction::Setup(SetupAction::Close(token)));
                 }
-                ModalControl::Surface
-                | ModalControl::Abandon
-                | ModalControl::Field(_)
-                | ModalControl::Toggle => {}
+                ModalControl::Surface | ModalControl::Abandon | ModalControl::Field(_) => {}
             },
-            Some(ControlTarget::Worktree(token, control)) => match control {
-                ModalControl::Field(index) => {
-                    port.surface_input(SurfaceInput::Worktree {
-                        token,
-                        edit: crate::workbench_state::worktree_launch::WorktreeEdit::Field(index),
-                    });
+            Some(ControlTarget::Worktree(token, control)) => {
+                use crate::workbench_state::worktree_launch::WorktreeEdit;
+                let mut edit = |edit| {
+                    port.surface_input(SurfaceInput::Worktree { token, edit });
+                };
+                match control {
+                    ModalControl::Field(place) => edit(WorktreeEdit::Field(place)),
+                    ModalControl::Choice(place) => edit(WorktreeEdit::Choose(place)),
+                    ModalControl::Abandon => edit(WorktreeEdit::Abandon),
+                    ModalControl::Submit => {
+                        port.surface_action(SurfaceAction::Worktree(WorktreeAction::Submit(token)));
+                    }
+                    ModalControl::Cancel => {
+                        port.surface_action(SurfaceAction::Worktree(WorktreeAction::Dismiss(
+                            token,
+                        )));
+                    }
+                    ModalControl::Close => {
+                        port.surface_action(SurfaceAction::Worktree(WorktreeAction::Close(token)));
+                    }
+                    ModalControl::Surface | ModalControl::NextField => {}
                 }
-                ModalControl::Abandon => {
-                    port.surface_input(SurfaceInput::Worktree {
-                        token,
-                        edit: crate::workbench_state::worktree_launch::WorktreeEdit::Abandon,
-                    });
-                }
-                ModalControl::Toggle => {
-                    port.surface_input(SurfaceInput::Worktree {
-                        token,
-                        edit: crate::workbench_state::worktree_launch::WorktreeEdit::Toggle,
-                    });
-                }
-                ModalControl::Choice(index) => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Choose {
-                        token,
-                        index,
-                    }));
-                }
-                ModalControl::Submit => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Submit(token)));
-                }
-                ModalControl::Cancel | ModalControl::Close => {
-                    port.surface_action(SurfaceAction::Worktree(WorktreeAction::Dismiss(token)));
-                }
-                ModalControl::Surface | ModalControl::NextField => {}
-            },
+            }
             _ => {}
         }
         true

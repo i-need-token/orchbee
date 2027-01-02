@@ -1,6 +1,6 @@
 //! Creation gestures preserve the painted source and never forward terminal input.
 use super::*;
-use crate::action_menu::{DrawnMenuSource, DrawnTabCreate};
+use crate::action_menu::{DrawnMenuSource, DrawnTabCreate, MenuTarget};
 use crate::tui_hit_map::HitRegion;
 use crate::workbench_projection::ClientContextLocation;
 use orchbee_workbench_protocol::{SessionId, WorkbenchRevision, WorkbenchTerminalContextId};
@@ -199,36 +199,46 @@ fn project_create_entry_uses_the_existing_exact_machine_and_session_menu_admissi
         revision: WorkbenchRevision::new(1),
     };
     drawn.menu_source = Some(source.clone());
-    // A dedicated painted Project control, with no overlapping header hit.
-    drawn.regions.clear();
-    drawn.regions.push(HitRegion {
-        layer: HitLayer::Chrome,
-        rect: Rect::new(20, 1, 3, 1),
-        target: HitTarget::CreateMenu(Some(project.clone())),
-        interaction: None,
-        stratum: 0,
-    });
-    for stale in [false, true] {
-        let mut pointer = PointerState::default();
-        let mut port = RecordingPort::default();
-        pointer.set_capture(true);
-        let mut map = drawn.clone();
-        if stale {
-            map.menu_source.as_mut().unwrap().session =
-                SessionId::parse(&format!("{:032x}", 999)).unwrap();
+    // The `+` of a Project's row, and the Sidebar's own, which stands for no Project.
+    for painted in [Some(project), None] {
+        drawn.regions.clear();
+        drawn.regions.push(HitRegion {
+            layer: HitLayer::Chrome,
+            rect: Rect::new(20, 1, 3, 1),
+            target: HitTarget::CreateMenu(painted.clone()),
+            interaction: None,
+            stratum: 0,
+        });
+        for stale in [false, true] {
+            let mut pointer = PointerState::default();
+            let mut port = RecordingPort::default();
+            pointer.set_capture(true);
+            let mut map = drawn.clone();
+            if stale {
+                map.menu_source.as_mut().unwrap().session =
+                    SessionId::parse(&format!("{:032x}", 999)).unwrap();
+            }
+            pointer.publish(map);
+            let outcome = pointer.event(
+                &mut view,
+                &mut port,
+                Instant::now(),
+                event(MouseAction::Press, MouseButton::Left, 21, 1),
+            );
+            let opened = match outcome {
+                PointerOutcome::MenuRequested {
+                    target: MenuTarget::Drawn { target, .. },
+                    ..
+                } => Some(*target),
+                _ => None,
+            };
+            match (&painted, stale) {
+                (Some(_), true) => assert_eq!(opened, None),
+                (Some(_), false) => assert!(matches!(opened, Some(MenuTarget::Create(Some(_))))),
+                (None, _) => assert_eq!(opened, Some(MenuTarget::Create(None))),
+            }
+            assert!(port.actions.is_empty() && port.forwarded.is_empty());
         }
-        pointer.publish(map);
-        let outcome = pointer.event(
-            &mut view,
-            &mut port,
-            Instant::now(),
-            event(MouseAction::Press, MouseButton::Left, 21, 1),
-        );
-        assert_eq!(
-            matches!(outcome, PointerOutcome::MenuRequested { target: crate::action_menu::MenuTarget::Drawn { target, .. }, .. } if matches!(*target, crate::action_menu::MenuTarget::Create(Some(_)))),
-            !stale
-        );
-        assert!(port.actions.is_empty() && port.forwarded.is_empty());
     }
 }
 

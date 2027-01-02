@@ -1,5 +1,6 @@
 use super::*;
 use crate::{
+    local_terminal_service::ShownGitFacts,
     worker_obcn_carrier::{WorkerWireExit, create_worker_carrier},
     worker_registry::{WorkerAdmission, WorkerRegistry},
 };
@@ -17,6 +18,8 @@ use std::{
     sync::{Arc, Mutex},
     thread::{self, JoinHandle},
 };
+
+mod repositories;
 
 fn id(value: u128) -> WorkbenchRequestId {
     WorkbenchRequestId::parse(&format!("{value:032x}")).unwrap()
@@ -175,8 +178,12 @@ impl Fixture {
             WorktreeJobAction::Start { .. }
             | WorktreeJobAction::StartStatus { .. }
             | WorktreeJobAction::StartStatusWithChanges { .. }
-            | WorktreeJobAction::StartRemovalFacts { .. } => request.operation_id,
-            WorktreeJobAction::Poll { job_id } | WorktreeJobAction::Cancel { job_id } => job_id,
+            | WorktreeJobAction::StartRemovalFacts { .. }
+            | WorktreeJobAction::StartFolderStatus { .. }
+            | WorktreeJobAction::StartSurvey(_) => request.operation_id,
+            WorktreeJobAction::Poll { job_id }
+            | WorktreeJobAction::PollPart { job_id, .. }
+            | WorktreeJobAction::Cancel { job_id } => job_id,
         };
         write_message(
             &mut self.peer,
@@ -364,7 +371,8 @@ fn the_facts_of_a_checkout_that_cannot_answer_are_read_in_its_repository() {
         protocol_version: ProtocolVersion,
         request_id: id(1000),
         session_id: fixture.snapshot().session_id,
-        workspace_id: workspace,
+        workspace_id: Some(workspace),
+        checkout: None,
     };
     let service = Arc::clone(&fixture.service);
     let read = thread::spawn(move || service.execute_worktree_removal_facts(request));
@@ -496,7 +504,7 @@ fn spawn_workspace_git(
                 session_id: snapshot.session_id,
                 workspace_id,
             },
-            false,
+            ShownGitFacts::default(),
         )
     })
 }
@@ -547,7 +555,7 @@ fn assert_status_is_not_admitted(fixture: &Fixture, workspace: WorkbenchWorkspac
                 session_id,
                 workspace_id: workspace,
             },
-            false,
+            ShownGitFacts::default(),
         ))
         .unwrap();
     });
@@ -882,7 +890,7 @@ fn workspace_git_status_denies_wrong_session_and_fences_lost_worker_without_retr
             session_id: orchbee_workbench_protocol::SessionId::parse(&"aa".repeat(16)).unwrap(),
             workspace_id: workspace.clone(),
         },
-        false,
+        ShownGitFacts::default(),
     );
     assert_eq!(
         denied.outcome,
@@ -918,7 +926,11 @@ fn counted_workspace_git_carries_line_counts_and_an_older_worker_still_reads_the
             workspace_id: workspace,
         };
         let service = Arc::clone(&fixture.service);
-        let read = thread::spawn(move || service.execute_workspace_git(request, true));
+        let shown = ShownGitFacts {
+            changes: true,
+            ..ShownGitFacts::default()
+        };
+        let read = thread::spawn(move || service.execute_workspace_git(request, shown));
         let counted = fixture.receive();
         assert_eq!(
             counted.action,
@@ -1000,8 +1012,9 @@ fn workspace_git_deadline_returns_before_start_or_poll_reply_and_late_cleanup_ke
         let service = fixture.service.clone();
         let began = Instant::now();
         let deadline = began + Duration::from_millis(500);
-        let read =
-            thread::spawn(move || service.execute_workspace_git_until(request, false, deadline));
+        let read = thread::spawn(move || {
+            service.execute_workspace_git_until(request, ShownGitFacts::default(), deadline)
+        });
         let start = fixture.receive();
         assert!(matches!(
             start.action,

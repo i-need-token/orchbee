@@ -251,8 +251,8 @@ impl WorkbenchClientUi {
                 self.activate_worktree(token);
                 None
             }
-            SurfaceAction::Worktree(WorktreeAction::Choose { token, index }) => {
-                self.choose_worktree(token, index);
+            SurfaceAction::Worktree(WorktreeAction::Close(token)) => {
+                self.close_worktree(token);
                 None
             }
             SurfaceAction::Tabs(TabAction::RequestClose { source, tab }) => {

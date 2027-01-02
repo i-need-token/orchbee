@@ -865,7 +865,10 @@ Create carries source directory, checkout path, branch, base, whether the base i
 whether it is repeated: a repository that lacks an optional base starts the branch at `HEAD`, and
 one that lacks any other fails the Create. A repeated Create, sent where an earlier attempt ended
 unseen, takes the checkout of its branch at its path for its own; any other fails because it
-exists. Open carries source
+exists. A Create may also follow a remote: a branch that only a remote has is then taken from there
+instead of starting at the base. InspectCreate reads what a Create with the same operands would do,
+or fails as it would, so that a create in several repositories is refused before the first of them is
+written. Open carries source
 and exactly one path or branch selector, including the main checkout. A Create or Open of a
 worktree that Git was ended in the middle of creating, which Git keeps locked as `initializing`,
 writes the files that are missing. InspectSource resolves the source checkout, including a source subdirectory. InspectRemove observes one registered linked
@@ -874,7 +877,8 @@ nothing stands at its path. Remove carries source, checkout, expected common Git
 directory, force and an optional branch deletion: the branch and the commit it named when the
 person chose to delete it. It deletes the folder with `.git` last, then the repository's record,
 then the branch, so an attempt that stopped anywhere is finished by the next one; a link in the
-folder goes as a link. Every intent also carries explicit repository trust. These are
+folder goes as a link. It can be asked to take the folder that held the checkout too, which was made
+for it: that goes only once nothing is left in it, and the answer says when it was kept. Every intent also carries explicit repository trust. These are
 semantic operands, never an executable, shell expression or arbitrary argv.
 
 Paths use the existing absolute, NUL-free UTF-8 `AbsoluteCwd` limit (4096 bytes).
@@ -909,12 +913,15 @@ An interrupted or failed Git mutation is never represented as proven rollback.
 OBCN version 1 kind 21 encodes operation ID (16), Worker ID (16), generation (u64),
 and action (u8: 1 Start, 2 Poll, 3 Cancel). Poll/Cancel add Job ID (16). Start adds
 trust (strict boolean), intent tag (1 Create, 2 Open, 3 InspectRemove, 4 Remove, 5 InspectSource,
-6 Remove with branch deletion, 7 Create with an optional base, 8 a repeated Create), source and its
-intent operands in the order above; tags 1 and 7 differ only in the tag, and tag 8 ends with the
-strict boolean of the optional base. Open selector
+6 Remove with branch deletion, 7 Create with an optional base, 8 a repeated Create, 9 a Create that
+follows a remote, 10 InspectCreate, 11 Remove with the folder that held it), source and its
+intent operands in the order above; tags 1 and 7 differ only in the tag, tag 8 ends with the strict
+boolean of the optional base, tag 9 with that one and whether it is repeated, and tag 10 with that one
+and whether it follows a remote. Open selector
 tags 1/2 are path/branch. Remove force follows its expected common directory; tag 6 encodes tag 4's
 operands, then the branch reference and the commit's lowercase hexadecimal object name (40 or 64
-digits), so a removal that keeps its branch keeps tag 4's bytes. Strings and byte fields use a
+digits), so a removal that keeps its branch keeps tag 4's bytes; tag 11 puts a presence byte before
+them. Strings and byte fields use a
 u16 byte length; integers are big-endian. All UTF-8 and checked constructors run on
 decode. No unknown tag, trailing bytes, invalid identity, boolean or option is accepted.
 
@@ -924,17 +931,20 @@ Unsupported; 255 is RejectedFencing. Poll tags 1–5 are Pending, Completed, Unk
 PhysicalUnknown and Pending with the files written or deleted so far and their total (u32 each);
 255 is RejectedFencing. Completed adds 1 Checkout, 2 Removed, 3 Failed or
 4 Removed with a branch outcome: the path, then tag 1 Deleted, 2 Moved, 3 Failed with u16-prefixed
-diagnostics, or 4 Unknown. Checkout fields follow the observation order above, with strict 0/1 branch
+diagnostics, or 4 Unknown. 5 CreateInspected holds the repository's root and common directory, whether
+the checkout is there already, the branch's origin (1 local, 2 remote, 3 new) and its commit; 6 is
+Removed with the folder that held it kept: the path, a presence byte and the branch outcome. Checkout fields follow the observation order above, with strict 0/1 branch
 option and dirty boolean. Failed adds stage, effect, failure tag and diagnostics.
-Failure tags 1–15 are GitFailed (optional i32 exit code), SpawnUnavailable, SpawnFailed,
+Failure tags 1–17 are GitFailed (optional i32 exit code), SpawnUnavailable, SpawnFailed,
 InvalidRepository, CheckoutNotFound, MainCheckout, Dirty, InvalidReference, TooLarge,
-Timeout, Cancelled, Io, RepositoryChanged, AmbiguousCheckout and InUse, which adds the path below
+Timeout, Cancelled, Io, RepositoryChanged, AmbiguousCheckout, InUse, which adds the path below
 the checkout that a program keeps open (at most 1024 bytes) and the program's name (at most 256),
-each empty where the system does not say it. Timeout means that Git showed no progress, not that
+each empty where the system does not say it, and BranchCheckedOut and FolderTaken, which add the path
+that is in the way. Timeout means that Git showed no progress, not that
 it took long. Cancel tags 1–4 are Registered,
 AlreadyTerminal, Unknown and PhysicalUnknown; 255 is RejectedFencing.
 
-The largest request is a repeated maximum-field Create: 7989 payload bytes. The largest result
+The largest request is a maximum-field Create that follows a remote: 7990 payload bytes. The largest result
 is a Checkout observation: 7982 payload bytes. Both remain below the 40,960-byte
 frame payload cap. Public conformance tests cover hand-derived golden frames, all
 variants, maximum lengths, strict truncations and malformed fields. They do not prove
@@ -1089,6 +1099,17 @@ u32 unique commit count, and a `deletable` boolean. Detached checkouts and branc
 carry no branch. Where Git lists no checkout at the directory, the job ends as `GitFailed` does for a
 folder outside every repository. A Worker that predates tag 7 answers it with kind 42, having done
 nothing.
+
+`StartFolderStatus` action tag 8 asks as tags 5 and 6 do about each worktree that one folder holds,
+where that folder is in no repository and holds nothing but linked checkouts, and about its second
+folder otherwise, as those tags answer. Which of the two it is, is read each time, since nothing
+records that the worktrees belong together. Its own answer is poll tag 17 `FolderStatusCompleted`.
+
+`StartSurvey` action tag 9 finds the repositories that folders stand in, or hold one level below them,
+with their checkouts and newest branches. An answer of a repository with many branches is larger than
+a frame, so the Worker keeps it encoded and `PollPart` action tag 10 reads it in parts, as poll tag 18
+`SurveyPart`, until the total the first one names is there. A Worker that predates these tags answers
+them with kind 42, having done nothing.
 
 ## Viewer selection and export controls
 

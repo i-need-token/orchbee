@@ -78,6 +78,7 @@ impl RenameServer {
                             | WorkbenchRequest::WorktreeOperation(_)
                             | WorkbenchRequest::WorktreeQuery(_)
                             | WorkbenchRequest::WorktreeRemovalFacts(_)
+                            | WorkbenchRequest::Repositories(_)
                             | WorkbenchRequest::AgentManifests(_)
                             | WorkbenchRequest::Configuration(_)
                             | WorkbenchRequest::Settings(_)

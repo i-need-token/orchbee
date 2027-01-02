@@ -226,7 +226,6 @@ fn machine_capture_suppresses_native_proof_hits_and_remembered_sidebar_focus() {
             | HitTarget::SidebarMenu(_)
             | HitTarget::CreateMenu(_)
             | HitTarget::SidebarResize(_)
-            | HitTarget::NewWorkspaceButton
             | HitTarget::SearchButton
             | HitTarget::SettingsButton
             | HitTarget::SidebarScrollbar { .. }

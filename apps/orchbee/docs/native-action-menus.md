@@ -150,7 +150,7 @@ Allow confirmations opens beside the row without moving focus and lists Off, Thi
 
 While the focused terminal's Agent stands at its usage limit, the global menu holds Resume after quota reset or Don't resume after quota reset, whichever changes what follows, as the [status line](workbench-client-runtime.md#quota-resume-rows) does beside it. They share the GUI's identities `terminal.quota-resume.request` and `terminal.quota-resume.decline` and have no key.
 
-A context menu's frame title names its target, and a `+` creation menu names what it creates; a Tab menu uses the Tab's shared displayed name, and a Workspace menu follows the Workspace's name as it changes under the open menu. A row that acts on that target alone shows only its verb in both locales, such as Rename, Close, Ungroup, Pin or Maximize / Restore; Close drops its ellipsis with the noun. Rows that name another object or a counted set keep their full text. The global menu, dialog titles and tooltips keep each action's full name, which the prose of these documents also uses. Each row kind has one shared menu. A Project menu holds New Workspace ▸, Worktrees ▸ and Rename, then a separated Ungroup. A Workspace menu holds Move to Project ▸, Change machine ▸ where the TUI reaches saved machines, Rename and, while the Workspace has no directory, Set Directory…, then Worktrees ▸, unless discovery shows its first terminal is outside Git, then a separated Close. Availability reasons take the frame's bottom edge; a Git refusal removes Git-only rows under a fresh draw token.
+A context menu's frame title names its target, and a `+` creation menu names what it creates; a Tab menu uses the Tab's shared displayed name, and a Workspace menu follows the Workspace's name as it changes under the open menu. A row that acts on that target alone shows only its verb in both locales, such as Rename, Close, Ungroup, Pin or Maximize / Restore; Close drops its ellipsis with the noun. Rows that name another object or a counted set keep their full text. The global menu, dialog titles and tooltips keep each action's full name, which the prose of these documents also uses. Each row kind has one shared menu. A Project menu holds the rows that start work, which a paragraph below describes, then a separated Rename and a separated Ungroup. A Workspace menu leads with Start Agent ▸ and the rows that start work from that Workspace, then holds Move to Project ▸, Change machine ▸ where the TUI reaches saved machines and Rename, then a separated Close. Availability reasons take the frame's bottom edge; a Git refusal removes Git-only rows under a fresh draw token.
 
 A pointer-opened menu follows the press: its frame starts at the pressed column on the row below the complete painted trigger (a sidebar row, Tab or group header, otherwise the pressed cell), else ends on the row above it, and shifts left to stay inside the viewport. Height yields to scrolling before covering the trigger row; fewer than three rows on both sides keeps the existing recovery surface. A keyboard-opened sidebar row menu opens beside its row, top edge level with it, moving up only to fit; other keyboard menus stay centered. While a pointer-opened row menu is open, its row keeps the hover fill; a keyboard-opened one keeps the sidebar focus on its row. Placement changes no target or focus. `docs/tui/layout.md` owns the general geometry.
 
@@ -233,9 +233,9 @@ panel, then opens the [Find bar](native-terminal-find.md) on it. Both rows share
 rule: they are disabled with Terminal disconnected exactly when the shortcut would refuse with that
 notice. A panel too small for the bar keeps the row enabled; choosing it shows the bar's notice.
 
-The global menu and its submenus, the Worktrees submenus and a More Agents ▸ of more than twelve
-rows include a query row. That More Agents ▸ shows twelve rows and scrolls, and its query finds the
-Agents the menu beneath it lists as well. Printable characters and Space edit the
+The global menu and its submenus include a query row, and so do an Open Existing Branch ▸ and a
+More Agents ▸ of more than twelve rows. That More Agents ▸ shows twelve rows and scrolls, and its
+query finds the Agents the menu beneath it lists as well. Printable characters and Space edit the
 query directly; Backspace removes the previous grapheme, Ctrl+u clears it from the end, and the
 other shared readline keys of the [native line editor](native-line-editor.md) edit it at its cursor
 while arrows and Home/End keep navigating the menu. The query is limited
@@ -561,18 +561,38 @@ Ready guard. Released pointer capture disables Release pointer capture. Unknown 
 owners; the menu does not infer Git support, worker reachability or an operation
 outcome from read-only machine observations.
 
-Project menus expose New Workspace, Worktrees and Rename Project, then a separated Ungroup, shown as Rename and Ungroup.
-The New Workspace submenu uses the same choices as the exact Project's sidebar `+` button: New Workspace,
-Choose directory for new Workspace…, and the Project's folders; the `+` button, which has no Project menu beside it, also lists Worktrees ▸ after Choose directory for new Workspace…. The Project's folders are its Workspaces' current directories in sidebar order, one row per directory spelling on each machine, each named by its folder name, or by its full path where folder names on one machine repeat, and followed by its machine's [mark](machines.md#machine-marks) where that is not this computer; choosing one creates a Workspace there in the Project, on that machine. The submenu and the `+` button head them New Workspace in folder, which says what a choice does. Both creation entries
-use the same composition and availability rules, including empty and noncurrent Projects. A Project's Worktrees ▸, from its menu or its `+`, opens the Worktrees submenu below for the repository of its first Workspace, listing the discovered non-bare checkouts no Workspace stands in, and the sidebar's own `+` offers the same for the current Workspace's repository. Directory
-entry runs the existing setup workflow; default creation runs the Project quick path. The submenu
-stays a submenu even when only one choice is enabled. Rename
-and Ungroup also target the drawn Project without entering a child. Ungroup removes only
+The rows that start work are the same four, in this order and with these words, wherever they stand:
+
+- **New Branch with Its Own Files (Worktree)…** opens the
+  [New Branch form](native-worktrees.md#interaction-and-scope).
+- **Open Existing Branch ▸** lists the branches there are, and choosing one acts without a form.
+- **Another Workspace in the Same Folder** creates a Workspace at once.
+- **Open Folder…** runs the existing setup workflow for a folder the person names.
+
+The sidebar's New workspace row, a Project's `+` and the global menu hold all four, and a Project's
+menu holds them above its own rows. A Workspace's menu leaves out Open Folder… and ends the group with
+**Add a Repository…** where its worktrees share one folder and one branch, so that another
+repository's can join them. The two rows about branches are listed only where Git is known for their
+source, and are never disabled for the lack of it.
+
+Each row starts from one Workspace, its source: the Workspace whose menu it is in; for the New
+workspace row, the global menu and the keys the current one; for a Project the current Workspace
+where it is in that Project, else the Project's first in canonical order, never a Workspace outside
+it. The new Workspace joins the source's Project. Another Workspace in the Same Folder is what
+`Ctrl+b Shift+N` does where the current Workspace is the source, in the folder and on the machine of
+its focused Panel; from any other source it takes that Workspace's current directory and machine. A
+Project whose Workspaces stand in several directories has it as a submenu: one row per directory
+spelling on each machine, in sidebar order, each named by its folder name, or by its full path where
+folder names on one machine repeat, and followed by its machine's [mark](machines.md#machine-marks)
+where that is not this computer. A Project without a Workspace has Open Folder… alone. Without any
+Workspace the New workspace row and the global menu hold Open Folder… and, where this computer's home
+folder is known, **New Workspace in Your Home Folder**.
+
+Project menus add Rename Project and a separated Ungroup, shown as Rename and Ungroup. Both
+target the drawn Project without entering a child. Ungroup removes only
 that organization: every member Workspace, terminal, program and identity survives ungrouped, so the
 row is not destructive. It never composes Close All with removal.
-Explicit Close All compatibility keeps its separate owner. Worktree discovery uses the addressed
-derived source in [native-worktrees.md](native-worktrees.md), including for noncurrent Projects;
-it never borrows an unrelated current Workspace. Workbench keeps the immutable capture while ClientView receives only its plain intent.
+Explicit Close All compatibility keeps its separate owner. Workbench keeps the immutable capture while ClientView receives only its plain intent.
 InputDispatcher retains that capture on the current call stack through the view decision and terminal
 mode lease, then submits it only for the same accepted action. A refused or rewritten decision cannot
 execute an unrelated capture. The original source, baseline, desired state, focus and deadline remain
@@ -580,27 +600,32 @@ intact; execution returns the actual disposition to the same view transition.
 Setup retains the current source and focus, checks the original menu deadline at admission, and uses
 bounded preparation without timing optional human editing.
 
-Workspace menus lead with Start Agent ▸ while an Agent can start, then contain Move to Project ▸,
-Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown as Rename),
-Worktrees ▸, [Open Ports & Processes](native-ports-and-processes.md), [Open Usage](native-usage-page.md) and a separated close section: Close Workspace… (shown as Close) and, where the Workspace directory is a
-linked non-bare checkout, a destructive Close and Remove Worktree…, the one Remove entry, which asks
-first and then closes the Workspace and deletes its checkout. Start Agent ▸ lists the new-Tab menu's
+Workspace menus lead with Start Agent ▸ while an Agent can start and with the rows that start work,
+then contain Move to Project ▸, Change machine ▸ where the TUI reaches saved machines, Rename
+Workspace (shown as Rename), [Open Ports & Processes](native-ports-and-processes.md),
+[Open Usage](native-usage-page.md) and a separated close section: Close Workspace… (shown as Close)
+and, where the Workspace has [worktrees of its own](native-worktrees.md#safe-removal), a destructive
+Close and Remove Worktree…, the one Remove entry, which asks first and then closes the Workspace and
+deletes them. Start Agent ▸ lists the new-Tab menu's
 Agents and its More Agents ▸, fixed when the menu opens; a row starts that Agent in a new Tab of the
 addressed Workspace,
 which it selects first when another Workspace is current. The row is absent while no Agent is found.
 Where the addressed Workspace's new Tabs open on another machine than this computer, Start Agent ▸
 is grey and its candidate words say "Agents can’t start on another machine yet", since the list is
 this computer's; the [machines](machines.md) document owns the rule.
-Worktrees ▸
-opens the Worktrees submenu, which a query row leads where it holds more than twelve
-rows: typing filters them by name. It holds New Worktree…, which opens the New Worktree form with its defaults for the
-sidebar Create route and creates only on that form's Create, then, under the heading Open existing
-Worktree, the discovered non-bare checkouts no Workspace stands in, each named by its branch, else its
-path, which open the chosen one through the sidebar Open route. A checkout where a Workspace stands,
-the Workspace's own included, is left out, since opening it would only enter that Workspace; the
-Server's query names the Workspaces standing in each checkout.
-Its rows act on the addressed Workspace without selecting it; their source and grouping follow
-[native-worktrees.md](native-worktrees.md), so an ungrouped Workspace and the Worktree it adds land in
+Open Existing Branch ▸ lists the branches of the repositories in reach of its source, as
+`branch_choices` orders them for every Client and as `Ctrl+b Shift+O` lists them for the current
+Workspace. Those whose files are on disk while no Workspace has them lead the list under Already on
+Disk, and the others follow under Other Branches; without the first group there is no heading. A row
+names its branch, or the path of a checkout that is on none, and ends with its state, already open or
+the remote that alone has the branch, and then with its repositories where more than one is in reach.
+Choosing a branch that is open goes to its Workspace, one that is on disk opens that checkout, and any
+other makes its worktrees. A query row leads a list of more than twelve rows. Where a repository has more
+branches than it named, the last row says so, and a typed text also asks the Server, 200 ms after the
+last key, for the branches whose names hold it. Until there is an answer one disabled row reads
+Reading branches…; a failed read, a folder outside Git and an empty list leave one that says so.
+These rows act on their source without selecting it, and grouping follows
+[native-worktrees.md](native-worktrees.md), so an ungrouped Workspace and the worktree it adds land in
 one new Project. Move to Project ▸ lists the other Projects in canonical order, then a
 separated New Project… and, for a grouped Workspace, Remove from Project. Choices retain exact IDs, including duplicate labels, and a same-named Project shows its name
 alone, as in the Sidebar. New Project asks
@@ -609,39 +634,35 @@ a noncurrent Workspace. Change machine ▸ lists where the Workspace can run and
 remote nodes run places its new terminals there, as [machines.md](machines.md#change-machine)
 describes; a move that succeeds opens the Workspace on its new machine. Empty conditional creation sections publish no orphan separator.
 
-Opening a Project or Workspace menu starts Git discovery of the addressed source. Worktrees ▸ is
-absent from the first paint unless current sidebar branch information or a matching successful
-discovery proves Git. Unknown, non-Git, failed, expired or changed sources contribute no Git-only
-row. A known Git source shows Worktrees ▸ and its New Worktree… enabled, and the submenu lists the
-checkouts once their list arrives. Until the first answer, a menu shows the last success the Client keeps for
-the same source, the newest for each of up to 16 recent sources, while the source stands in the
-checkout it describes; a failed answer drops it. A failed or expired answer is never reused: each later opening of a
-Project or Workspace menu or submenu, including a return to its parent, asks Git again for the same
-unchanged source, and until that answer arrives the rows follow the first-opening rule above; a
-query still in flight is awaited until its 10 s deadline. Git refusing the directory with exit status 128, as not in a repository
-or not trusted, is kept the same way for that exact directory only, since a folder outside Git may
-hold a repository below it: a later menu there omits Worktrees ▸. Any other probe failure, including one that ends without an exit status, is transient: it is not kept, and the next opening asks Git again. The current addressed answer also updates an already-open menu: a refusal or failed discovery removes Worktrees ▸
-immediately, including on the first opening, and an open Worktrees submenu closes. A search typed
-into an open submenu goes on over the rows a later answer brings. A directory that
-becomes a repository regains them when discovery succeeds. Every membership change invalidates
-old pointer and keyboard draw proofs before the rebuilt menu accepts input. A sidebar row that shows a branch there outweighs a kept refusal. Otherwise a Workspace menu opened from a sidebar row that already shows a
-branch for the directory it stands in starts Worktrees ▸ and New Worktree… enabled; the checkouts
-depend on the list, so they wait for Git, and a repository with linked checkouts may list them at
-once on its first menu. A row chosen before the first answer
-waits for it as below, and an answer that differs changes the rows then. A row without a branch proves
-nothing, because a folder outside Git and a detached HEAD both show none, so its menu waits for Git. A
-directory change of the first terminal keeps the menu open and starts discovery over, and an answer
-speaks only for where it was read. Until the new answer arrives the rows keep a success whose checkout
-contains the new directory, so a move inside a checkout neither greys them nor changes the height, and
-they change only if the answer differs. Any other move, or a failed answer, removes the Git-only rows until positive evidence returns, and an open Worktrees submenu closes. The sidebar row cannot decide this during a
-move, because it holds its old facts until its own read arrives. A row chosen meanwhile waits for the
-new answer, bounded by discovery's 10 s deadline, and runs only against it; an answer that no longer offers
-the row, or a move out of the checkout, closes the menu with the localized unavailable notice.
-Success enables them, lists the openable paths in the Worktrees submenus and, when the
-Workspace directory is a linked non-bare checkout, ends the Workspace menu with a destructive Close
-and Remove Worktree… under Close Workspace…. Git-only rows follow the current discovery result; unrelated actions preserve their identities. Completion changes availability
-under a fresh menu token and requires repaint; it never changes the candidate or the selected
-action's identity, and a click held on a row it leaves enabled in place completes on release.
+Opening a menu with rows about branches reads what is in reach of its source: the repositories, their
+branches and checkouts, and the worktrees the Workspace has as its own. Nothing waits for that read.
+Until its answer arrives the rows stand on the last answer the Client keeps for the same source, the
+newest for each of up to 16 recent sources, while the source stands where it was read or in a
+checkout it describes, and on the sidebar: a row that shows a branch or repositories for the directory
+the source stands in proves Git from the first paint and outweighs a kept refusal. A row without them
+proves nothing, because a folder outside Git and a detached HEAD both show none. Where nothing proves
+Git yet, the rows join when the answer brings them.
+
+Each later opening reads again, while a return from a submenu keeps the answer the menu has. That the
+directory is in no repository, or in one Git does not trust, is kept for that exact directory only,
+since a folder outside Git may hold a repository below it, and takes the rows out of an open menu as
+well. Any other failure is never kept: it leaves what an earlier answer said in place, and the next
+opening reads again. A read counts as failed 10 s after the menu opened. Text typed into an open list goes on
+over the rows a later answer brings. The global menu and Search keep their rows while they are open;
+they read only where nothing says yet whether a repository is there, and list the two rows about
+branches once one is known.
+
+A directory change of the first terminal keeps the menu open and reads again, and an answer speaks
+only for where it was read. Until the new answer arrives the rows keep an earlier one whose checkout
+contains the new directory, so a move inside a checkout changes nothing unless the answer differs; any
+other move takes the rows about branches out until Git is known there. The sidebar row cannot decide
+this during a move, because it holds its old facts until its own read arrives. A source that is
+removed or replaced closes the menu with the localized unavailable notice.
+
+A chosen row acts on what it was listed from. New Branch… also opens without an answer, and its form
+then reads for itself. Every change of the rows invalidates old pointer and keyboard draw proofs
+before the rebuilt menu accepts input; it never changes the candidate or the selected action's
+identity, and a click held on a row it leaves enabled in place completes on release.
 
 Close Workspace… and Project Ungroup ask for authoritative conditional admission through the existing Close or setup owner.
 Only definite `confirmation-required` for that conditional kind and captured revision opens a new
@@ -650,13 +671,10 @@ stale, unavailable or unknown evidence never means idle and never escalates auto
 [Scoped Close](native-workspace-close.md) owns Workspace terminal disposal; Project Ungroup's warning
 instead explains preservation. Acting on a background target preserves the unrelated current session.
 
-The sidebar `+` entries use `MenuTarget::Create` for the global or exact-Project creation context.
-Their frame title is New Workspace, which names what every row does, as the new-Tab button's
-profile menu is titled New Tab; a Project entry never carries the Project's name, which would read
-as adding a Project. The Project entry puts Quick Workspace first. Worktrees ▸ follows Choose
-directory for new Workspace… only where Git is known for the entry's source, and its submenu lists the
-checkouts only after source discovery yields openable entries; it is the same submenu as the Project
-menu's Worktrees ▸, and the global entry's reads the current Workspace's repository. Successful asynchronous
+The sidebar's New workspace row and the Projects' `+` use `MenuTarget::Create` for the global or
+exact-Project creation context. Their frame title is New Workspace, which names what every row does,
+as the new-Tab button's profile menu is titled New Tab; a Project entry never carries the Project's
+name, which would read as adding a Project. Successful asynchronous
 composition mints a fresh menu token and requires a new complete draw; late replies cannot reopen
 cancelled menus or retarget another episode. The [shell layout](tui-shell-layout.md#quick-creation-controls)
 owns the entry geometry and direct Tab-strip create gesture.
@@ -668,7 +686,7 @@ Close Tab… is the current-Tab close request that `Ctrl+b x` makes, with that k
 rules: the Server decides whether closing asks first, as it does when terminals still run. Its
 Panel rows are Back to last focused panel, directional focus, split, move and resize, close, maximize,
 Find in terminal and copy mode; its Workspace rows are
-creation, Worktree actions, Next and Previous Workspace, Rename, Open Ports & Processes, Open Usage
+the rows that start work, Next and Previous Workspace, Rename, Open Ports & Processes, Open Usage
 and Change machine ▸ for the current Workspace, and Close Workspace; its other rows include
 the sidebar toggle, Focus sidebar, the two rows that show or hide the time and the Agent type in
 the list, Next and Previous Agent, and Detach. Each configured command
@@ -713,7 +731,8 @@ clicked.
 
 Before any text, All lists the Agents that wait for the person, the most urgent first, then up to
 five results chosen since the Client started under Recent, leaving out the Workspace the person is
-in, then Start Agent, New Workspace and Settings under Suggested where Recent does not list them.
+in, then Start Agent, Another Workspace in the Same Folder and Settings under Suggested where Recent
+does not list them.
 Actions lists as the global menu does. Settings lists every setting under its category in the
 Settings window's order. Agents lists those that wait first, then the rest in their order;
 Workspaces lists the current one first, then those shown most recently, with the candidate on the
@@ -821,10 +840,10 @@ The user wants to discover and execute existing actions without memorizing chord
 `MenuTarget::Project` carries a `WorkbenchProjectId`, never a label or row index.
 Admission freezes the complete canonical Project and, only when its ID matches the
 current Workspace's Project, that Workspace/Directory source. Empty Projects and
-Projects outside the current Workspace remain valid menu targets: default and directory creation
-use the exact Project when the setup owner admits them. Rename and organization-only Ungroup
+Projects outside the current Workspace remain valid menu targets: a new Workspace joins the exact
+Project when the setup owner admits it. Rename and organization-only Ungroup
 likewise target that Project without entering a child.
-Worktree actions separately freeze the derived addressed member and its complete source proof.
+Rows about worktrees separately freeze the Workspace they start from and its complete source proof.
 The same Project and optional context proof must survive confirmation and handoff;
 an origin change or a replaced record cancels the episode rather than retargeting it.
 
@@ -840,12 +859,12 @@ The [native navigator](native-context-selection.md#capturing-navigator)
 consumes menu shortcuts and pointer entries while it owns input. Close it before
 opening a menu; a menu may still open the navigator through its ordinary action.
 
-| Project context at opening                                   | Availability and effect                                                                                                                                     |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current Workspace belongs to the exact Project               | Existing actions retain their own prerequisites; confirmation offers one action without navigation                                                          |
-| An ungrouped Workspace, a different Project, or no Workspace | New Workspace ▸, rename and organization-only Ungroup target the exact Project; Worktrees ▸ and its checkouts need its admitted derived first-member source |
-| Project or captured Workspace/Directory replaced             | Cancel before confirmation or handoff; never substitute another child                                                                                       |
-| Cancel                                                       | Preserve the native origin and caller-owned sidebar focus                                                                                                   |
+| Project context at opening                                   | Availability and effect                                                                                                                                          |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current Workspace belongs to the exact Project               | Existing actions retain their own prerequisites; confirmation offers one action without navigation                                                               |
+| An ungrouped Workspace, a different Project, or no Workspace | Rename and organization-only Ungroup target the exact Project; the rows that start work start from its first Workspace, and without one only Open Folder… stands |
+| Project or captured Workspace/Directory replaced             | Cancel before confirmation or handoff; never substitute another child                                                                                            |
+| Cancel                                                       | Preserve the native origin and caller-owned sidebar focus                                                                                                        |
 
 ## Transitions and cancellation
 

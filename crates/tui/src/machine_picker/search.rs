@@ -120,11 +120,16 @@ impl Picker {
                     let folder = self
                         .workspace_directory(row)
                         .map(|path| super::folder_name(path, home));
-                    let branch = self
+                    // The branch or the repositories, else the folder, as the sidebar's location
+                    // line names them.
+                    let line = self
                         .workspace_git(row)
-                        .and_then(|git| git.branch.as_deref());
-                    // The branch, else the folder, as the sidebar's location line names them.
-                    let line = branch.or(folder.as_deref()).map(display_label);
+                        .and_then(|git| {
+                            git.repositories_line(self.workspace_name(row))
+                                .or_else(|| git.branch.clone())
+                        })
+                        .or(folder)
+                        .map(|line| display_label(&line));
                     let runs_on = self
                         .space_checkpoint_row(row)
                         .and_then(|observed| observed.directory.as_ref())

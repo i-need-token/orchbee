@@ -1,6 +1,6 @@
-//! A Session whose Workspaces a sidebar worktree action addresses.
+//! A Session whose Workspaces work starts from.
 
-use super::{AddressedWorktreeSource, SidebarWorktreeTarget};
+use super::AddressedWorktreeSource;
 use crate::workbench_state::test_support::snapshot;
 use orchbee_workbench_protocol::{
     Directory, PanelNode, Project, Snapshot, TerminalContext, WorkbenchDirectoryId,
@@ -89,7 +89,7 @@ pub fn fixture() -> Snapshot {
         .collect();
     value
 }
-/// The source the sidebar addresses as `target` in `snapshot`.
-pub fn captured(snapshot: &Snapshot, target: &SidebarWorktreeTarget) -> AddressedWorktreeSource {
-    AddressedWorktreeSource::capture(snapshot, target).unwrap()
+/// The Workspace `id(n)` of `snapshot` as a source.
+pub fn captured(snapshot: &Snapshot, n: u128) -> AddressedWorktreeSource {
+    AddressedWorktreeSource::capture(snapshot, &workspace(n)).unwrap()
 }

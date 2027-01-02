@@ -333,6 +333,7 @@ pub(crate) fn admit(request: &Request) -> Option<(OutputFormat, Option<TerminalS
         | Request::Operation { format, .. }
         | Request::WorkspaceGroupClose { format, .. }
         | Request::WorktreeQuery { format, .. }
+        | Request::RepositoryList { format, .. }
         | Request::Worktree { format, .. }
         | Request::WindowTitle { format, .. }
         | Request::Notification { format, .. }

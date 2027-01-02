@@ -2046,18 +2046,38 @@ This refinement reuses the Tab creation commit and settlement owner. Verificatio
 
 Worktree operations, source queries and Workspace group Close are served on every platform. `workbench.worktree.operation` admits Start, pure Read and attempt-fenced Resume. The Workbench authority retains at most 64 operations, the oldest settled one giving way to a new one, at most four Pending, and canonical Workspace association; a Remove is refused as busy beside another operation from the same Workspace. Lazy maintenance owners, one for each operation that runs, continue after Client disconnect. Registry-to-Session admission and publication recheck the source and exact Worker incarnation; OBCN IPC runs outside both gates. A Git job runs for as long as its Worker answers for it, since a large checkout takes minutes. Where a Worker ends, the operation goes on with the generation that replaces it and takes the interrupted step again, which the Worker's jobs finish from what is left. Create/Open observe Worker checkout facts before reusing or launching a Workspace. A Create's optional `agentStart` travels to the launched Workspace's first shell as that launch's `agentStart`, under a new Tab's fallback; a reused Workspace launches nothing and starts nothing, and a Resume launches with the retained intent's selector. Remove checks dirty state before Close, refuses new Workspace/directory admissions in its checkout, holds canonical publication and waits for terminal disposal plus cleanup before the checkout is deleted. A checkout that lost its `.git` no longer names its repository, so Remove looks for that where it usually is, beside or around the folder, and in the Project's other Workspaces. A known failure verifies the original checkout and restores fresh default shells into the retained presentation slots; independent bounded restoration counts preserve failed and unknown launches. Unknown deletion keeps the layout fenced without launching shells. Known success releases publication; final Close retries never repeat Git. A Workspace whose Remove failed can always be closed alone or removed again: a new Remove takes over the Close that the failed one holds. Explicit ordinary Close after a failed Worktree can release the hold without Git. Explicit Session stop joins this owner before Close maintenance and Worker carrier freeze. See the [CLI/continuation contract](../orchbee/docs/windows-worktrees.md) and [shared protocol](../../schemas/workbench/v1/workbench-worktree.schema.json) for limits and recovery.
 
-`workbench.worktree-removal-facts` says what removing one Workspace's linked checkout would discard,
-for a Client whose handshake lists `worktree-branch-removal`. One settled Worker discovery job on
-the Worker that would remove the checkout lists its uncommitted files and compares its branch with
-the repository's configured base, else `worktrees.base`, else the remote's default branch, else
-`main` or `master`,
-counting the commits no other branch, remote-tracking branch or tag reaches. A checkout that lost its
+`workbench.worktree-removal-facts` says what removing one linked checkout would discard, a Workspace's
+or one that no Workspace has, for a Client whose handshake lists `worktree-branch-removal`. One settled
+Worker discovery job on the Worker that would remove the checkout lists its uncommitted files and
+compares its branch with the repository's configured base, else `worktrees.base`, else the remote's
+default branch, else `main` or `master`, and where that does not hold the work, with the branch of the
+main checkout: work starts there unless a base is set, and a repository may well be developed on
+`develop` beside a default branch `main`. It counts the commits no other branch, remote-tracking branch
+or tag reaches. A checkout that lost its
 `.git` or its folder is asked about in its repository, looked up as for a Remove: its branch is still
 told, and its uncommitted files are unknown until the Remove looks into what is left. The read changes
 and fetches nothing and answers within six seconds. A Remove whose intent names `deleteBranch` hands that
 branch and tip to the Worker once the checkout is gone; the Worker deletes only that local branch,
 and only while it still names the tip, and `Removed.branch` reports what became of it. A Client
 whose handshake did not name the capability receives `Removed` without it.
+
+A Create that names `repositories` asks each of them first what it would do, and makes nothing while
+one refuses. Where one fails all the same, those already made are taken back: the worktrees, the
+branches that this Create started and the folder, never one that was there before. A Remove that names
+`members` looks at all of them before the first terminal closes. Afterwards it deletes them one after
+another; one that fails ends the operation, its Workspace comes back, and a new Remove takes what is
+left. What belongs together is read from the folder each time and kept nowhere, so the Server needs no
+record of a set and cannot hold a wrong one.
+
+A Delete takes the same steps for worktrees that no Workspace has, which an ordinary Close leaves on
+disk. Nothing has to close for it, so it holds no Workspace and publishes no change of the Workbench;
+instead it refuses a folder that a Workspace stands in as `checkout-in-use`, and while it runs no
+Workspace can be opened there.
+
+`workbench.repositories` says which repositories are in reach of a Workspace, a Project or a folder,
+for a Client whose handshake lists `worktree-sets`. It reads through this computer's Worker, which also
+makes the worktrees, so a Workspace on another machine answers `unavailable`. A branch counts as open
+also where a Workspace has the folder that holds its worktree.
 
 Worktree Start has a required nullable `projectId`: only a Directory source may request an
 existing Project; Workspace sources and Remove require `null`. Retained outcomes preserve that

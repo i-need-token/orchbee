@@ -6,22 +6,22 @@
 use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_capability_node_protocol::{
-    AbsoluteCwd, GitObjectId, GitReference, WorktreeBranchDeletion,
-    WorktreeBranchDeletionOutcome as Branch, WorktreeCheckoutSelector, WorktreeMutation,
+    AbsoluteCwd, GitReference, WorktreeCheckoutSelector, WorktreeMutation,
 };
 use orchbee_server::WorktreeOperationPlan;
 use orchbee_workbench_protocol::{
-    WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeBranchOutcome, WorktreeCheckoutFacts,
-    WorktreeGitEffect, WorktreeGitError as GitError, WorktreeIntent,
-    WorktreeOperationFailure as Failure, WorktreeOperationPhase as Phase,
-    WorktreeOperationStatus as Status, WorktreePathPattern, WorktreeReference, WorktreeSelector,
+    WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeCheckoutFacts,
+    WorktreeGitError as GitError, WorktreeIntent, WorktreeOperationFailure as Failure,
+    WorktreeOperationPhase as Phase, WorktreeOperationStatus as Status, WorktreeSelector,
     WorktreeWorkspaceDisposition,
 };
 use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
+mod creation;
 mod git;
+mod removal;
 mod restoration;
 mod setup;
 mod workspace;
@@ -42,7 +42,7 @@ pub(super) fn run(
         service,
         plan,
         stop,
-        repository: None,
+        creation: None,
         began_close: false,
         deadline: Instant::now() + STEPS_BUDGET,
     };
@@ -66,7 +66,7 @@ pub(super) fn run(
                 )
                 // The Worker already settles whatever a removal can leave, so a checkout it still
                 // cannot find would fail every later attempt the same way.
-                && !(matches!(driver.plan.intent, WorktreeIntent::Remove { .. })
+                && !(driver.plan.intent.removal().is_some()
                     && matches!(reason, Failure::Git {
                         error: GitError::CheckoutNotFound,
                         ..
@@ -78,7 +78,15 @@ pub(super) fn run(
             }
         }
     };
-    let fresh = matches!(&status, Status::Opened { reused: false, .. });
+    // A reused Workspace has the terminals it had, and its checkout was set up before, unless this
+    // create added it to the others of that Workspace's folder.
+    let set_up = match &status {
+        Status::Opened { reused, .. } => !reused || driver.is_together(),
+        Status::Pending { .. }
+        | Status::Removed { .. }
+        | Status::Deleted { .. }
+        | Status::Failed { .. } => false,
+    };
     let published = service
         .coordinator
         .lock()
@@ -90,7 +98,7 @@ pub(super) fn run(
         });
     // Publish the final receipt first. Setup owns a separate Tab and never changes the Git
     // outcome, even if the Worker disappears or a command fails.
-    if published && fresh {
+    if published && set_up {
         driver.start_setup();
     }
 }
@@ -98,8 +106,8 @@ struct Driver<'a> {
     service: &'a LocalTerminalService,
     plan: &'a mut WorktreeOperationPlan,
     stop: &'a AtomicBool,
-    /// Captured only for a Create; opening an existing checkout cannot authorize a setup launch.
-    repository: Option<setup::Repository>,
+    /// What a create makes, from its first phase on.
+    creation: Option<creation::Creation>,
     /// Whether this attempt began the Workspace's Close itself.
     began_close: bool,
     /// The end of `STEPS_BUDGET`, which a Git job and the wait for a Worker put off.
@@ -137,32 +145,17 @@ impl Driver<'_> {
             self.check()?;
             match self.plan.phase {
                 Phase::ObservingSource => {
-                    let source = self.checkout_job(WorktreeMutation::InspectSource)?;
-                    self.associate_source(source.clone())?;
                     if matches!(self.plan.intent, WorktreeIntent::Create { .. }) {
-                        self.repository = setup::repository(self.service, &source);
-                        let (branch, _, path) = self.create_operands(Some(&source))?;
-                        let _checked_branch = branch;
-                        self.plan.progress.path = Some(path);
-                        // What an earlier attempt checked out is observed again.
-                        self.plan.progress.checkout = None;
+                        self.plan_creation()?;
                         self.advance(Phase::Creating)?;
                     } else {
+                        let source = self.checkout_job(WorktreeMutation::InspectSource)?;
+                        self.associate_source(source)?;
                         self.advance(Phase::Opening)?;
                     }
                 }
                 Phase::Creating => {
-                    self.recheck_source()?;
-                    let (branch, base, path) = self.create_operands(None)?;
-                    let checkout = self.checkout_job(WorktreeMutation::Create {
-                        path: absolute(&path)?,
-                        branch,
-                        base: base.reference,
-                        base_optional: base.optional,
-                        repeated: self.plan.progress.git_effect != WorktreeGitEffect::None,
-                    })?;
-                    self.plan.progress.git_effect = WorktreeGitEffect::Changed;
-                    self.observed(checkout);
+                    self.create()?;
                     self.advance(Phase::Attaching)?;
                 }
                 Phase::Opening => {
@@ -176,7 +169,9 @@ impl Driver<'_> {
                                 WorktreeCheckoutSelector::Branch(reference(branch.as_str())?)
                             }
                         },
-                        WorktreeIntent::Create { .. } | WorktreeIntent::Remove { .. } => {
+                        WorktreeIntent::Create { .. }
+                        | WorktreeIntent::Remove { .. }
+                        | WorktreeIntent::Delete { .. } => {
                             return Err(Failure::Internal {});
                         }
                     };
@@ -191,150 +186,27 @@ impl Driver<'_> {
                 }
                 Phase::Attaching => return self.attach(),
                 Phase::InspectingRemove => {
-                    match self.inspect_removal() {
-                        Ok(checkout) => self.inspected_for_removal(checkout)?,
-                        // Something else had Git forget the worktree since this operation saw it.
-                        // Once the Close began, the Worker's Remove settles or refuses what is
-                        // left of its folder.
-                        Err(Failure::Git {
-                            error: GitError::CheckoutNotFound,
-                            ..
-                        }) if self.plan.progress.checkout.is_some()
-                            && matches!(
-                                self.plan.progress.workspace,
-                                WorktreeWorkspaceDisposition::Closing { .. }
-                                    | WorktreeWorkspaceDisposition::Closed { .. }
-                            ) => {}
-                        Err(reason) => return Err(reason),
-                    }
-                    if matches!(
-                        self.plan.progress.workspace,
-                        WorktreeWorkspaceDisposition::Closed { .. }
-                    ) {
-                        self.advance(Phase::Removing)?;
-                    } else if matches!(
-                        self.plan.progress.workspace,
-                        WorktreeWorkspaceDisposition::Closing { .. }
-                    ) {
-                        self.advance(Phase::Closing)?;
-                    } else {
-                        self.begin_close()?;
-                        self.advance(Phase::Closing)?;
+                    self.inspect_removals()?;
+                    match self.plan.progress.workspace {
+                        // None has to close, or it did.
+                        WorktreeWorkspaceDisposition::Unassociated {}
+                        | WorktreeWorkspaceDisposition::Closed { .. } => {
+                            self.advance(Phase::Removing)?;
+                        }
+                        WorktreeWorkspaceDisposition::Closing { .. } => {
+                            self.advance(Phase::Closing)?;
+                        }
+                        WorktreeWorkspaceDisposition::Open { .. } => {
+                            self.begin_close()?;
+                            self.advance(Phase::Closing)?;
+                        }
                     }
                 }
                 Phase::Closing => {
                     self.wait_close(true)?;
                     self.advance(Phase::Removing)?;
                 }
-                Phase::Removing => {
-                    if self.plan.removal_complete {
-                        self.wait_close(false)?;
-                        let WorktreeIntent::Remove { workspace_id, .. } = &self.plan.intent else {
-                            return Err(Failure::Internal {});
-                        };
-                        return Ok(Status::Removed {
-                            path: self
-                                .plan
-                                .progress
-                                .path
-                                .clone()
-                                .ok_or(Failure::Internal {})?,
-                            workspace_id: workspace_id.clone(),
-                            branch: self.plan.removed_branch.clone(),
-                        });
-                    }
-                    self.require_exclusive_checkout()?;
-                    let checkout = self
-                        .plan
-                        .progress
-                        .checkout
-                        .clone()
-                        .ok_or(Failure::Internal {})?;
-                    let WorktreeIntent::Remove {
-                        force,
-                        workspace_id,
-                        delete_branch,
-                        ..
-                    } = &self.plan.intent
-                    else {
-                        return Err(Failure::Internal {});
-                    };
-                    let workspace_id = workspace_id.clone();
-                    let delete_branch = delete_branch
-                        .as_ref()
-                        .map(|deletion| {
-                            Ok::<_, Failure>(WorktreeBranchDeletion {
-                                branch: reference(deletion.branch.as_str())?,
-                                tip: GitObjectId::new(deletion.tip.as_str())
-                                    .map_err(|_| Failure::Internal {})?,
-                            })
-                        })
-                        .transpose()?;
-                    let requested = delete_branch.is_some();
-                    let mutation = WorktreeMutation::Remove {
-                        path: absolute(&checkout.path)?,
-                        expected_common_directory: absolute(&checkout.common_directory)?,
-                        force: *force,
-                        delete_branch,
-                    };
-                    let removed = match self.job(mutation) {
-                        Ok(completion) => completion,
-                        Err(reason) => {
-                            if matches!(reason, Failure::Git { .. } | Failure::FileInUse { .. }) {
-                                self.restore_failed_remove();
-                            }
-                            return Err(reason);
-                        }
-                    };
-                    match removed {
-                        orchbee_capability_node_protocol::WorktreeMutationCompletion::Removed {
-                            path,
-                            branch,
-                        } => {
-                            let path = WorkbenchDirectoryPath::parse(path.as_str())
-                                .map_err(|_| Failure::Internal {})?;
-                            if path != checkout.path {
-                                self.plan.progress.git_effect = WorktreeGitEffect::MayHaveChanged;
-                                return Err(Failure::PhysicalUnknown {});
-                            }
-                            self.plan.progress.git_effect = WorktreeGitEffect::Changed;
-                            // The checkout is gone either way; a Worker that left out the
-                            // requested branch's outcome proved nothing about it.
-                            let branch = requested.then_some(match branch {
-                                Some(Branch::Deleted) => WorktreeBranchOutcome::Deleted {},
-                                Some(Branch::Moved) => WorktreeBranchOutcome::Moved {},
-                                Some(Branch::Failed { diagnostics }) => {
-                                    WorktreeBranchOutcome::Failed { diagnostics }
-                                }
-                                Some(Branch::Unknown) | None => WorktreeBranchOutcome::Unknown {},
-                            });
-                            if !self
-                                .service
-                                .coordinator
-                                .lock()
-                                .map_err(|_| Failure::Internal {})?
-                                .worktree_authority()
-                                .ok_or(Failure::Internal {})?
-                                .complete_worktree_removal(self.plan, branch.clone())
-                            {
-                                return Err(Failure::Internal {});
-                            }
-                            self.service.close_maintenance.notify();
-                            self.wait_close(false)?;
-                            return Ok(Status::Removed {
-                                path,
-                                workspace_id,
-                                branch,
-                            });
-                        }
-                        orchbee_capability_node_protocol::WorktreeMutationCompletion::Checkout(
-                            ..,
-                        )
-                        | orchbee_capability_node_protocol::WorktreeMutationCompletion::Failed(
-                            ..,
-                        ) => return Err(Failure::Internal {}),
-                    }
-                }
+                Phase::Removing => return self.remove(),
             }
         }
     }
@@ -351,40 +223,11 @@ impl Driver<'_> {
         self.plan.progress.path = Some(checkout.path.clone());
         self.plan.progress.checkout = Some(checkout);
     }
-    /// Retains a registered checkout's facts and applies the dirty guard before any close.
-    fn inspected_for_removal(&mut self, checkout: WorktreeCheckoutFacts) -> Result<(), Failure> {
-        if let Some(previous) = &self.plan.progress.checkout
-            && previous.common_directory != checkout.common_directory
-        {
-            return Err(Failure::SourceChanged {});
-        }
-        if matches!(
-            self.plan.progress.workspace,
-            WorktreeWorkspaceDisposition::Open { .. }
-        ) {
-            // The repository is still known then when a removal has taken the checkout's `.git`.
-            self.associate_source(checkout.clone())?;
-        }
-        self.observed(checkout);
-        let WorktreeIntent::Remove { force, .. } = self.plan.intent else {
-            return Err(Failure::Internal {});
-        };
-        if !force
-            && self
-                .plan
-                .progress
-                .checkout
-                .as_ref()
-                .is_some_and(|checkout| checkout.dirty)
-        {
-            return Err(Failure::Git {
-                stage: orchbee_workbench_protocol::WorktreeGitStage::DirtyCheck,
-                error: GitError::Dirty,
-                status: None,
-                diagnostics: vec![],
-            });
-        }
-        Ok(())
+    /// Whether the operation is a create of several repositories' worktrees in one folder.
+    fn is_together(&self) -> bool {
+        self.creation
+            .as_ref()
+            .is_some_and(|creation| creation.folder.is_some())
     }
     fn advance(&mut self, phase: Phase) -> Result<(), Failure> {
         self.plan.phase = phase;
@@ -406,66 +249,6 @@ impl Driver<'_> {
         }
         Ok(())
     }
-    fn create_operands(
-        &self,
-        source: Option<&WorktreeCheckoutFacts>,
-    ) -> Result<(GitReference, Base, WorkbenchDirectoryPath), Failure> {
-        let WorktreeIntent::Create {
-            branch, base, path, ..
-        } = &self.plan.intent
-        else {
-            return Err(Failure::Internal {});
-        };
-        let branch = branch.as_ref().map_or_else(
-            || format!("worktree/{}", self.plan.operation_id.as_str()),
-            |branch| branch.as_str().to_owned(),
-        );
-        // A create without a path goes where its repository's own rule puts it, else where
-        // `worktrees.path` does, resolved once from the source and kept for every later step.
-        let path = path
-            .clone()
-            .or_else(|| self.plan.progress.path.clone())
-            .or_else(|| {
-                let pattern = self
-                    .repository
-                    .as_ref()
-                    .and_then(|repository| repository.defaults.destination.clone())
-                    .or_else(|| {
-                        self.service
-                            .configuration
-                            .with_settings(|settings| settings.worktree_destination.clone())
-                    })
-                    .unwrap_or_else(WorktreePathPattern::default_pattern);
-                pattern.resolve(&source?.repository_root, &branch).ok()
-            })
-            .ok_or(Failure::Internal {})?;
-        Ok((reference(&branch)?, self.create_base(base.as_ref())?, path))
-    }
-    /// Where a new branch starts: the base the create names, else its repository's own, else
-    /// `worktrees.base`, which a repository may lack.
-    fn create_base(&self, named: Option<&WorktreeReference>) -> Result<Base, Failure> {
-        let named = named.or_else(|| self.repository.as_ref()?.defaults.settings.base.as_ref());
-        if let Some(named) = named {
-            return Ok(Base {
-                reference: reference(named.as_str())?,
-                optional: false,
-            });
-        }
-        let every = self
-            .service
-            .configuration
-            .with_settings(|settings| settings.worktree_base.clone())
-            .flatten();
-        Ok(Base {
-            reference: reference(every.as_ref().map_or("HEAD", WorktreeReference::as_str))?,
-            optional: every.is_some(),
-        })
-    }
-}
-/// A create's base, and whether a repository without it starts at `HEAD`.
-struct Base {
-    reference: GitReference,
-    optional: bool,
 }
 fn absolute(path: &WorkbenchDirectoryPath) -> Result<AbsoluteCwd, Failure> {
     AbsoluteCwd::new(path.as_str()).map_err(|_| Failure::Internal {})

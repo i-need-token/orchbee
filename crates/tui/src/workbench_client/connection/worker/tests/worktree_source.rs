@@ -7,7 +7,7 @@ use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_projection::{
     ClientContextTabs, ClientMemberTarget, project_native_context_tabs, project_preferred_workspace,
 };
-use crate::workbench_state::worktree_launch::{Origin, Preparation, WorktreeMode, WorktreeToken};
+use crate::workbench_state::worktree_launch::{Origin, Preparation, WorktreeToken};
 use crate::workbench_state::{CarrierFailure, OperationDeadlines};
 use orchbee_client_server_protocol::Geometry;
 use orchbee_workbench_protocol::{
@@ -128,7 +128,6 @@ fn prepare_from(
     let preparation = Preparation {
         generation: 1,
         token: WorktreeToken::for_test(1),
-        mode: WorktreeMode::Create,
         origin: Origin {
             cache,
             member,

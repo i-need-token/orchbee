@@ -233,7 +233,7 @@ impl WorkbenchService {
                 // It types into a terminal as an intent does, and starts a program as a creation does.
                 orchbee_workbench_protocol::PanelAgentAction::TypedStart { .. } => self.policy.manage_navigation && self.policy.create_terminal,
             },
-            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
+            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) | WorkbenchRequest::Repositories(_) => self.policy.read,
             // Reading the choices is a read; choosing an icon changes how the Session's navigation shows.
             WorkbenchRequest::NavigationIcons(request) => match &request.action {
                 orchbee_workbench_protocol::NavigationIconsAction::Current {} => self.policy.read,
@@ -453,6 +453,11 @@ impl WorkbenchService {
             WorkbenchRequest::WorktreeRemovalFacts(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::WorktreeRemovalFacts(
                     self.terminals.execute_worktree_removal_facts(request.clone()),
+                ));
+            }
+            WorkbenchRequest::Repositories(request) => {
+                return WorkbenchExecution::Response(WorkbenchResponse::Repositories(
+                    self.terminals.execute_repositories(request.clone()),
                 ));
             }
             WorkbenchRequest::WorkspaceMetadata(request) => {
@@ -1062,6 +1067,20 @@ pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> 
                 },
             },
         ),
+        WorkbenchRequest::Repositories(request) => {
+            WorkbenchResponse::Repositories(orchbee_workbench_protocol::RepositoriesResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::RepositoriesOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::RepositoriesFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::RepositoriesFailure::Unavailable
+                    },
+                },
+            })
+        }
         WorkbenchRequest::CurrentDirectory(request) => WorkbenchResponse::CurrentDirectory(
             orchbee_workbench_protocol::CurrentDirectoryResult {
                 protocol_version: ProtocolVersion,
@@ -1912,10 +1931,14 @@ impl WorkbenchClientConnection<'_> {
             }
             // Counting lines costs the Workspace's machine more Git work than the branch read, so
             // only a Client that shows them has them counted.
+            let shown = crate::local_terminal_service::ShownGitFacts {
+                changes: self.named.workspace_git_changes,
+                repositories: self.named.worktree_sets,
+            };
             return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(
                 self.service
                     .terminals
-                    .execute_workspace_git(read.clone(), self.named.workspace_git_changes),
+                    .execute_workspace_git(read.clone(), shown),
             ));
         }
         if let WorkbenchRequest::ConfiguredCommand(command) = &request {
@@ -2238,6 +2261,8 @@ pub(crate) struct Naming {
     pub(crate) worktree_progress: bool,
     /// `worktree-repositories`: each repository's Worktree settings in a settings snapshot.
     pub(crate) worktree_repositories: bool,
+    /// `worktree-sets`: the worktrees of several repositories in one Workspace's folder.
+    pub(crate) worktree_sets: bool,
     /// `workbench-areas`: Areas of Tabs beside a Workspace's first, Panels whose contents are not
     /// one terminal, the commands over them and the `content-focus` control.
     pub(crate) workbench_areas: bool,
@@ -2387,7 +2412,7 @@ fn earlier_client_worktree(status: &mut orchbee_workbench_protocol::WorktreeOper
             earlier(reason);
             progress
         }
-        Status::Opened { .. } | Status::Removed { .. } => return,
+        Status::Opened { .. } | Status::Removed { .. } | Status::Deleted { .. } => return,
     };
     progress.files = None;
     if let Some(failure) = progress
@@ -2583,6 +2608,9 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 status, ..
             } = &mut result.outcome
             {
+                if !named.worktree_sets {
+                    orchbee_server::without_worktree_sets(status);
+                }
                 if !named.worktree_progress {
                     earlier_client_worktree(status);
                 }
@@ -2609,12 +2637,20 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             WorkbenchExecution::Response(WorkbenchResponse::Settings(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(mut result))
-            if !named.workspace_git_changes =>
+            if !named.workspace_git_changes || !named.worktree_sets =>
         {
-            if let orchbee_workbench_protocol::WorkspaceGitOutcome::Observed { changes, .. } =
-                &mut result.outcome
+            if let orchbee_workbench_protocol::WorkspaceGitOutcome::Observed {
+                changes,
+                repositories,
+                ..
+            } = &mut result.outcome
             {
-                *changes = None;
+                if !named.workspace_git_changes {
+                    *changes = None;
+                }
+                if !named.worktree_sets {
+                    repositories.clear();
+                }
             }
             WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(result))
         }

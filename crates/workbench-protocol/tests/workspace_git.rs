@@ -46,6 +46,7 @@ fn workspace_git_distinct_carriers_and_exact_context_correlation() {
             branch: None,
             divergence: None,
             changes: None,
+            repositories: Vec::new(),
         },
     };
     assert!(result.answers(&request));

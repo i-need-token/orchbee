@@ -1,0 +1,2137 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "survey-of-a-workspace",
+			"schema": "workbench-repositories",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.repositories",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"scope": {
+					"kind": "workspace",
+					"workspaceId": "00000000000000000000000000000006"
+				},
+				"trustRepository": false
+			}
+		},
+		{
+			"name": "survey-of-a-project-for-a-text",
+			"schema": "workbench-repositories",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.repositories",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"scope": {
+					"kind": "project",
+					"projectId": "00000000000000000000000000000005"
+				},
+				"trustRepository": true,
+				"branchesLike": "退款"
+			}
+		},
+		{
+			"name": "survey-of-a-folder",
+			"schema": "workbench-repositories",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.repositories",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"scope": {
+					"kind": "directory",
+					"path": "C:\\code\\mall"
+				},
+				"trustRepository": false
+			}
+		},
+		{
+			"name": "two-repositories",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/mall-api.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "no-repository",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"repositories": []
+				}
+			}
+		},
+		{
+			"name": "survey-failed",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "denied"
+				}
+			}
+		},
+		{
+			"name": "create-in-two-repositories",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"branch": "feature/refunds",
+						"base": "main",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"repositories": [
+							{
+								"directory": "C:\\code\\mall\\mall-web"
+							},
+							{
+								"directory": "C:\\code\\mall\\mall-api",
+								"base": "origin/develop"
+							}
+						],
+						"label": "refunds",
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false
+					}
+				}
+			}
+		},
+		{
+			"name": "create-in-one-repository-of-several",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"branch": "feature/refunds",
+						"base": "main",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"repositories": [
+							{
+								"directory": "C:\\code\\mall\\mall-web"
+							}
+						],
+						"label": "refunds",
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false
+					}
+				}
+			}
+		},
+		{
+			"name": "remove-two-worktrees",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000007",
+						"force": false,
+						"trustRepository": false,
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"deleteBranch": {
+									"branch": "feature/refunds",
+									"tip": "0123456789abcdef0123456789abcdef01234567"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "delete-a-worktree-and-its-branch",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "delete",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "feature/refunds",
+							"tip": "0123456789abcdef0123456789abcdef01234567"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "delete-two-worktrees-of-a-folder",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "delete",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"force": false,
+						"trustRepository": false,
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"deleteBranch": {
+									"branch": "feature/refunds",
+									"tip": "0123456789abcdef0123456789abcdef01234567"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "opened-two-worktrees",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "opened",
+						"checkout": {
+							"repositoryRoot": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+							"branch": "feature/refunds",
+							"dirty": false
+						},
+						"workspaceId": "00000000000000000000000000000007",
+						"reused": false,
+						"terminalOutcome": {
+							"kind": "started",
+							"geometry": {
+								"columns": 80,
+								"rows": 24,
+								"cellPixelWidth": 0,
+								"cellPixelHeight": 0
+							}
+						},
+						"members": [
+							{
+								"repositoryRoot": "C:\\code\\mall\\mall-web",
+								"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"branch": "feature/refunds",
+								"dirty": false
+							},
+							{
+								"repositoryRoot": "C:\\code\\mall\\mall-api",
+								"commonDirectory": "C:\\code\\mall\\mall-api\\.git",
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api",
+								"branch": "feature/refunds",
+								"dirty": false
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-two-worktrees-and-kept-the-folder",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"workspaceId": "00000000000000000000000000000007",
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"branch": {
+									"kind": "deleted"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						],
+						"folderKept": true
+					}
+				}
+			}
+		},
+		{
+			"name": "deleted-a-worktree-and-kept-the-moved-branch",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "deleted",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"branch": {
+							"kind": "moved"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "deleted-two-worktrees-and-kept-the-folder",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "deleted",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"branch": {
+									"kind": "deleted"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						],
+						"folderKept": true
+					}
+				}
+			}
+		},
+		{
+			"name": "creating-in-the-second-repository",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": null,
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"repository": "mall-api",
+							"files": {
+								"done": 1,
+								"total": 2
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "branch-checked-out-elsewhere",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "branch-checked-out",
+							"path": "D:/wt/refunds"
+						},
+						"progress": {
+							"path": null,
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"repository": "mall-api"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "folder-taken",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "folder-taken",
+							"path": "C:\\code\\mall-worktrees\\refunds"
+						},
+						"progress": {
+							"path": null,
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "facts-of-one-worktree-of-the-folder",
+			"schema": "workbench-worktree-removal-facts",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"checkout": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+			}
+		},
+		{
+			"name": "facts-of-a-worktree-that-no-workspace-has",
+			"schema": "workbench-worktree-removal-facts",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"checkout": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+			}
+		},
+		{
+			"name": "git-of-two-worktrees",
+			"schema": "workbench-workspace-git",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "7",
+					"branch": "feature/refunds",
+					"divergence": {
+						"ahead": 3,
+						"behind": 0
+					},
+					"changes": {
+						"added": 4,
+						"removed": 1
+					},
+					"repositories": [
+						{
+							"folder": "mall-web",
+							"branch": "feature/refunds",
+							"divergence": {
+								"ahead": 3,
+								"behind": 0
+							},
+							"changes": {
+								"added": 4,
+								"removed": 1
+							}
+						},
+						{
+							"folder": "mall-api",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "git-counts-without-a-shared-branch",
+			"schema": "workbench-workspace-git",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "7",
+					"branch": null,
+					"divergence": {
+						"ahead": 3,
+						"behind": 0
+					},
+					"changes": {
+						"added": 4,
+						"removed": 1
+					},
+					"repositories": [
+						{
+							"folder": "mall-web",
+							"branch": "feature/refunds",
+							"divergence": {
+								"ahead": 3,
+								"behind": 0
+							},
+							"changes": {
+								"added": 4,
+								"removed": 1
+							}
+						},
+						{
+							"folder": "mall-api",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						}
+					]
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "survey-for-an-empty-text",
+			"schema": "workbench-repositories",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.repositories",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"scope": {
+					"kind": "project",
+					"projectId": "00000000000000000000000000000005"
+				},
+				"trustRepository": false,
+				"branchesLike": ""
+			}
+		},
+		{
+			"name": "survey-of-a-relative-folder",
+			"schema": "workbench-repositories",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.repositories",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"scope": {
+					"kind": "directory",
+					"path": "mall"
+				},
+				"trustRepository": false
+			}
+		},
+		{
+			"name": "repositories-without-a-group-name",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"repositories": [
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/mall-api.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "group-name-without-a-repository",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": []
+				}
+			}
+		},
+		{
+			"name": "one-repository-twice",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						},
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "too-many-repositories",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/0.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/1.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/2.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/3.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/4.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/5.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/6.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/7.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/8.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/9.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/10.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/11.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/12.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/13.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/14.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/15.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						},
+						{
+							"name": "mall-api",
+							"root": "/srv/mall-api.git",
+							"commonDirectory": "/srv/16.git",
+							"base": "HEAD",
+							"checkouts": [],
+							"branches": [],
+							"moreBranches": false
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "repository-name-with-a-separator",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall/web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "checkout-not-among-the-checkouts",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\other",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "one-checkout-twice",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": true,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "branch-that-is-nowhere",
+			"schema": "workbench-repositories",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.repositories.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "found",
+					"workbenchRevision": "7",
+					"groupName": "mall",
+					"repositories": [
+						{
+							"name": "mall-web",
+							"root": "C:\\code\\mall\\mall-web",
+							"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+							"checkout": "C:\\code\\mall\\mall-web",
+							"base": "main",
+							"checkouts": [
+								{
+									"path": "C:\\code\\mall\\mall-web",
+									"branch": "main",
+									"linked": false,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000006",
+											"label": "mall"
+										}
+									]
+								},
+								{
+									"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+									"branch": "feature/refunds",
+									"linked": true,
+									"missing": false,
+									"workspaces": [
+										{
+											"projectId": "00000000000000000000000000000005",
+											"workspaceId": "00000000000000000000000000000007",
+											"label": "refunds"
+										},
+										{
+											"projectId": null,
+											"workspaceId": "00000000000000000000000000000008",
+											"label": "退款"
+										}
+									]
+								},
+								{
+									"path": "C:/gone",
+									"branch": null,
+									"linked": true,
+									"missing": true,
+									"workspaces": []
+								}
+							],
+							"branches": [
+								{
+									"name": "feature/refunds",
+									"local": false,
+									"remote": null,
+									"committedAt": 1798761600
+								},
+								{
+									"name": "main",
+									"local": true,
+									"remote": "origin",
+									"committedAt": 1798675200
+								},
+								{
+									"name": "feature/points",
+									"local": false,
+									"remote": "origin",
+									"committedAt": 0
+								}
+							],
+							"moreBranches": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "create-in-no-repository",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"branch": "feature/refunds",
+						"base": "main",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"repositories": [],
+						"label": "refunds",
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false
+					}
+				}
+			}
+		},
+		{
+			"name": "create-in-too-many-repositories",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"branch": "feature/refunds",
+						"base": "main",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"repositories": [
+							{
+								"directory": "/srv/0"
+							},
+							{
+								"directory": "/srv/1"
+							},
+							{
+								"directory": "/srv/2"
+							},
+							{
+								"directory": "/srv/3"
+							},
+							{
+								"directory": "/srv/4"
+							},
+							{
+								"directory": "/srv/5"
+							},
+							{
+								"directory": "/srv/6"
+							},
+							{
+								"directory": "/srv/7"
+							},
+							{
+								"directory": "/srv/8"
+							},
+							{
+								"directory": "/srv/9"
+							},
+							{
+								"directory": "/srv/10"
+							},
+							{
+								"directory": "/srv/11"
+							},
+							{
+								"directory": "/srv/12"
+							},
+							{
+								"directory": "/srv/13"
+							},
+							{
+								"directory": "/srv/14"
+							},
+							{
+								"directory": "/srv/15"
+							},
+							{
+								"directory": "/srv/16"
+							}
+						],
+						"label": "refunds",
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false
+					}
+				}
+			}
+		},
+		{
+			"name": "remove-the-same-worktree-twice",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000007",
+						"force": false,
+						"trustRepository": false,
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds"
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "remove-with-a-branch-beside-the-worktrees",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "remove",
+						"workspaceId": "00000000000000000000000000000007",
+						"force": false,
+						"trustRepository": false,
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"deleteBranch": {
+									"branch": "feature/refunds",
+									"tip": "0123456789abcdef0123456789abcdef01234567"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						],
+						"deleteBranch": {
+							"branch": "feature/refunds",
+							"tip": "0123456789abcdef0123456789abcdef01234567"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "delete-into-a-project",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": "00000000000000000000000000000005",
+					"intent": {
+						"kind": "delete",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"force": false,
+						"trustRepository": false,
+						"deleteBranch": {
+							"branch": "feature/refunds",
+							"tip": "0123456789abcdef0123456789abcdef01234567"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "delete-with-a-branch-beside-the-worktrees",
+			"schema": "workbench-worktree",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "delete",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"force": false,
+						"trustRepository": false,
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"deleteBranch": {
+									"branch": "feature/refunds",
+									"tip": "0123456789abcdef0123456789abcdef01234567"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						],
+						"deleteBranch": {
+							"branch": "feature/refunds",
+							"tip": "0123456789abcdef0123456789abcdef01234567"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "opened-with-another-first-worktree",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "opened",
+						"checkout": {
+							"repositoryRoot": "C:\\code\\mall\\mall-api",
+							"commonDirectory": "C:\\code\\mall\\mall-api\\.git",
+							"path": "C:\\code\\mall-worktrees\\refunds\\mall-api",
+							"branch": "feature/refunds",
+							"dirty": false
+						},
+						"workspaceId": "00000000000000000000000000000007",
+						"reused": false,
+						"terminalOutcome": {
+							"kind": "started",
+							"geometry": {
+								"columns": 80,
+								"rows": 24,
+								"cellPixelWidth": 0,
+								"cellPixelHeight": 0
+							}
+						},
+						"members": [
+							{
+								"repositoryRoot": "C:\\code\\mall\\mall-web",
+								"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"branch": "feature/refunds",
+								"dirty": false
+							},
+							{
+								"repositoryRoot": "C:\\code\\mall\\mall-api",
+								"commonDirectory": "C:\\code\\mall\\mall-api\\.git",
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api",
+								"branch": "feature/refunds",
+								"dirty": false
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "removed-with-a-branch-beside-the-worktrees",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"workspaceId": "00000000000000000000000000000007",
+						"members": [
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+								"branch": {
+									"kind": "deleted"
+								}
+							},
+							{
+								"path": "C:\\code\\mall-worktrees\\refunds\\mall-api"
+							}
+						],
+						"folderKept": true,
+						"branch": {
+							"kind": "deleted"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "kept-the-folder-of-no-worktree",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "removed",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"workspaceId": "00000000000000000000000000000007",
+						"folderKept": true
+					}
+				}
+			}
+		},
+		{
+			"name": "deleted-one-and-kept-the-folder",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "deleted",
+						"path": "C:\\code\\mall-worktrees\\refunds",
+						"folderKept": true
+					}
+				}
+			}
+		},
+		{
+			"name": "progress-repository-with-a-separator",
+			"schema": "workbench-worktree",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": "00000000000000000000000000000005",
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": null,
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"repository": "a\\b",
+							"files": {
+								"done": 1,
+								"total": 2
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "facts-of-a-relative-worktree",
+			"schema": "workbench-worktree-removal-facts",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"checkout": "mall-api"
+			}
+		},
+		{
+			"name": "facts-of-nothing",
+			"schema": "workbench-worktree-removal-facts",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree-removal-facts",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002"
+			}
+		},
+		{
+			"name": "git-of-no-worktree",
+			"schema": "workbench-workspace-git",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "7",
+					"branch": "feature/refunds",
+					"divergence": {
+						"ahead": 3,
+						"behind": 0
+					},
+					"changes": {
+						"added": 4,
+						"removed": 1
+					},
+					"repositories": []
+				}
+			}
+		},
+		{
+			"name": "git-of-too-many-worktrees",
+			"schema": "workbench-workspace-git",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "7",
+					"branch": "feature/refunds",
+					"divergence": {
+						"ahead": 3,
+						"behind": 0
+					},
+					"changes": {
+						"added": 4,
+						"removed": 1
+					},
+					"repositories": [
+						{
+							"folder": "0",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "1",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "2",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "3",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "4",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "5",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "6",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "7",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						},
+						{
+							"folder": "8",
+							"branch": null,
+							"divergence": null,
+							"changes": null
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "git-divergence-without-a-branch",
+			"schema": "workbench-workspace-git",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.workspace-git.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"workspaceId": "00000000000000000000000000000007",
+				"outcome": {
+					"kind": "observed",
+					"workbenchRevision": "7",
+					"branch": "feature/refunds",
+					"divergence": {
+						"ahead": 3,
+						"behind": 0
+					},
+					"changes": {
+						"added": 4,
+						"removed": 1
+					},
+					"repositories": [
+						{
+							"folder": "mall-web",
+							"branch": "feature/refunds",
+							"divergence": {
+								"ahead": 3,
+								"behind": 0
+							},
+							"changes": {
+								"added": 4,
+								"removed": 1
+							}
+						},
+						{
+							"folder": "mall-api",
+							"branch": null,
+							"divergence": {
+								"ahead": 0,
+								"behind": 0
+							},
+							"changes": null
+						}
+					]
+				}
+			}
+		}
+	]
+}

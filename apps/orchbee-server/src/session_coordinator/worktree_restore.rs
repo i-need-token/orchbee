@@ -55,10 +55,9 @@ impl SessionCoordinator {
             WorkbenchTerminalGeometry::new(80, 24, 8, 16).map_err(|_| Failure::Internal {})?;
         let cwd = WorkingDirectory::parse(
             plan.progress
-                .checkout
+                .path
                 .as_ref()
                 .ok_or(Failure::Internal {})?
-                .path
                 .as_str(),
         )
         .map_err(|_| Failure::Internal {})?;

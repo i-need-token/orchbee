@@ -79,6 +79,7 @@ mod prompt_line;
 mod prompt_readiness;
 mod recorded_stops;
 mod remote_nodes;
+mod repositories;
 pub(crate) use remote_nodes::{
     MachineReleased, MachineUpdateState, MachineUpdates, NodeUnreached, RemoteNodes, SavedMachine,
     TerminalPathRules,
@@ -97,6 +98,7 @@ mod viewer_connection;
 mod worker_replacement;
 mod workspace_directory;
 mod workspace_git;
+pub(crate) use workspace_git::ShownGitFacts;
 mod workspace_group_close;
 mod workspace_machine;
 mod workspace_metadata;

@@ -2135,7 +2135,10 @@ impl PointerState {
                     if event.button == MouseButton::Left =>
                 {
                     match target {
-                        None => Some(crate::action_menu::MenuTarget::Create(None)),
+                        None => view
+                            .machines
+                            .available
+                            .then_some(crate::action_menu::MenuTarget::Create(None)),
                         Some(target) => self.sidebar_menu_target(view, target).and_then(|target| {
                             let crate::action_menu::MenuTarget::Drawn { source, target } = target
                             else {
@@ -2324,9 +2327,7 @@ impl PointerState {
             view.machines.leave_sidebar_navigation();
         }
         match map.hit(event.column, event.row) {
-            HitResolution::Region(HitTarget::SettingsButton | HitTarget::NewWorkspaceButton) => {
-                PointerOutcome::Ignored
-            }
+            HitResolution::Region(HitTarget::SettingsButton) => PointerOutcome::Ignored,
             HitResolution::Region(HitTarget::Scrollbar {
                 pane,
                 content,

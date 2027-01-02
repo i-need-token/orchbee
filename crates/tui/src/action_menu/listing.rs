@@ -1,6 +1,7 @@
 //! What the global menu lists, as Search's Actions filter does in every Client: before any text, the
 //! Actions run in this run and then every Action that can run, under its category; with text, every
-//! Action the words find, best first, with those that cannot run after the rest.
+//! Action the words find, best first, with those that cannot run after the rest. The Actions about
+//! branches are not listed at all where no repository is known.
 //!
 //! Search lists the Agents, the Workspaces and the settings beside the Actions, under its filter.
 //! Before any text a filter offers what is likely wanted first; with text, results rank by how well
@@ -160,8 +161,12 @@ impl Rows<'_> {
         self.entry(index).map_or(index, |entry| entry.order)
     }
 
-    /// How an Action matches the text, and the length of its name.
+    /// How an Action matches the text, and the length of its name; none for one that is not listed
+    /// where the person stands.
     fn match_action(&self, index: usize, terms: &[Vec<char>]) -> Option<(SearchMatch, usize)> {
+        if self.unavailable[index] == Some(MenuUnavailable::OutsideGit) {
+            return None;
+        }
         let action = &self.actions[index];
         let declaration = action.declaration();
         let other = self.locale.other();

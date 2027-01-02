@@ -17,6 +17,7 @@ pub(crate) fn run(
         return failure_output(failure, Some(format), locale);
     }
     let command = match command.into_resolved(
+        crate::invocation::UsageContext::Path("worktree list"),
         format,
         crate::invocation::user_path::HOST_GRAMMAR,
         |name| std::env::var_os(name),

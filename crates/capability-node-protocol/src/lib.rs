@@ -149,23 +149,30 @@ mod tests;
 
 mod worktree_job;
 mod worktree_mutation;
+mod worktree_survey;
 pub use worktree_job::{
     MAXIMUM_WORKTREE_JOB_DIRECTORY_BYTES, MAXIMUM_WORKTREE_JOB_RESULT_FIELDS_BYTES,
     WorktreeJobAction, WorktreeJobCancelOutcome, WorktreeJobOutcome, WorktreeJobPollOutcome,
     WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage, WorktreeJobStartOutcome,
-    WorktreeLineChanges, WorktreeRemovalBranch, WorktreeRemovalFacts, WorktreeUncommittedFiles,
+    WorktreeLineChanges, WorktreeMemberStatus, WorktreeRemovalBranch, WorktreeRemovalFacts,
+    WorktreeUncommittedFiles,
 };
 pub use worktree_mutation::{
     GitObjectId, GitReference, MAXIMUM_GIT_REFERENCE_BYTES, MAXIMUM_RUNNING_WORKTREE_MUTATIONS,
     MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES, MAXIMUM_WORKTREE_IN_USE_PATH_BYTES,
     MAXIMUM_WORKTREE_IN_USE_PROGRAM_BYTES, MAXIMUM_WORKTREE_MUTATION_FIELDS_BYTES,
-    WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeCheckout,
-    WorktreeCheckoutSelector, WorktreeEntryInUse, WorktreeMutation, WorktreeMutationCancelOutcome,
-    WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
-    WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
+    WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeBranchOrigin, WorktreeCheckout,
+    WorktreeCheckoutSelector, WorktreeCreateFacts, WorktreeEntryInUse, WorktreeMutation,
+    WorktreeMutationCancelOutcome, WorktreeMutationCompletion, WorktreeMutationEffect,
+    WorktreeMutationError, WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
     WorktreeMutationJobAction, WorktreeMutationOutcome, WorktreeMutationPollOutcome,
     WorktreeMutationRequest, WorktreeMutationResult, WorktreeMutationStage,
     WorktreeMutationStartOutcome,
+};
+pub use worktree_survey::{
+    MAXIMUM_SURVEYED_BRANCHES, MAXIMUM_SURVEYED_REPOSITORIES, MAXIMUM_WORKTREE_SURVEY_BYTES,
+    WorktreeSurvey, WorktreeSurveyBranch, WorktreeSurveyCheckout, WorktreeSurveyRepository,
+    WorktreeSurveyScope,
 };
 
 mod send_stroke;

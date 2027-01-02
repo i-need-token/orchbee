@@ -1,0 +1,267 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.repository.list",
+	"title": "Repositories in reach",
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.repository.list"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"type": "object",
+			"required": ["kind", "sessionId", "revision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "repositories"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"revision": {
+					"type": "string",
+					"pattern": "^(0|[1-9][0-9]*)$"
+				}
+			}
+		},
+		"result": {
+			"type": "object",
+			"required": ["scope", "groupName", "repositories"],
+			"additionalProperties": false,
+			"properties": {
+				"scope": {
+					"description": "Where the read started: a Workspace stands for its folder and then for those of the other Workspaces of its Project, a folder in no repository for the repositories one level below it.",
+					"oneOf": [
+						{
+							"type": "object",
+							"required": ["kind", "workspaceId"],
+							"additionalProperties": false,
+							"properties": {
+								"kind": {
+									"const": "workspace"
+								},
+								"workspaceId": {
+									"$ref": "#/$defs/id"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"required": ["kind", "path"],
+							"additionalProperties": false,
+							"properties": {
+								"kind": {
+									"const": "directory"
+								},
+								"path": {
+									"$ref": "#/$defs/directoryPath"
+								}
+							}
+						}
+					]
+				},
+				"groupName": {
+					"description": "What {repo} of worktrees.path stands for where worktrees of several repositories share a folder; null without a repository.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/repositoryName"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"repositories": {
+					"description": "Those of the source's own folder first.",
+					"type": "array",
+					"maxItems": 16,
+					"items": {
+						"$ref": "#/$defs/repository"
+					}
+				}
+			}
+		}
+	},
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$",
+			"not": {
+				"const": "00000000000000000000000000000000"
+			}
+		},
+		"directoryPath": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 4096,
+			"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000]*$"
+		},
+		"repositoryName": {
+			"description": "The name of a repository's folder.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 255
+		},
+		"reference": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 1024
+		},
+		"repository": {
+			"type": "object",
+			"required": [
+				"name",
+				"root",
+				"commonDirectory",
+				"checkout",
+				"base",
+				"checkouts",
+				"branches",
+				"moreBranches"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/repositoryName"
+				},
+				"root": {
+					"description": "Its main checkout, or its own folder where it is bare.",
+					"$ref": "#/$defs/directoryPath"
+				},
+				"commonDirectory": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"checkout": {
+					"description": "The checkout the source's own folder is in or holds; null where only other Workspaces of the Project stand in this repository.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/directoryPath"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"base": {
+					"description": "What a new branch starts at where nobody names it: the base the settings name, else the branch checked out there, or HEAD where none is.",
+					"$ref": "#/$defs/reference"
+				},
+				"checkouts": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/checkout"
+					}
+				},
+				"branches": {
+					"description": "The newest first; with --match only those whose name holds the text.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/branch"
+					}
+				},
+				"moreBranches": {
+					"description": "Whether it has more such branches than these.",
+					"type": "boolean"
+				}
+			}
+		},
+		"checkout": {
+			"type": "object",
+			"required": ["path", "branch", "linked", "missing", "workspaces"],
+			"additionalProperties": false,
+			"properties": {
+				"path": {
+					"$ref": "#/$defs/directoryPath"
+				},
+				"branch": {
+					"description": "null for a detached checkout.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/reference"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"linked": {
+					"description": "Whether it is a worktree beside the main checkout.",
+					"type": "boolean"
+				},
+				"missing": {
+					"description": "Whether Git still lists it although its folder is gone.",
+					"type": "boolean"
+				},
+				"workspaces": {
+					"description": "The Workspaces that stand in it, or in the folder that holds it beside worktrees of other repositories.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/workspace"
+					}
+				}
+			}
+		},
+		"workspace": {
+			"type": "object",
+			"required": ["projectId", "workspaceId", "label"],
+			"additionalProperties": false,
+			"properties": {
+				"projectId": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/id"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/id"
+				},
+				"label": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 512
+				}
+			}
+		},
+		"branch": {
+			"type": "object",
+			"required": ["name", "local", "remote", "committedAt"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"description": "Without the remote's name.",
+					"$ref": "#/$defs/reference"
+				},
+				"local": {
+					"description": "Whether the repository itself has it. A branch that only a remote has is taken from there when a worktree of it is made.",
+					"type": "boolean"
+				},
+				"remote": {
+					"description": "The remote that has it, as of the last fetch; null when none does.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/reference"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"committedAt": {
+					"description": "When its last commit was made, in seconds since 1970.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				}
+			}
+		}
+	}
+}

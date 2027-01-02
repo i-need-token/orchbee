@@ -101,6 +101,7 @@ fn metadata_is_retained_by_target_and_git_also_requires_the_same_directory_and_s
         branch: Some("main".into()),
         divergence: None,
         changes: None,
+        repositories: Vec::new(),
     });
     let target = workspace_row.target.clone();
     let tokens = workspace_row.tokens.clone();

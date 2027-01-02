@@ -1,13 +1,17 @@
 use super::super::*;
 use crate::workbench_client::mailbox::test_support::BlockOn;
-use crate::workbench_state::worktree_launch::WorktreeStage;
-use crate::workbench_state::worktree_launch::test_support::discovery;
-use crate::workbench_state::worktree_launch::{WorktreeEdit, WorktreeMode, WorktreeToken};
+use crate::workbench_state::worktree_launch::test_support::{cat_repository, request, survey};
+use crate::workbench_state::worktree_launch::{
+    ANOTHER_FIELD, Confirmed, FIRST_BASE_FIELD, FormFocus, Plan, WorktreeEdit, WorktreeStage,
+    WorktreeToken, WorktreeWork,
+};
 use crate::{
     tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget, ModalControl},
     tui_theme::Role,
 };
-use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeSource};
+use orchbee_workbench_protocol::{
+    SurveyedRepository, WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeSource,
+};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, style::Modifier};
 
 /// A checkout path as the forms show it: Windows with its own separator, POSIX as reported.
@@ -19,38 +23,78 @@ fn shown(path: &str) -> String {
     }
 }
 
-pub(in crate::workbench_client::ui) fn ready(mode: WorktreeMode) -> WorkbenchClientUi {
-    ready_with_project(mode, true)
-}
-fn ready_with_project(mode: WorktreeMode, with_project: bool) -> WorkbenchClientUi {
-    let (mut ui, _, clock, _) = super::super::tests::workspace_setup::ready(with_project);
-    let p = ui
+/// The form of a new branch over the shown Workspace, while nobody knows yet where its Panel is.
+fn preparing() -> WorkbenchClientUi {
+    let (mut ui, _, clock, _) = super::workspace_setup::ready(true);
+    let preparation = ui
         .state
         .as_ref()
         .unwrap()
         .worktree_preparation(
-            mode,
             1,
             WorktreeToken::for_test(0),
             OperationDeadlines::from_sample(clock.now()).unwrap(),
         )
         .unwrap();
-    assert!(ui.worktrees.launcher.open(p));
-    let p = ui.worktrees.launcher.preparation().unwrap().clone();
-    assert!(ui.worktrees.launcher.prepared(
-        &p,
-        Some(WorktreeSource::Directory {
-            path: WorkbenchDirectoryPath::parse("C:/repo").unwrap()
-        })
-    ));
-    let mut listing = discovery();
-    listing.worker = p.origin.primary_binding().unwrap().worker_id().clone();
-    assert!(
-        ui.worktrees
-            .launcher
-            .discovered(ui.worktrees.launcher.token().unwrap(), Ok(listing))
-    );
+    assert!(ui.worktrees.launcher.open(preparation, None));
     ui
+}
+/// Says that the Panel is in its Workspace's own folder, which Git is asked about next.
+fn place(ui: &mut WorkbenchClientUi) {
+    let preparation = ui.worktrees.launcher.preparation().unwrap().clone();
+    let workspaces = &preparation
+        .origin
+        .cache
+        .canonical_snapshot()
+        .navigation
+        .workspaces;
+    let source = WorktreeSource::Workspace {
+        workspace_id: workspaces[0].workspace_id.clone(),
+    };
+    assert!(ui.worktrees.launcher.prepared(&preparation, Some(source)));
+}
+/// Answers what Git found there.
+fn answer(ui: &mut WorkbenchClientUi, found: Result<Vec<SurveyedRepository>, WorktreeNotice>) {
+    let addressed = ui
+        .worktrees
+        .launcher
+        .survey_wanted()
+        .unwrap()
+        .addressed
+        .clone();
+    let found = found.map(|found| survey(addressed.cache.canonical_snapshot(), found));
+    assert!(ui.worktrees.launcher.surveyed(&addressed, found));
+}
+/// The form in the repository `C:/repo`, not drawn yet.
+pub(in crate::workbench_client::ui) fn ready() -> WorkbenchClientUi {
+    let mut ui = preparing();
+    place(&mut ui);
+    answer(&mut ui, Ok(vec![cat_repository()]));
+    ui
+}
+/// Names the branch in the drawn form, draws that and confirms what it starts.
+pub(in crate::workbench_client::ui) fn submitted(ui: &mut WorkbenchClientUi, name: &str) -> Plan {
+    draw(ui, crate::localization::Locale::EnUs, 80, 24);
+    let token = ui.worktrees.launcher.token().unwrap();
+    assert!(ui.edit_worktree(token, WorktreeEdit::Paste(name)));
+    draw(ui, crate::localization::Locale::EnUs, 80, 24);
+    let token = ui.worktrees.launcher.token().unwrap();
+    let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
+    match ui.worktrees.launcher.confirm(token, request(90), &origin) {
+        Some(Confirmed::Start(plan)) => plan,
+        _ => panic!("the form starts an operation"),
+    }
+}
+/// The name in the form.
+fn name(ui: &WorkbenchClientUi) -> String {
+    ui.worktrees
+        .launcher
+        .view()
+        .unwrap()
+        .form()
+        .unwrap()
+        .name()
+        .to_owned()
 }
 fn draw(
     ui: &mut WorkbenchClientUi,
@@ -132,12 +176,12 @@ fn draw_frame_with_theme(
     }
 }
 
-/// The box never costs the form its window: one too low for both shows the form alone, and the box
-/// that nobody sees takes no key.
+/// The box never costs the form its window: one too low for both shows the form without it, and
+/// the box that nobody sees takes no key.
 #[test]
 fn a_window_too_low_for_the_box_shows_the_form_without_it() {
     for (height, boxed) in [(24, true), (8, false)] {
-        let mut ui = ready(WorktreeMode::Create);
+        let mut ui = ready();
         let mut settings = crate::workbench_client::ui::settings::test_support::settings_snapshot(
             1,
             &orchbee_workbench_protocol::UserSettingsValues::default(),
@@ -145,29 +189,26 @@ fn a_window_too_low_for_the_box_shows_the_form_without_it() {
         settings.worktree_repositories = Some(vec![]);
         ui.observe_worktree_settings(&settings);
         let locale = crate::localization::Locale::EnUs;
-        let theme = crate::tui_theme::Theme::rgb_test_dark();
-        for edit in [
-            WorktreeEdit::NextField,
-            WorktreeEdit::Paste("develop"),
-            WorktreeEdit::NextField,
-        ] {
-            draw(&mut ui, locale, 50, height);
+        let edit = |ui: &mut WorkbenchClientUi, edit| {
+            draw(ui, locale, 50, height);
             let token = ui.worktrees.launcher.token().unwrap();
             assert!(ui.edit_worktree(token, edit));
-        }
-        let drawn = draw_frame_with_theme(&mut ui, locale, 50, height, &theme);
-        assert!(drawn.text.contains("develop"));
+        };
+        edit(&mut ui, WorktreeEdit::Field(FIRST_BASE_FIELD));
+        edit(&mut ui, WorktreeEdit::Paste("develop"));
+        let text = draw(&mut ui, locale, 50, height);
+        assert!(text.contains("develop"), "{height}: {text}");
+        let keeps = locale.worktree_keep_bases(false).replace(' ', "");
+        assert_eq!(text.contains(&keeps), boxed, "{height}: {text}");
+        edit(&mut ui, WorktreeEdit::NextField);
+        draw(&mut ui, locale, 50, height);
+        let view = ui.worktrees.launcher.view().unwrap();
         assert_eq!(
-            drawn.text.contains("Setasdefaultforthisrepository"),
-            boxed,
-            "{height}"
-        );
-        assert_eq!(
-            ui.worktrees.launcher.view().unwrap().stage(),
+            view.form().unwrap().focus(boxed),
             if boxed {
-                WorktreeStage::KeepBase
+                FormFocus::KeepBases
             } else {
-                WorktreeStage::Branch
+                FormFocus::Name
             }
         );
     }
@@ -183,9 +224,10 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
             (120, 40, true),
             (80, 24, true),
             (80, 20, true),
-            // A small window drops the margin and spacing before it refuses.
+            // A window too low for all of it keeps the field with the keys and the buttons.
             (50, 10, true),
-            (40, 6, false),
+            (40, 6, true),
+            (40, 4, false),
             (12, 3, false),
         ] {
             for theme in [
@@ -194,7 +236,7 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
                 crate::tui_theme::Theme::orchbee_light(),
                 crate::tui_theme::Theme::orchbee_dark(),
             ] {
-                let mut ui = ready(WorktreeMode::Create);
+                let mut ui = ready();
                 let token = ui.worktrees.launcher.token().unwrap();
                 let first = draw_with_theme(&mut ui, locale, width, height, &theme);
                 let token = if fits {
@@ -202,8 +244,9 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
                     let token = ui.worktrees.launcher.token().unwrap();
                     let drawn = draw_frame_with_theme(&mut ui, locale, width, height, &theme);
                     assert!(drawn.text.contains("feature/猫"));
-                    let cancel_label = locale.worktree_cancel_label(WorktreeStage::Branch);
-                    let submit_label = locale.worktree_submit_label(WorktreeMode::Create);
+                    let cancel_label = locale.worktree_cancel_label(WorktreeStage::Form);
+                    let submit_label =
+                        locale.worktree_submit_label(crate::localization::WorktreeSubmit::Create);
                     assert!(
                         drawn
                             .text
@@ -271,7 +314,10 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
                         target_count(ModalControl::Submit),
                         2 + crate::terminal_text::display_width(submit_label) + 7
                     );
-                    assert!(target_count(ModalControl::Field(1)) > 0);
+                    // Every control that is drawn and has no keys takes a press.
+                    for field in [ANOTHER_FIELD, FIRST_BASE_FIELD] {
+                        assert_eq!(target_count(ModalControl::Field(field)) > 0, height >= 10);
+                    }
                     assert!(
                         (0..height)
                             .flat_map(|y| (0..width).map(move |x| (x, y)))
@@ -294,12 +340,7 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
                     token
                 };
                 let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
-                let plan = ui.worktrees.launcher.confirm(
-                    token,
-                    WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap(),
-                    &origin,
-                    crate::localization::Locale::EnUs,
-                );
+                let plan = ui.worktrees.launcher.confirm(token, request(90), &origin);
                 assert_eq!(plan.is_some(), fits);
                 assert!(ui.mailbox.as_ref().unwrap().try_recv().unwrap().is_none());
             }
@@ -309,13 +350,12 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
 
 #[test]
 fn an_admitted_worktree_surface_suspends_at_small_geometry_and_resumes_in_place() {
-    let mut ui = ready(WorktreeMode::Create);
+    let mut ui = ready();
     draw(&mut ui, crate::localization::Locale::EnUs, 80, 24);
     let token = ui.worktrees.launcher.token().unwrap();
     assert!(ui.edit_worktree(token, WorktreeEdit::Append("feature/preserved")));
     let token = ui.worktrees.launcher.token().unwrap();
     draw(&mut ui, crate::localization::Locale::EnUs, 80, 24);
-    let before = ui.worktrees.launcher.view().unwrap().branch().to_owned();
 
     draw(&mut ui, crate::localization::Locale::EnUs, 12, 3);
     assert!(ui.worktrees.launcher.visible());
@@ -327,21 +367,18 @@ fn an_admitted_worktree_surface_suspends_at_small_geometry_and_resumes_in_place(
         crate::tui_presentation::PresentationPhase::Suspended
     );
     assert!(ui.edit_worktree(token, WorktreeEdit::Append("-hidden")));
-    assert_eq!(ui.worktrees.launcher.view().unwrap().branch(), before);
+    assert_eq!(name(&ui), "feature/preserved");
     ui.submit_worktree(token);
     assert!(ui.worktrees.launcher.operation().is_none());
 
     draw(&mut ui, crate::localization::Locale::EnUs, 80, 24);
     assert!(ui.edit_worktree(token, WorktreeEdit::Append("-resumed")));
-    assert_eq!(
-        ui.worktrees.launcher.view().unwrap().branch(),
-        "feature/preserved-resumed"
-    );
+    assert_eq!(name(&ui), "feature/preserved-resumed");
 }
 
 #[test]
 fn worktree_capture_claim_tracks_visibility_and_context_keeps_live_frame_continuity() {
-    let mut ui = ready(WorktreeMode::Create);
+    let mut ui = ready();
     let token = ui.worktrees.launcher.token().unwrap();
     assert!(ui.view().worktree_capture_claim());
     assert!(ui.worktree_capture_claim());
@@ -379,69 +416,28 @@ fn worktree_capture_claim_tracks_visibility_and_context_keeps_live_frame_continu
 }
 
 #[test]
-fn worktree_checkout_picker_windows_selection_and_disambiguates_duplicate_branches_by_path() {
-    let mut ui = ready(WorktreeMode::Open);
-    draw(&mut ui, crate::localization::Locale::ZhCn, 80, 24);
-    let token = ui.worktrees.launcher.token().unwrap();
-    assert!(ui.edit_worktree(token, WorktreeEdit::Next));
-    let text = draw(&mut ui, crate::localization::Locale::ZhCn, 80, 24);
-    assert!(text.contains(&shown("C:/trees/猫")));
-    let view = ui.view();
-    assert_eq!(view.worktree().unwrap().selected(), 1);
-}
-
-#[test]
-fn reading_the_repository_is_stated_only_until_the_checkout_picker_is_drawn() {
+fn reading_the_repository_is_stated_only_until_the_form_is_drawn() {
     use crate::localization::Locale;
     for (locale, reading) in [
         (Locale::EnUs, "Reading repository…"),
         (Locale::ZhCn, "正在读取仓库…"),
     ] {
-        let (mut ui, _, clock, _) = super::super::tests::workspace_setup::ready(true);
-        let p = ui
-            .state
-            .as_ref()
-            .unwrap()
-            .worktree_preparation(
-                WorktreeMode::Open,
-                1,
-                WorktreeToken::for_test(0),
-                OperationDeadlines::from_sample(clock.now()).unwrap(),
-            )
-            .unwrap();
-        assert!(ui.worktrees.launcher.open(p));
+        let mut ui = preparing();
         assert_eq!(ui.view().status(locale, 80).text, reading);
-        let p = ui.worktrees.launcher.preparation().unwrap().clone();
-        assert!(ui.worktrees.launcher.prepared(
-            &p,
-            Some(WorktreeSource::Directory {
-                path: WorkbenchDirectoryPath::parse("C:/repo").unwrap()
-            })
-        ));
+        place(&mut ui);
         assert_eq!(ui.view().status(locale, 80).text, reading);
-        let mut listing = discovery();
-        listing.worker = p.origin.primary_binding().unwrap().worker_id().clone();
-        assert!(
-            ui.worktrees
-                .launcher
-                .discovered(ui.worktrees.launcher.token().unwrap(), Ok(listing))
-        );
-        assert_eq!(
-            ui.view().worktree().unwrap().stage(),
-            WorktreeStage::Checkout
-        );
+        answer(&mut ui, Ok(vec![cat_repository()]));
+        assert_eq!(ui.view().worktree().unwrap().stage(), WorktreeStage::Form);
         let text = draw(&mut ui, locale, 80, 24);
-        assert!(
-            text.contains(&shown("C:/trees/猫")),
-            "the picker list is drawn"
-        );
+        let label = locale.worktree_name_label();
+        assert!(text.contains(label), "the form is drawn: {text}");
         assert_ne!(ui.view().status(locale, 80).text, reading);
         assert!(!text.contains(&reading.replace(' ', "")));
     }
 }
 #[test]
 fn a_geometry_change_revokes_the_draw_without_submitting_or_changing_source() {
-    let mut ui = ready(WorktreeMode::Create);
+    let mut ui = ready();
     draw(&mut ui, crate::localization::Locale::EnUs, 120, 40);
     let token = ui.worktrees.launcher.token().unwrap();
     assert!(ui.edit_worktree(token, WorktreeEdit::Append("feature/one")));
@@ -452,12 +448,7 @@ fn a_geometry_change_revokes_the_draw_without_submitting_or_changing_source() {
     assert!(
         ui.worktrees
             .launcher
-            .confirm(
-                ui.worktrees.launcher.token().unwrap(),
-                WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap(),
-                &origin,
-                crate::localization::Locale::EnUs,
-            )
+            .confirm(ui.worktrees.launcher.token().unwrap(), request(90), &origin)
             .is_none()
     );
     assert_eq!(ui.state.as_ref().unwrap().desired(), old.as_ref());
@@ -465,59 +456,42 @@ fn a_geometry_change_revokes_the_draw_without_submitting_or_changing_source() {
 
 #[test]
 fn hidden_completion_reopens_the_same_receipt_without_new_preparation_or_focus() {
-    for mode in [WorktreeMode::Create, WorktreeMode::Open] {
-        let mut ui = ready(WorktreeMode::Open);
-        draw(&mut ui, crate::localization::Locale::EnUs, 80, 24);
+    use orchbee_workbench_protocol::{
+        WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeCheckoutFacts,
+        WorktreeOperationStatus,
+    };
+    // `W` and `O` both show the receipt before they start anything of their own.
+    for again in [
+        |ui: &mut WorkbenchClientUi| ui.request_worktree(None, None),
+        WorkbenchClientUi::request_branches,
+    ] {
+        let mut ui = ready();
         let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
-        let operation = WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap();
-        let token = ui.worktrees.launcher.token().unwrap();
-        let plan = ui
-            .worktrees
-            .launcher
-            .confirm(
-                token,
-                operation.clone(),
-                &origin,
-                crate::localization::Locale::EnUs,
-            )
-            .unwrap();
-        ui.dismiss_worktree(token);
+        let operation = submitted(&mut ui, "feature/one").operation_id;
+        ui.dismiss_worktree(ui.worktrees.launcher.token().unwrap());
         assert!(!ui.worktrees.launcher.visible());
-        assert!(
-            ui.worktrees.launcher.start_settled(
-                &operation,
-                Ok(
-                    orchbee_workbench_protocol::WorkbenchWorktreeOutcome::Available {
-                        project_id: plan.project,
-                        attempt: 1,
-                        status: Box::new(
-                            orchbee_workbench_protocol::WorktreeOperationStatus::Opened {
-                                checkout: orchbee_workbench_protocol::WorktreeCheckoutFacts {
-                                    repository_root: WorkbenchDirectoryPath::parse("C:/repo")
-                                        .unwrap(),
-                                    common_directory: WorkbenchDirectoryPath::parse("C:/repo/.git")
-                                        .unwrap(),
-                                    path: WorkbenchDirectoryPath::parse("C:/repo").unwrap(),
-                                    branch: None,
-                                    dirty: false,
-                                },
-                                workspace_id:
-                                    orchbee_workbench_protocol::WorkbenchWorkspaceId::parse(
-                                        &format!("{:032x}", 80),
-                                    )
-                                    .unwrap(),
-                                reused: true,
-                                terminal_outcome: None,
-                            }
-                        ),
-                    }
-                ),
-            )
-        );
-        assert_eq!(
-            ui.request_worktree(mode),
-            ClientActionDisposition::DismissNavigator
-        );
+        let directory = |path| WorkbenchDirectoryPath::parse(path).unwrap();
+        assert!(ui.worktrees.launcher.start_settled(
+            &operation,
+            Ok(WorkbenchWorktreeOutcome::Available {
+                project_id: None,
+                attempt: 1,
+                status: Box::new(WorktreeOperationStatus::Opened {
+                    checkout: WorktreeCheckoutFacts {
+                        repository_root: directory("C:/repo"),
+                        common_directory: directory("C:/repo/.git"),
+                        path: directory("C:/trees/feature-one"),
+                        branch: None,
+                        dirty: false,
+                    },
+                    workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
+                    reused: true,
+                    terminal_outcome: None,
+                    members: vec![],
+                }),
+            }),
+        ));
+        assert_eq!(again(&mut ui), ClientActionDisposition::DismissNavigator);
         let retained = ui.worktrees.launcher.operation().unwrap();
         assert_eq!(retained.plan.operation_id, operation);
         assert!(!retained.focus_allowed);
@@ -539,22 +513,8 @@ fn hidden_completion_reopens_the_same_receipt_without_new_preparation_or_focus()
 
 #[test]
 fn unknown_worktree_result_retains_one_operation_and_can_be_hidden_without_replay() {
-    let mut ui = ready_with_project(WorktreeMode::Open, false);
-    draw(&mut ui, crate::localization::Locale::EnUs, 80, 24);
-    let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
-    let operation = WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap();
-    let token = ui.worktrees.launcher.token().unwrap();
-    let plan = ui
-        .worktrees
-        .launcher
-        .confirm(
-            token,
-            operation.clone(),
-            &origin,
-            crate::localization::Locale::EnUs,
-        )
-        .unwrap();
-    assert!(plan.project.is_none());
+    let mut ui = ready();
+    let operation = submitted(&mut ui, "feature/one").operation_id;
     assert!(ui.worktrees.launcher.start_settled(&operation, Err(true)));
     assert_eq!(ui.worktrees.launcher.notice(), WorktreeNotice::Unknown);
     for locale in [
@@ -600,31 +560,13 @@ fn a_result_without_an_operation_offers_only_close() {
         WorktreeNotice::NotRepository,
     ] {
         for locale in [Locale::EnUs, Locale::ZhCn] {
-            let (mut ui, _, clock, _) = super::super::tests::workspace_setup::ready(true);
-            let p = ui
-                .state
-                .as_ref()
-                .unwrap()
-                .worktree_preparation(
-                    WorktreeMode::Open,
-                    1,
-                    WorktreeToken::for_test(0),
-                    OperationDeadlines::from_sample(clock.now()).unwrap(),
-                )
-                .unwrap();
-            assert!(ui.worktrees.launcher.open(p));
-            let p = ui.worktrees.launcher.preparation().unwrap().clone();
+            let mut ui = preparing();
             if notice == WorktreeNotice::SourceUnavailable {
-                assert!(ui.worktrees.launcher.prepared(&p, None));
+                let preparation = ui.worktrees.launcher.preparation().unwrap().clone();
+                assert!(ui.worktrees.launcher.prepared(&preparation, None));
             } else {
-                assert!(ui.worktrees.launcher.prepared(
-                    &p,
-                    Some(WorktreeSource::Directory {
-                        path: WorkbenchDirectoryPath::parse("C:/repo").unwrap()
-                    })
-                ));
-                let token = ui.worktrees.launcher.token().unwrap();
-                assert!(ui.worktrees.launcher.discovered(token, Err(notice)));
+                place(&mut ui);
+                answer(&mut ui, Err(notice));
             }
             assert_eq!(ui.worktrees.launcher.notice(), notice);
             assert!(ui.worktrees.launcher.operation().is_none());
@@ -648,20 +590,8 @@ fn a_result_without_an_operation_offers_only_close() {
     }
 
     // An unknown result names the status command as its only recovery.
-    let mut ui = ready_with_project(WorktreeMode::Open, false);
-    draw(&mut ui, Locale::EnUs, 80, 24);
-    let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
-    let operation = WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap();
-    let token = ui.worktrees.launcher.token().unwrap();
-    ui.worktrees
-        .launcher
-        .confirm(
-            token,
-            operation.clone(),
-            &origin,
-            crate::localization::Locale::EnUs,
-        )
-        .unwrap();
+    let mut ui = ready();
+    let operation = submitted(&mut ui, "feature/one").operation_id;
     assert!(ui.worktrees.launcher.start_settled(&operation, Err(true)));
     let drawn = draw_frame_with_theme(
         &mut ui,
@@ -685,14 +615,14 @@ fn removal_confirmation_shows_full_target_scope_and_retained_branch_without_auto
         (
             crate::localization::Locale::EnUs,
             "Remove Worktree?",
-            "Keeps branch same.",
+            "Keeps branch 猫.",
             "Cancel",
             "Remove",
         ),
         (
             crate::localization::Locale::ZhCn,
-            "移除工作树？",
-            "保留分支 same。",
+            "移除 worktree？",
+            "保留分支 猫。",
             "取消",
             "移除",
         ),
@@ -711,9 +641,11 @@ fn removal_confirmation_shows_full_target_scope_and_retained_branch_without_auto
                 (40, 5, false),
                 (12, 3, false),
             ] {
-                let (launcher, origin, _) =
+                let (mut launcher, origin, _) =
                     crate::workbench_state::worktree_launch::test_support::removal::fixture();
-                let mut ui = ready(WorktreeMode::Open);
+                let (_, workspace, _) = launcher.removal_facts_wanted().unwrap();
+                assert!(launcher.settle_removal_facts(&workspace, None, None, true));
+                let mut ui = ready();
                 ui.worktrees.launcher = launcher;
                 let token = ui.worktrees.launcher.token().unwrap();
                 let drawn = draw_frame_with_theme(&mut ui, locale, width, height, &theme);
@@ -732,16 +664,10 @@ fn removal_confirmation_shows_full_target_scope_and_retained_branch_without_auto
                         WorktreeStage::Remove
                     );
                     assert!(ui.worktrees.launcher.operation().is_none());
-                    assert!(!ui.worktrees.launcher.sidebar_open_ready());
                     assert!(
                         ui.worktrees
                             .launcher
-                            .confirm(
-                                token,
-                                WorkbenchRequestId::parse(&format!("{:032x}", 90)).unwrap(),
-                                &origin,
-                                crate::localization::Locale::EnUs
-                            )
+                            .confirm(token, request(90), &origin)
                             .is_some()
                     );
                 } else {
@@ -807,7 +733,7 @@ fn dirty_removal_offers_resume_and_canceling_resume_restores_the_retained_result
         ui.dismiss_worktree(restored);
         assert!(ui.worktree_input_context().is_none());
         assert_eq!(
-            ui.request_worktree(WorktreeMode::Open),
+            ui.request_worktree(None, None),
             ClientActionDisposition::DismissNavigator
         );
         assert_eq!(
@@ -893,7 +819,7 @@ fn removal_failures_name_their_cause_and_point_to_the_held_close() {
                 if english {
                     "Git doesn't recognize this folder"
                 } else {
-                    "Git 不认得这个目录是工作树，"
+                    "Git 不认得这个目录是 worktree，"
                 },
             ),
             (
@@ -923,7 +849,7 @@ fn removal_failures_name_their_cause_and_point_to_the_held_close() {
                 if english {
                     "app.exe is using a file"
                 } else {
-                    "app.exe 正在使用这个工作树中的文件。"
+                    "app.exe 正在使用这个 worktree 中的文件。"
                 },
             ),
         ] {
@@ -962,7 +888,7 @@ fn a_failed_removal_whose_workspace_closed_never_blocks_the_launcher() {
     ui.dismiss_worktree(ui.worktrees.launcher.token().unwrap());
     assert!(!ui.worktrees.launcher.visible());
     assert_eq!(
-        ui.request_worktree(WorktreeMode::Open),
+        ui.request_worktree(None, None),
         ClientActionDisposition::DismissNavigator
     );
     assert_eq!(
@@ -974,7 +900,7 @@ fn a_failed_removal_whose_workspace_closed_never_blocks_the_launcher() {
     let target = plan.removal.as_ref().unwrap().workspace_id.clone();
     for hidden in [false, true] {
         let (launcher, ..) = failed_removal(removal::failure(1, true));
-        let mut ui = ready(WorktreeMode::Open);
+        let mut ui = ready();
         assert!(
             ui.state
                 .as_ref()
@@ -989,7 +915,7 @@ fn a_failed_removal_whose_workspace_closed_never_blocks_the_launcher() {
         draw(&mut ui, crate::localization::Locale::EnUs, 120, 40);
         if hidden {
             ui.worktrees.launcher.dismiss();
-            ui.request_worktree(WorktreeMode::Open);
+            ui.request_worktree(None, None);
         } else {
             ui.dismiss_worktree(ui.worktrees.launcher.token().unwrap());
         }
@@ -1224,7 +1150,10 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     // Large checkouts take minutes: as long as the Server answers that it runs, it is followed.
     for (percent, reply) in [(40, &expected[2]), (80, &expected[3])] {
         read(&mut ui, 100_000, reply);
-        assert_eq!(ui.worktrees.launcher.notice(), WorktreeNotice::Pending);
+        assert_eq!(
+            ui.worktrees.launcher.notice(),
+            WorktreeNotice::Pending(WorktreeWork::Removing)
+        );
         let text = draw(&mut ui, crate::localization::Locale::EnUs, 120, 40);
         assert!(
             text.contains(&format!("Deletingfiles…{percent}%")),
@@ -1242,8 +1171,8 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     assert!(ui.worktrees.close());
 }
 
-/// The worktree rows of every Workspace's menu, W and O all start from this origin. They were gray
-/// and refused for as long as the Panel in front showed an ended terminal, a file or a page.
+/// `W` and the menus' rows about the shown Workspace start from this origin, whatever the Panel in
+/// front shows: an ended terminal, a file or a page.
 #[test]
 fn a_focused_panel_without_a_live_terminal_is_no_reason_to_refuse_a_worktree() {
     use crate::workbench_state::ClientPhaseKind;
@@ -1257,7 +1186,7 @@ fn a_focused_panel_without_a_live_terminal_is_no_reason_to_refuse_a_worktree() {
 }
 
 #[test]
-fn worktree_keys_in_a_workspace_without_a_ready_view_say_why_and_start_nothing() {
+fn the_worktree_key_in_a_workspace_without_a_ready_view_says_why_and_starts_nothing() {
     use crate::workbench_client::mailbox::EventDeadline;
     use crate::workbench_state::ClientPhaseKind;
     // Bootstrapped but not attached yet.
@@ -1287,22 +1216,20 @@ fn worktree_keys_in_a_workspace_without_a_ready_view_say_why_and_start_nothing()
         ui.state.as_ref().unwrap().phase_kind(),
         ClientPhaseKind::Starting
     );
-    for mode in [WorktreeMode::Create, WorktreeMode::Open] {
-        assert_eq!(
-            ui.request_worktree(mode),
-            ClientActionDisposition::KeepNavigator
-        );
-        assert_eq!(
-            ui.view().notice(),
-            Some(crate::localization::WorkbenchClientNotice::WorkspaceNotReady)
-        );
-        assert!(!ui.worktrees.launcher.visible());
-        assert!(
-            ui.state
-                .as_ref()
-                .unwrap()
-                .pending_refresh_generation()
-                .is_none()
-        );
-    }
+    assert_eq!(
+        ui.request_worktree(None, None),
+        ClientActionDisposition::KeepNavigator
+    );
+    assert_eq!(
+        ui.view().notice(),
+        Some(crate::localization::WorkbenchClientNotice::WorkspaceNotReady)
+    );
+    assert!(!ui.worktrees.launcher.visible());
+    assert!(
+        ui.state
+            .as_ref()
+            .unwrap()
+            .pending_refresh_generation()
+            .is_none()
+    );
 }

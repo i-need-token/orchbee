@@ -1040,6 +1040,13 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
             .native_mut()
             .is_some_and(|native| native.acknowledge_agent_completion(presentation, terminal))
     }
+    fn menu_work_source(
+        &self,
+        target: &crate::action_menu::MenuTarget,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchWorkspaceId> {
+        let ClientBackend::Native(native) = &self.backend;
+        native.menu_work_source(target)
+    }
     fn observe_sidebar_git(
         &mut self,
         directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,

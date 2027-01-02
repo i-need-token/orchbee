@@ -5,7 +5,7 @@
 
 use ratatui::layout::Rect;
 
-use super::{HitLayer, HitTarget, InteractionSpec, ProjectedPointer};
+use super::{HitLayer, HitTarget, InteractionSpec, PrimaryContract, ProjectedPointer};
 
 /// Closed semantic identities admitted to the generic interaction pipeline.
 ///
@@ -148,6 +148,18 @@ impl InteractionTarget {
         }
     }
 
+    /// How a fixed control of the Sidebar takes the primary button: New Workspace opens its menu on
+    /// the press, as every control with a menu does, and the others act on the release.
+    pub(crate) fn fixed_contract(&self) -> PrimaryContract {
+        use crate::machine_picker::SidebarFixedAction;
+        match self {
+            Self::SidebarFixed(fixed) if fixed.action() == SidebarFixedAction::NewWorkspace => {
+                PrimaryContract::Specialized
+            }
+            _ => PrimaryContract::ActivateOnRelease,
+        }
+    }
+
     pub(crate) fn hit_target(&self) -> HitTarget {
         match self {
             Self::GlobalChrome(action) => match action {
@@ -230,7 +242,7 @@ impl InteractionTarget {
             Self::SidebarFixed(target) => {
                 use crate::machine_picker::SidebarFixedAction;
                 match target.action() {
-                    SidebarFixedAction::NewWorkspace => HitTarget::NewWorkspaceButton,
+                    SidebarFixedAction::NewWorkspace => HitTarget::CreateMenu(None),
                     SidebarFixedAction::Search => HitTarget::SearchButton,
                     SidebarFixedAction::Settings => HitTarget::SettingsButton,
                 }

@@ -1,10 +1,10 @@
-//! Read-only facts about what removing a Workspace's linked checkout would discard: its
+//! Read-only facts about what removing a linked checkout would discard: its
 //! uncommitted files, and whether its branch's commits are already in the branch they merge into.
 //! The read changes nothing and fetches nothing.
 use super::json_fields::{deserialize_nullable, deserialize_present};
 use crate::{
-    ContractError, ProtocolVersion, SessionId, WorkbenchRequestId, WorkbenchRevision,
-    WorkbenchWorkspaceId, WorktreeCommit, WorktreeReference,
+    ContractError, ProtocolVersion, SessionId, WorkbenchDirectoryPath, WorkbenchRequestId,
+    WorkbenchRevision, WorkbenchWorkspaceId, WorktreeCommit, WorktreeReference,
 };
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,29 @@ pub struct WorktreeRemovalFactsRequest {
     pub request_id: WorkbenchRequestId,
     #[serde(rename = "sessionId")]
     pub session_id: SessionId,
-    pub workspace_id: WorkbenchWorkspaceId,
+    /// Absent for a worktree that no Workspace has, which `checkout` then names.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub workspace_id: Option<WorkbenchWorkspaceId>,
+    /// One of the worktrees the Workspace's folder holds; absent, the checkout the Workspace stands
+    /// in. Sent only to a Server that lists `worktree-sets`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub checkout: Option<WorkbenchDirectoryPath>,
+}
+
+impl WorktreeRemovalFactsRequest {
+    pub fn validate(&self) -> Result<(), ContractError> {
+        (self.workspace_id.is_some() || self.checkout.is_some())
+            .then_some(())
+            .ok_or(ContractError::InvalidDocument)
+    }
 }
 
 /// A checkout's uncommitted files, as `git status` lists them.
@@ -107,7 +129,13 @@ pub struct WorktreeRemovalFactsResult {
     pub request_id: WorkbenchRequestId,
     #[serde(rename = "sessionId")]
     pub session_id: SessionId,
-    pub workspace_id: WorkbenchWorkspaceId,
+    /// As the request names it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub workspace_id: Option<WorkbenchWorkspaceId>,
     pub outcome: WorktreeRemovalFactsOutcome,
 }
 

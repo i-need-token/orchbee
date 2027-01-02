@@ -30,23 +30,23 @@ pub mod subscription {
 
 pub mod workbench {
     pub use orchbee_client_exchange::workbench::{
-        CurrentDirectoryError, GroupCloseExchangeError, LaunchProfileCatalogReadError,
-        LaunchProfileCatalogReadFailure, MachineReleaseError, ProcessesExchangeError,
-        PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
-        TabSetCloseExchangeError, TerminalRuntimeReadError, WorkbenchTabCloseAccepted,
-        WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted, WorkbenchTabClosePrecommit,
-        WorkbenchTabCloseReadError, WorkbenchTabCloseRequest, WorkbenchTabCloseResumeSubmission,
-        WorkbenchTabCloseSubmission, WorkbenchTabCreateCommit, WorkbenchTabCreateNotSubmitted,
-        WorkbenchTabCreateOutcomeUnknownReason, WorkbenchTabCreatePrecommit,
-        WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission, WorkbenchTabMoveCommit,
-        WorkbenchTabMoveNotSubmitted, WorkbenchTabMoveOutcomeUnknownReason,
+        CurrentDirectoryError, GitFactsReadError, GroupCloseExchangeError,
+        LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure, MachineReleaseError,
+        ProcessesExchangeError, PublicationReadError, PublicationReadFailure, SnapshotReadError,
+        SnapshotReadFailure, TabSetCloseExchangeError, TerminalRuntimeReadError,
+        WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
+        WorkbenchTabClosePrecommit, WorkbenchTabCloseReadError, WorkbenchTabCloseRequest,
+        WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission, WorkbenchTabCreateCommit,
+        WorkbenchTabCreateNotSubmitted, WorkbenchTabCreateOutcomeUnknownReason,
+        WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission,
+        WorkbenchTabMoveCommit, WorkbenchTabMoveNotSubmitted, WorkbenchTabMoveOutcomeUnknownReason,
         WorkbenchTabMovePrecommit, WorkbenchTabMoveRequest, WorkbenchTabMoveSubmission,
         WorkbenchWorkspaceCloseAccepted, WorkbenchWorkspaceCloseFailure,
         WorkbenchWorkspaceCloseNotSubmitted, WorkbenchWorkspaceClosePrecommit,
         WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
         WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
         WorkspaceGitError, WorkspaceIdleReadError, WorktreeExchangeError, WorktreeListReadError,
-        WorktreeListReadFailure, WorktreeRemovalFactsReadError,
+        WorktreeListReadFailure,
     };
 
     pub mod agent_integration {

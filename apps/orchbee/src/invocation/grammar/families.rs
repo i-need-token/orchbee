@@ -40,6 +40,7 @@ families! {
     Lent => ["lent"],
     Completion => ["completion"],
     Worktree => ["worktree"],
+    Repository => ["repository"],
     LaunchProfile => ["launch-profile"],
     Session => ["session"],
     TerminalTitle => ["terminal", "title"],

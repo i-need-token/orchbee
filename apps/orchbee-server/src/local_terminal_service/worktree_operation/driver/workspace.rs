@@ -10,17 +10,141 @@ use orchbee_server::{
 };
 use orchbee_workbench_protocol::{
     LaunchOptions, ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchLabel, WorkbenchRequest, WorkbenchResponse, WorkbenchTabCloseStatus,
-    WorkbenchTerminalOutcome, WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadOutcome,
-    WorkbenchWorkspaceCloseResume, WorkspacePlacement, WorktreeIntent,
-    WorktreeOperationFailure as Failure, WorktreeOperationStatus as Status,
-    WorktreeWorkspaceDisposition,
+    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchTabCloseStatus, WorkbenchTerminalOutcome, WorkbenchWorkspaceCloseRead,
+    WorkbenchWorkspaceCloseReadOutcome, WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceId,
+    WorkspacePlacement, WorktreeCheckoutFacts, WorktreeIntent, WorktreeOperationFailure as Failure,
+    WorktreeOperationStatus as Status, WorktreeWorkspaceDisposition, repository_name,
 };
 use std::{
+    path::Path,
     thread,
     time::{Duration, Instant},
 };
+
+/// What the operation opens a Workspace for.
+struct Place {
+    /// The Workspace's own folder: its one checkout, or the folder that holds several.
+    path: WorkbenchDirectoryPath,
+    first: WorktreeCheckoutFacts,
+    /// Every checkout, where the create named its repositories.
+    members: Vec<WorktreeCheckoutFacts>,
+}
+
+impl Place {
+    /// Whether the folder holds the worktrees of several repositories.
+    fn gathers(&self) -> bool {
+        self.members.len() > 1
+    }
+
+    /// The Workspace that is there already.
+    fn workspace(
+        &self,
+        authority: &WorkbenchAuthority,
+        plan: &WorktreeOperationPlan,
+    ) -> Result<Option<WorkbenchWorkspaceId>, Failure> {
+        let worker = &plan.source.worker_id;
+        if self.gathers() {
+            return Ok(authority.gathering_workspace(
+                &self.path,
+                &self.members,
+                plan.source_workspace_id.as_ref(),
+                worker,
+            ));
+        }
+        match authority
+            .checkout_workspaces(&self.path, worker)
+            .as_mut_slice()
+        {
+            [] => Ok(None),
+            [only] => Ok(Some(only.clone())),
+            _ => Err(Failure::CheckoutInUse {}),
+        }
+    }
+
+    /// Retains that the Workspace has the checkouts, after giving it the folder that holds them.
+    fn associate(
+        &self,
+        authority: &mut WorkbenchAuthority,
+        plan: &WorktreeOperationPlan,
+        workspace_id: &WorkbenchWorkspaceId,
+    ) -> Result<(), Failure> {
+        if self.gathers() {
+            authority.gather_worktrees(workspace_id, &self.path, self.members.clone())
+        } else {
+            authority.associate_worktree(plan, workspace_id, self.first.clone())
+        }
+        .then_some(())
+        .ok_or(Failure::AssociationFailed {})
+    }
+
+    /// The name of a Project that is made for the Workspace and the one it was opened from: the
+    /// repository's, or that of the folder in which several lie.
+    fn project_label(&self) -> WorkbenchLabel {
+        let root = &self.first.repository_root;
+        let holder = Path::new(root.as_str())
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .filter(|_| self.gathers());
+        WorkbenchLabel::parse(holder.unwrap_or_else(|| repository_name(root)))
+            .unwrap_or_else(|_| WorkbenchLabel::parse("Git").expect("fixed repository label"))
+    }
+
+    fn opened(
+        self,
+        workspace_id: WorkbenchWorkspaceId,
+        terminal_outcome: Option<WorkbenchTerminalOutcome>,
+    ) -> Status {
+        Status::Opened {
+            checkout: self.first,
+            workspace_id,
+            reused: terminal_outcome.is_none(),
+            terminal_outcome,
+            members: self.members,
+        }
+    }
+}
+
 impl Driver<'_> {
+    fn place(&self) -> Result<Place, Failure> {
+        let together = self
+            .creation
+            .as_ref()
+            .and_then(|creation| Some((creation, creation.folder.clone()?)));
+        let Some((creation, folder)) = together else {
+            let first = self
+                .plan
+                .progress
+                .checkout
+                .clone()
+                .ok_or(Failure::Internal {})?;
+            let named = matches!(&self.plan.intent, WorktreeIntent::Create { repositories, .. }
+                if !repositories.is_empty());
+            return Ok(Place {
+                path: first.path.clone(),
+                members: if named { vec![first.clone()] } else { vec![] },
+                first,
+            });
+        };
+        let members: Vec<_> = creation
+            .members
+            .iter()
+            .map(|member| member.checkout.clone().ok_or(Failure::Internal {}))
+            .collect::<Result<_, _>>()?;
+        let first = members.first().cloned().ok_or(Failure::Internal {})?;
+        Ok(Place {
+            // One worktree alone is the Workspace's folder, also where others may join it later.
+            path: if members.len() > 1 {
+                folder
+            } else {
+                first.path.clone()
+            },
+            first,
+            members,
+        })
+    }
+
     pub(super) fn associate_source(
         &self,
         checkout: orchbee_workbench_protocol::WorktreeCheckoutFacts,
@@ -68,12 +192,7 @@ impl Driver<'_> {
         Ok(())
     }
     pub(super) fn attach(&mut self) -> Result<Status, Failure> {
-        let checkout = self
-            .plan
-            .progress
-            .checkout
-            .clone()
-            .ok_or(Failure::Internal {})?;
+        let place = self.place()?;
         let (label, geometry, agent_start, agent_choices, agent_message) = match &self.plan.intent {
             WorktreeIntent::Create {
                 label,
@@ -92,7 +211,9 @@ impl Driver<'_> {
             WorktreeIntent::Open {
                 label, geometry, ..
             } => (label.clone(), *geometry, None, None, None),
-            WorktreeIntent::Remove { .. } => return Err(Failure::Internal {}),
+            WorktreeIntent::Remove { .. } | WorktreeIntent::Delete { .. } => {
+                return Err(Failure::Internal {});
+            }
         };
         let request_id = identity()?;
         let candidate = create_reference();
@@ -125,13 +246,16 @@ impl Driver<'_> {
             if !authority.worktree_source_matches(self.plan) {
                 return Err(Failure::SourceChanged {});
             }
-            if authority.worktree_removal_deletes(&checkout.path) {
+            if authority.worktree_removal_deletes(&place.path)
+                || place
+                    .members
+                    .iter()
+                    .any(|member| authority.worktree_removal_deletes(&member.path))
+            {
                 return Err(Failure::CheckoutInUse {});
             }
-            let existing =
-                authority.checkout_workspaces(&checkout.path, &self.plan.source.worker_id);
-            if let [workspace_id] = existing.as_slice() {
-                if !authority.worktree_workspace_available(workspace_id) {
+            if let Some(workspace_id) = place.workspace(authority, self.plan)? {
+                if !authority.worktree_workspace_available(&workspace_id) {
                     return Err(Failure::CheckoutInUse {});
                 }
                 if let Some(label) = label {
@@ -156,23 +280,17 @@ impl Driver<'_> {
                         return Err(Failure::AssociationFailed {});
                     }
                 }
-                if !authority.associate_worktree(self.plan, workspace_id, checkout.clone()) {
-                    return Err(Failure::AssociationFailed {});
-                }
-                group_reused(authority, self.plan, workspace_id, &checkout)?;
-                return Ok(Status::Opened {
-                    checkout,
+                place.associate(authority, self.plan, &workspace_id)?;
+                group_reused(authority, self.plan, &workspace_id, place.project_label())?;
+                self.plan.progress.workspace = WorktreeWorkspaceDisposition::Open {
                     workspace_id: workspace_id.clone(),
-                    reused: true,
-                    terminal_outcome: None,
-                });
-            }
-            if !existing.is_empty() {
-                return Err(Failure::CheckoutInUse {});
+                };
+                return Ok(place.opened(workspace_id, None));
             }
             let label = label
                 .or_else(|| {
-                    checkout
+                    place
+                        .first
                         .branch
                         .as_ref()
                         .and_then(|branch| WorkbenchLabel::parse(branch.as_str()).ok())
@@ -188,7 +306,7 @@ impl Driver<'_> {
                     placement: match &self.plan.source_workspace_id {
                         Some(workspace_id) => WorkspacePlacement::Alongside {
                             workspace_id: workspace_id.clone(),
-                            project_label: project_label(&checkout),
+                            project_label: place.project_label(),
                         },
                         // A Directory source groups only into an explicitly requested
                         // Project; without one the new Workspace stays ungrouped.
@@ -207,7 +325,7 @@ impl Driver<'_> {
                         plugin_panel: None,
                         // Git reports Windows checkouts with `/`; the Workspace records the
                         // spelling Windows reports, as its terminals' directories do.
-                        cwd: Some(checkout.path.with_native_separators()),
+                        cwd: Some(place.path.with_native_separators()),
                         // The first shell runs the requested Agent first, with the person's
                         // choices and first message, delivered like a new Tab's start; a reused
                         // Workspace above starts nothing.
@@ -232,14 +350,11 @@ impl Driver<'_> {
             let authority = coordinator
                 .worktree_authority()
                 .ok_or(Failure::Internal {})?;
-            let committed =
-                authority.checkout_workspaces(&checkout.path, &self.plan.source.worker_id);
+            let committed = authority.checkout_workspaces(&place.path, &self.plan.source.worker_id);
             let [workspace_id] = committed.as_slice() else {
                 return Err(Failure::AssociationFailed {});
             };
-            if !authority.associate_worktree(self.plan, workspace_id, checkout.clone()) {
-                return Err(Failure::AssociationFailed {});
-            }
+            place.associate(authority, self.plan, workspace_id)?;
             self.plan.progress.workspace = WorktreeWorkspaceDisposition::Open {
                 workspace_id: workspace_id.clone(),
             };
@@ -268,21 +383,15 @@ impl Driver<'_> {
             },
             Err(_) => WorkbenchTerminalOutcome::OutcomeUnknown {},
         };
-        Ok(Status::Opened {
-            checkout,
-            workspace_id,
-            reused: false,
-            terminal_outcome: Some(terminal_outcome),
-        })
+        Ok(place.opened(workspace_id, Some(terminal_outcome)))
     }
-    pub(super) fn require_exclusive_checkout(&self) -> Result<(), Failure> {
+    /// Refuses a removal that would take a folder among `paths` from another Workspace, or from any
+    /// where its own is closed or it has none.
+    pub(super) fn require_exclusive(
+        &self,
+        paths: &[&WorkbenchDirectoryPath],
+    ) -> Result<(), Failure> {
         let _worker = self.worker()?;
-        let checkout = self
-            .plan
-            .progress
-            .checkout
-            .as_ref()
-            .ok_or(Failure::Internal {})?;
         let mut coordinator = self
             .service
             .coordinator
@@ -291,29 +400,30 @@ impl Driver<'_> {
         let authority = coordinator
             .worktree_authority()
             .ok_or(Failure::Internal {})?;
-        let current = authority.checkout_holders(&checkout.path, &self.plan.source.worker_id);
         let closed = matches!(
             self.plan.progress.workspace,
             WorktreeWorkspaceDisposition::Closed { .. }
         );
-        let WorktreeIntent::Remove { workspace_id, .. } = &self.plan.intent else {
-            return Err(Failure::Internal {});
-        };
-        if current
+        let removal = self.plan.intent.removal().ok_or(Failure::Internal {})?;
+        let own = removal.workspace_id;
+        if paths
             .iter()
-            .any(|workspace| closed || workspace != workspace_id)
+            .flat_map(|path| authority.checkout_holders(path, &self.plan.source.worker_id))
+            .any(|workspace| closed || Some(&workspace) != own)
         {
             return Err(Failure::CheckoutInUse {});
         }
-        if let Some(previous) = authority.worktree_checkout(workspace_id)
-            && previous.common_directory != checkout.common_directory
+        if let (Some(previous), Some(checkout)) = (
+            own.and_then(|workspace_id| authority.worktree_checkout(workspace_id)),
+            &self.plan.progress.checkout,
+        ) && previous.common_directory != checkout.common_directory
         {
             return Err(Failure::SourceChanged {});
         }
         Ok(())
     }
     pub(super) fn begin_close(&mut self) -> Result<(), Failure> {
-        self.require_exclusive_checkout()?;
+        self.require_exclusive(&self.removal_paths())?;
         let WorktreeIntent::Remove { workspace_id, .. } = &self.plan.intent else {
             return Err(Failure::Internal {});
         };
@@ -512,8 +622,8 @@ impl Driver<'_> {
 fn group_reused(
     authority: &mut WorkbenchAuthority,
     plan: &WorktreeOperationPlan,
-    reused: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
-    checkout: &orchbee_workbench_protocol::WorktreeCheckoutFacts,
+    reused: &WorkbenchWorkspaceId,
+    project_label: WorkbenchLabel,
 ) -> Result<(), Failure> {
     let navigation = &authority.snapshot().navigation;
     if !navigation
@@ -537,7 +647,7 @@ fn group_reused(
                         authority,
                         WorkbenchAction::WorkspaceCreateProject {
                             workspace_id: source.clone(),
-                            label: project_label(checkout),
+                            label: project_label,
                         },
                     )?;
                     let WorkbenchCommandOutcome::WorkspaceProjectChanged {
@@ -590,12 +700,4 @@ fn organize(
         WorkbenchResponse::Command(result) => Ok(result.outcome),
         _ => Err(Failure::AssociationFailed {}),
     }
-}
-
-fn project_label(checkout: &orchbee_workbench_protocol::WorktreeCheckoutFacts) -> WorkbenchLabel {
-    std::path::Path::new(checkout.repository_root.as_str())
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| WorkbenchLabel::parse(name).ok())
-        .unwrap_or_else(|| WorkbenchLabel::parse("Git").expect("fixed repository label"))
 }

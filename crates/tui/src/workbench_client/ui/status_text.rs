@@ -3,7 +3,7 @@
 
 use super::WorkbenchClientView;
 pub(crate) use crate::localization::PersistentStatus;
-use crate::localization::{Locale, MachineUpdate, WorkbenchClientNotice, WorktreeMode};
+use crate::localization::{Locale, MachineUpdate, WorkbenchClientNotice, WorktreeSubject};
 use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupStatus};
 use orchbee_workbench_protocol::{
     PresentationHold, TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
@@ -92,28 +92,27 @@ impl WorkbenchClientView<'_> {
                 );
             }
             if notice == crate::localization::WorktreeNotice::Failed
-                && (view.worktree()).is_some_and(|worktree| worktree.mode() != WorktreeMode::Remove)
-                && let Some(refused) =
-                    (view.worktree_failure()).and_then(|failure| locale.worktree_refused(failure))
+                && let Some(worktree) = view.worktree()
+                && !matches!(worktree.subject(), WorktreeSubject::Removed { .. })
+                && let Some(refused) = view
+                    .worktree_failure()
+                    .and_then(|failure| locale.worktree_refused(failure, worktree.attempt()))
             {
-                let mut status = NativeStatus::fact(refused);
-                status.shorter = vec![locale.worktree_status_line(notice, None)];
+                let mut status = NativeStatus::fact(refused.whole());
+                status.shorter = vec![locale.worktree_notice(notice).to_owned()];
                 return status;
             }
-            if notice == crate::localization::WorktreeNotice::Pending
-                && let Some((mode, files)) = view.worktree_files()
+            if matches!(notice, crate::localization::WorktreeNotice::Pending(_))
+                && let Some(files) = view.worktree_files()
             {
-                return NativeStatus::fact(locale.worktree_files(mode, files));
+                return NativeStatus::fact(locale.worktree_files(&files));
             }
             if notice == crate::localization::WorktreeNotice::Removed
-                && let Some((branch, outcome)) = view.worktree_removed_branch()
+                && let Some(removed) = view.worktree_removed(locale)
             {
-                let branch = crate::terminal_text::sanitize_terminal_text(branch);
-                return NativeStatus::fact(locale.worktree_removed(Some((&branch, outcome))));
+                return NativeStatus::fact(removed);
             }
-            return NativeStatus::fact(
-                locale.worktree_status_line(notice, view.worktree().map(|v| v.stage())),
-            );
+            return NativeStatus::fact(locale.worktree_notice(notice).to_owned());
         }
         if let Some((status, _)) = view.takeover_status() {
             return NativeStatus::fact(locale.takeover_status(status).to_owned());

@@ -32,6 +32,7 @@ impl Context<'_> {
                 Ok(Completion::Removed {
                     path: path.clone(),
                     branch: None,
+                    holder_kept: false,
                 })
             } else {
                 Err(self.failure(Error::CheckoutNotFound, vec![]))
@@ -100,6 +101,7 @@ impl Context<'_> {
         Ok(Completion::Removed {
             path: removed,
             branch: None,
+            holder_kept: false,
         })
     }
 
@@ -154,7 +156,7 @@ impl Context<'_> {
         Ok(())
     }
 
-    fn git_refusal(&self, words: &str) -> Abort {
+    pub(super) fn git_refusal(&self, words: &str) -> Abort {
         let mut words = words.as_bytes().to_vec();
         words.truncate(orchbee_capability_node_protocol::MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES);
         self.failure(Error::GitFailed(Some(128)), words)
@@ -278,9 +280,16 @@ impl Context<'_> {
         removed: Completion,
         deletion: Option<&WorktreeBranchDeletion>,
     ) -> Result<Completion, Abort> {
-        let (Completion::Removed { path, .. }, Some(deletion)) = (&removed, deletion) else {
+        let (
+            Completion::Removed {
+                path, holder_kept, ..
+            },
+            Some(deletion),
+        ) = (&removed, deletion)
+        else {
             return Ok(removed);
         };
+        let holder_kept = *holder_kept;
         let reference = format!("refs/heads/{}", deletion.branch.as_str());
         let named = match self.git(
             source,
@@ -297,6 +306,7 @@ impl Context<'_> {
                     branch: Some(Branch::Failed {
                         diagnostics: vec![],
                     }),
+                    holder_kept,
                 });
             }
         };
@@ -321,6 +331,7 @@ impl Context<'_> {
         Ok(Completion::Removed {
             path: path.clone(),
             branch: Some(outcome),
+            holder_kept,
         })
     }
 
@@ -345,12 +356,47 @@ impl Context<'_> {
         Ok(Completion::Removed {
             path: path.clone(),
             branch: None,
+            holder_kept: false,
         })
     }
 }
 
+/// The files that a file manager leaves in each folder it shows, and makes again when needed.
+const SHOWN_FOLDER_FILES: [&str; 2] = [".DS_Store", "Thumbs.db"];
+
+/// Deletes the folder that held a removed checkout, unless something else is in it. One that is
+/// empty and only in use goes unnoticed: nothing of anybody's is left.
+pub(super) fn with_holder(removed: Completion) -> Completion {
+    let Completion::Removed { path, branch, .. } = removed else {
+        return removed;
+    };
+    let holder = Path::new(path.as_str()).parent();
+    let holder_kept = holder.is_some_and(|holder| {
+        let Ok(entries) = fs::read_dir(holder) else {
+            return false;
+        };
+        let names: Vec<_> = entries.flatten().map(|entry| entry.file_name()).collect();
+        if names
+            .iter()
+            .any(|name| !SHOWN_FOLDER_FILES.iter().any(|shown| name == shown))
+        {
+            return true;
+        }
+        for name in names {
+            let _ = fs::remove_file(holder.join(name));
+        }
+        let _ = fs::remove_dir(holder);
+        false
+    });
+    Completion::Removed {
+        path,
+        branch,
+        holder_kept,
+    }
+}
+
 /// Whether nothing stands at `path`. A path that cannot be looked at proves nothing.
-fn gone(path: &Path) -> bool {
+pub(super) fn gone(path: &Path) -> bool {
     fs::symlink_metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
 

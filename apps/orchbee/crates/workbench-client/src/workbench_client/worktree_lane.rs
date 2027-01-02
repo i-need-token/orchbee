@@ -4,26 +4,21 @@
 // module-layer: workflow
 
 use crate::local_client::{LocalClient, LocalClientOrigin, LocalOperationClock};
-use crate::workbench_state::worktree_launch::{Discovery, WorktreeNotice};
+use crate::workbench_state::worktree_launch::WorktreeNotice;
 use orchbee_local_ipc::{AsLocalIo, LocalStream};
-use orchbee_tui::workbench_client::worktree_port::{
-    Action, Exchange, Job, Reply, WorktreeLane, listing_failure,
-};
+use orchbee_tui::workbench_client::worktree_port::{Action, Exchange, Job, Reply, WorktreeLane};
 use orchbee_workbench_protocol::{
     ProtocolVersion, Snapshot, SnapshotReadIntent, WorkbenchRequestId, WorkbenchSnapshotOutcome,
-    WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeQuery,
-    WorkbenchWorktreeQueryOutcome, WorkbenchWorktreeRequest,
+    WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
+    WorktreeOperationStatus,
 };
 use std::{
     io,
     sync::{Arc, Condvar, Mutex},
     time::{Duration, Instant},
 };
-mod sidebar;
+mod listing;
 use crate::background_thread::BackgroundThread;
-use crate::workbench_state::worktree_launch::addressed::{
-    AddressedWorktreeSource, SidebarDiscovery,
-};
 #[derive(Default)]
 struct Handoff {
     job: Option<Job>,
@@ -183,211 +178,102 @@ fn execute(
     clock: &LocalOperationClock,
     wake: &LocalStream,
 ) -> Reply {
-    let [first, second, third, fourth, fifth, sixth] = job.requests;
-    match job.action {
-        Action::SidebarQuery { episode, source } => {
-            let result = sidebar::discover(
-                client,
-                sidebar::DiscoveryRequest {
-                    addressed: *source,
-                    requests: [first, second, third, fourth],
-                    expected: None,
-                },
-                job.deadline,
-                clock,
-                wake,
-            )
-            .map(Box::new);
-            Reply::SidebarQuery { episode, result }
-        }
-        Action::Query {
-            token,
-            source,
-            origin,
-        } => {
-            let result = (|| {
-                let client = client.as_mut().ok_or(WorktreeNotice::SourceUnavailable)?;
-                let reply = client
-                    .query_worktrees(
-                        WorkbenchWorktreeQuery {
-                            protocol_version: ProtocolVersion,
-                            request_id: first,
-                            session_id: origin.cache.session_id().clone(),
-                            source: source.clone(),
-                            trust_repository: false,
-                        },
-                        job.deadline.min(clock.now() + Duration::from_secs(5)),
-                        Some(wake.as_local_io()),
-                    )
-                    .map_err(|_| WorktreeNotice::ListingUnavailable)?;
-                let failure = listing_failure(&reply.outcome);
-                let WorkbenchWorktreeQueryOutcome::Found {
-                    session_id,
-                    workbench_revision,
-                    worker_id,
-                    source,
-                    entries,
-                } = reply.outcome
-                else {
-                    return Err(failure);
-                };
-                if session_id != *origin.cache.session_id()
-                    || workbench_revision < origin.cache.revision()
-                {
-                    return Err(WorktreeNotice::SourceChanged);
-                }
-                Ok(Discovery {
-                    source,
-                    worker: worker_id,
-                    entries,
-                })
-            })();
-            Reply::Query { token, result }
-        }
-        action @ (Action::Start(_) | Action::Read(_) | Action::Resume { .. }) => {
-            let (plan, exchange, expected_attempt) = match action {
-                Action::Start(p) => (p, Exchange::Start, None),
-                Action::Read(p) => (p, Exchange::Read, None),
-                Action::Resume {
-                    plan,
-                    expected_attempt,
-                } => (plan, Exchange::Resume, Some(expected_attempt)),
-                _ => unreachable!(),
-            };
-            let start = exchange == Exchange::Start;
-            let resume = exchange == Exchange::Resume;
-            let operation = plan.operation_id.clone();
-            if start && let Some(addressed) = &plan.sidebar {
-                let checked = sidebar::discover(
+    let (plan, exchange, expected_attempt) = match job.action {
+        Action::Listing { addressed, source } => {
+            let [first, second, third, fourth, ..] = job.requests;
+            return Reply::Listing(
+                listing::list(
                     client,
-                    sidebar::DiscoveryRequest {
-                        addressed: addressed.addressed.clone(),
-                        requests: [first.clone(), second.clone(), third.clone(), fourth.clone()],
-                        expected: Some(addressed.source.clone()),
-                    },
-                    job.deadline,
-                    clock,
-                    wake,
-                );
-                if checked.as_ref().map_or(true, |current| {
-                    current.source != addressed.source
-                        || current.discovery.source != addressed.discovery.source
-                        || current.discovery.worker != addressed.discovery.worker
-                        || plan.removal.as_ref().is_some_and(|target| {
-                            crate::workbench_state::worktree_launch::Removal::capture(current)
-                                .as_ref()
-                                != Some(target)
-                        })
-                }) {
-                    return Reply::Operation {
-                        operation,
-                        exchange,
-                        result: Err(false),
-                        snapshot: None,
-                    };
-                }
-            }
-            let Some(client) = client.as_mut() else {
-                return Reply::Operation {
-                    operation,
-                    exchange,
-                    result: Err(!start && !resume),
-                    snapshot: None,
-                };
-            };
-            let result = (|| {
-                if start && plan.sidebar.is_none() {
-                    let fresh = snapshot(client, first, job.deadline, clock, wake).ok_or(false)?;
-                    if plan
-                        .origin
-                        .cache
-                        .project_snapshot(&fresh)
-                        .ok()
-                        .is_none_or(|current| current.directory() != plan.origin.cache.directory())
-                    {
-                        return Err(false);
-                    }
-                    let observed = client
-                        .query_worktrees(
-                            WorkbenchWorktreeQuery {
-                                protocol_version: ProtocolVersion,
-                                request_id: second,
-                                session_id: plan.origin.cache.session_id().clone(),
-                                source: plan.source.clone(),
-                                trust_repository: false,
-                            },
-                            job.deadline.min(clock.now() + Duration::from_secs(5)),
-                            Some(wake.as_local_io()),
-                        )
-                        .map_err(|_| false)?;
-                    let WorkbenchWorktreeQueryOutcome::Found {
-                        source, worker_id, ..
-                    } = observed.outcome
-                    else {
-                        return Err(false);
-                    };
-                    if source != plan.discovery.source || worker_id != plan.discovery.worker {
-                        return Err(false);
-                    }
-                }
-                let action = if let Some(expected_attempt) = expected_attempt {
-                    WorkbenchWorktreeAction::Resume {
-                        operation_id: operation.clone(),
-                        expected_attempt,
-                    }
-                } else if start {
-                    WorkbenchWorktreeAction::Start {
-                        operation_id: operation.clone(),
-                        project_id: plan.project.clone(),
-                        intent: plan.intent.clone(),
-                    }
-                } else {
-                    WorkbenchWorktreeAction::Read {
-                        operation_id: operation.clone(),
-                    }
-                };
-                client
-                    .submit_worktree_operation(
-                        WorkbenchWorktreeRequest {
-                            protocol_version: ProtocolVersion,
-                            request_id: if plan.sidebar.is_some() {
-                                fifth.clone()
-                            } else {
-                                third
-                            },
-                            session_id: plan.origin.cache.session_id().clone(),
-                            action,
-                        },
-                        job.deadline.min(clock.now() + Duration::from_secs(2)),
-                        Some(wake.as_local_io()),
-                    )
-                    .map(|r| r.outcome)
-                    .map_err(|e| if start || resume { e.submitted } else { true })
-            })();
-            let fresh = if matches!(&result, Ok(WorkbenchWorktreeOutcome::Available { status, .. })
-                if matches!(status.as_ref(), orchbee_workbench_protocol::WorktreeOperationStatus::Opened { .. }))
-            {
-                snapshot(
-                    client,
-                    if plan.sidebar.is_some() {
-                        sixth
-                    } else {
-                        fourth
+                    listing::Listing {
+                        addressed: *addressed,
+                        source,
+                        requests: [first, second, third, fourth],
                     },
                     job.deadline,
                     clock,
                     wake,
                 )
-            } else {
-                None
-            };
-            Reply::Operation {
-                operation,
-                exchange,
-                result,
-                snapshot: fresh,
-            }
+                .map(Box::new),
+            );
         }
+        Action::Start(plan) => (plan, Exchange::Start, None),
+        Action::Read(plan) => (plan, Exchange::Read, None),
+        Action::Resume {
+            plan,
+            expected_attempt,
+        } => (plan, Exchange::Resume, Some(expected_attempt)),
+    };
+    let start = exchange == Exchange::Start;
+    let resume = exchange == Exchange::Resume;
+    let operation = plan.operation_id.clone();
+    let [before, submitted, after, ..] = job.requests;
+    let Some(client) = client.as_mut() else {
+        return Reply::Operation {
+            operation,
+            exchange,
+            result: Err(!start && !resume),
+            snapshot: None,
+        };
+    };
+    let session = plan.origin.cache.session_id();
+    let result = (|| {
+        // What was confirmed may have changed since the surface showed it.
+        if start
+            && snapshot(client, before, job.deadline, clock, wake)
+                .is_none_or(|fresh| fresh.session_id != *session || !plan.still_stands(&fresh))
+        {
+            return Err(false);
+        }
+        let action = if let Some(expected_attempt) = expected_attempt {
+            WorkbenchWorktreeAction::Resume {
+                operation_id: operation.clone(),
+                expected_attempt,
+            }
+        } else if start {
+            WorkbenchWorktreeAction::Start {
+                operation_id: operation.clone(),
+                // The source names a Workspace, whose Project the new one joins.
+                project_id: None,
+                intent: plan.intent.clone(),
+            }
+        } else {
+            WorkbenchWorktreeAction::Read {
+                operation_id: operation.clone(),
+            }
+        };
+        client
+            .submit_worktree_operation(
+                WorkbenchWorktreeRequest {
+                    protocol_version: ProtocolVersion,
+                    request_id: submitted,
+                    session_id: session.clone(),
+                    action,
+                },
+                job.deadline.min(clock.now() + Duration::from_secs(2)),
+                Some(wake.as_local_io()),
+            )
+            .map(|result| result.outcome)
+            .map_err(|failed| {
+                if start || resume {
+                    failed.submitted
+                } else {
+                    true
+                }
+            })
+    })();
+    let opened = matches!(
+        &result,
+        Ok(WorkbenchWorktreeOutcome::Available { status, .. })
+            if matches!(status.as_ref(), WorktreeOperationStatus::Opened { .. })
+    );
+    let snapshot = opened
+        .then(|| snapshot(client, after, job.deadline, clock, wake))
+        .flatten();
+    Reply::Operation {
+        operation,
+        exchange,
+        result,
+        snapshot,
     }
 }
 #[cfg(test)]

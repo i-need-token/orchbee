@@ -2975,10 +2975,12 @@ fn validate_response(
                 WorktreeJobAction::Start { .. }
                 | WorktreeJobAction::StartStatus { .. }
                 | WorktreeJobAction::StartStatusWithChanges { .. }
-                | WorktreeJobAction::StartRemovalFacts { .. } => expected.operation_id,
-                WorktreeJobAction::Poll { job_id } | WorktreeJobAction::Cancel { job_id } => {
-                    *job_id
-                }
+                | WorktreeJobAction::StartRemovalFacts { .. }
+                | WorktreeJobAction::StartFolderStatus { .. }
+                | WorktreeJobAction::StartSurvey(_) => expected.operation_id,
+                WorktreeJobAction::Poll { job_id }
+                | WorktreeJobAction::PollPart { job_id, .. }
+                | WorktreeJobAction::Cancel { job_id } => *job_id,
             };
             if actual.job_id != expected_job {
                 return Err(WorkerResponseFailure::MismatchedCorrelation);

@@ -3,13 +3,17 @@ use super::{
     WorkbenchAuthority, WorkbenchGrant,
     retained_operations::{RetainedOperation, RetainedOperations},
 };
-use orchbee_capability_node_protocol::MAXIMUM_RUNNING_WORKTREE_MUTATIONS;
+use orchbee_capability_node_protocol::{
+    MAXIMUM_RUNNING_WORKTREE_MUTATIONS, MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES,
+};
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchDirectoryPath, WorkbenchProjectId, WorkbenchRequestId,
     WorkbenchWorkspaceId, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
     WorkbenchWorktreeRequest, WorkbenchWorktreeResult, WorkerId, WorktreeAdmissionFailure,
-    WorktreeGitEffect, WorktreeIntent, WorktreeOperationPhase, WorktreeOperationStatus,
-    WorktreeProgress, WorktreeSource, WorktreeWorkspaceDisposition, directory_spelling_within,
+    WorktreeCheckoutFacts, WorktreeCommit, WorktreeGitEffect, WorktreeGitError, WorktreeGitStage,
+    WorktreeIntent, WorktreeMemberRemoval, WorktreeOperationFailure, WorktreeOperationPhase,
+    WorktreeOperationStatus, WorktreeProgress, WorktreeSource, WorktreeWorkspaceDisposition,
+    directory_spelling_within,
 };
 use std::num::NonZeroU64;
 
@@ -38,6 +42,29 @@ pub struct WorktreeOperationPlan {
     /// What became of the branch the completed removal was asked to delete, which a resume
     /// reports again.
     pub removed_branch: Option<orchbee_workbench_protocol::WorktreeBranchOutcome>,
+    pub together: WorktreeTogether,
+}
+/// How far an operation over the worktrees of several repositories has come, which another attempt
+/// goes on from.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct WorktreeTogether {
+    /// The worktrees a create began to make, in its order, and takes back where one fails.
+    pub begun: Vec<WorktreeBegun>,
+    /// The worktrees a removal found.
+    pub found: Vec<WorktreeCheckoutFacts>,
+    /// Those of them it has deleted.
+    pub removed: Vec<WorktreeMemberRemoval>,
+    /// Something else is in the folder that held them, so it was kept.
+    pub folder_kept: bool,
+}
+/// A worktree that a create began to make.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeBegun {
+    pub repository_root: WorkbenchDirectoryPath,
+    pub common_directory: WorkbenchDirectoryPath,
+    pub path: WorkbenchDirectoryPath,
+    /// The commit its branch started at, where the create made the branch too.
+    pub new_branch: Option<WorktreeCommit>,
 }
 struct Record {
     plan: WorktreeOperationPlan,
@@ -211,7 +238,9 @@ impl WorkbenchAuthority {
                 let progress = WorktreeProgress {
                     path: match &intent {
                         WorktreeIntent::Create { path, .. } => path.clone(),
-                        WorktreeIntent::Remove { .. } => Some(source.path.clone()),
+                        WorktreeIntent::Remove { .. } | WorktreeIntent::Delete { .. } => {
+                            Some(source.path.clone())
+                        }
                         WorktreeIntent::Open { .. } => None,
                     },
                     checkout: None,
@@ -225,12 +254,15 @@ impl WorkbenchAuthority {
                                 workspace_id: workspace_id.clone(),
                             },
                         },
-                        WorktreeIntent::Create { .. } | WorktreeIntent::Open { .. } => {
+                        WorktreeIntent::Create { .. }
+                        | WorktreeIntent::Open { .. }
+                        | WorktreeIntent::Delete { .. } => {
                             WorktreeWorkspaceDisposition::Unassociated {}
                         }
                     },
                     git_effect: WorktreeGitEffect::None,
                     files: None,
+                    repository: None,
                     restoration: None,
                 };
                 let plan = WorktreeOperationPlan {
@@ -245,6 +277,7 @@ impl WorkbenchAuthority {
                     progress: progress.clone(),
                     removal_complete: false,
                     removed_branch: None,
+                    together: WorktreeTogether::default(),
                 };
                 let record = Record {
                     plan,
@@ -312,6 +345,16 @@ impl WorkbenchAuthority {
         {
             return None;
         }
+        let folder = |path: &WorkbenchDirectoryPath| {
+            Some((
+                WorktreeSourceTarget {
+                    directory_id: None,
+                    worker_id: worker_id.clone(),
+                    path: path.clone(),
+                },
+                None,
+            ))
+        };
         let (workspace_id, stands_in) = match intent {
             WorktreeIntent::Create { source, .. } | WorktreeIntent::Open { source, .. } => {
                 match source {
@@ -319,19 +362,11 @@ impl WorkbenchAuthority {
                     WorktreeSource::WorkspaceDirectory { workspace_id, path } => {
                         (workspace_id, Some(path))
                     }
-                    WorktreeSource::Directory { path } => {
-                        return Some((
-                            WorktreeSourceTarget {
-                                directory_id: None,
-                                worker_id: worker_id.clone(),
-                                path: path.clone(),
-                            },
-                            None,
-                        ));
-                    }
+                    WorktreeSource::Directory { path } => return folder(path),
                 }
             }
             WorktreeIntent::Remove { workspace_id, .. } => (workspace_id, None),
+            WorktreeIntent::Delete { path, .. } => return folder(path),
         };
         let workspace = self.snapshot().navigation.workspace(workspace_id)?;
         if self.open_close_fences_context(&workspace.terminal_context_id)
@@ -485,7 +520,9 @@ impl WorkbenchAuthority {
                     )
             }
             WorktreeOperationStatus::Opened { .. } => *phase == WorktreeOperationPhase::Attaching,
-            WorktreeOperationStatus::Removed { .. } => *phase == WorktreeOperationPhase::Removing,
+            WorktreeOperationStatus::Removed { .. } | WorktreeOperationStatus::Deleted { .. } => {
+                *phase == WorktreeOperationPhase::Removing
+            }
             WorktreeOperationStatus::Failed { .. } => true,
         };
         if !valid_transition {
@@ -505,6 +542,7 @@ impl WorkbenchAuthority {
             return false;
         }
         record.status = status;
+        record.plan.together.clone_from(&plan.together);
         let event = match (&plan.intent, &record.status) {
             (
                 WorktreeIntent::Create { .. },
@@ -528,12 +566,14 @@ impl WorkbenchAuthority {
         };
         if let Some((kind, workspace)) = event {
             // An event never names the branch outcome, which a Client without
-            // `worktree-branch-removal` would refuse; the operation's own result carries it.
+            // `worktree-branch-removal` would refuse, nor the worktrees of several repositories,
+            // which one without `worktree-sets` would; the operation's own result carries them.
             let mut result = result;
-            if let WorkbenchWorktreeOutcome::Available { status, .. } = &mut result.outcome
-                && let WorktreeOperationStatus::Removed { branch, .. } = status.as_mut()
-            {
-                *branch = None;
+            if let WorkbenchWorktreeOutcome::Available { status, .. } = &mut result.outcome {
+                without_worktree_sets(status);
+                if let WorktreeOperationStatus::Removed { branch, .. } = status.as_mut() {
+                    *branch = None;
+                }
             }
             self.event_journal().publish(
                 self.snapshot().revision,
@@ -620,7 +660,7 @@ impl WorkbenchAuthority {
             return false;
         };
         if !record.matches_attempt(plan)
-            || !matches!(plan.intent, WorktreeIntent::Remove { .. })
+            || plan.intent.removal().is_none()
             || !matches!(
                 record.status,
                 WorktreeOperationStatus::Pending {
@@ -633,6 +673,7 @@ impl WorkbenchAuthority {
         }
         record.plan.removal_complete = true;
         record.plan.removed_branch.clone_from(&branch);
+        record.plan.together.clone_from(&plan.together);
         record.close_hold = None;
         plan.removal_complete = true;
         plan.removed_branch = branch;
@@ -682,7 +723,7 @@ impl WorkbenchAuthority {
     /// Whether a pending removal deletes the folder at `path` with its checkout.
     pub fn worktree_removal_deletes(&self, path: &WorkbenchDirectoryPath) -> bool {
         self.worktrees.records.iter().any(|record| {
-            matches!(record.plan.intent, WorktreeIntent::Remove { .. })
+            record.plan.intent.removal().is_some()
                 && matches!(&record.status, WorktreeOperationStatus::Pending { progress, .. }
                 if progress.path.as_ref().is_some_and(|checkout| {
                     directory_spelling_within(path.as_str(), checkout.as_str())
@@ -690,6 +731,60 @@ impl WorkbenchAuthority {
         })
     }
 }
+/// Leaves `status` what a Client without `worktree-sets` decodes: one worktree, and for a refusal
+/// that such a Client has no name for, Git's own.
+pub fn without_worktree_sets(status: &mut WorktreeOperationStatus) {
+    let earlier = |failure: &mut WorktreeOperationFailure| {
+        let words = match failure {
+            WorktreeOperationFailure::BranchCheckedOut { path } => format!(
+                "fatal: the branch is already used by worktree at '{}'\n",
+                path.as_str()
+            ),
+            WorktreeOperationFailure::FolderTaken { path } => {
+                format!("fatal: '{}' already exists\n", path.as_str())
+            }
+            _ => return,
+        };
+        let mut diagnostics = words.into_bytes();
+        diagnostics.truncate(MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES);
+        *failure = WorktreeOperationFailure::Git {
+            stage: WorktreeGitStage::Mutate,
+            error: WorktreeGitError::GitFailed,
+            status: Some(128),
+            diagnostics,
+        };
+    };
+    let progress = match status {
+        WorktreeOperationStatus::Opened { members, .. } => return members.clear(),
+        WorktreeOperationStatus::Removed {
+            members,
+            folder_kept,
+            ..
+        } => {
+            members.clear();
+            *folder_kept = false;
+            return;
+        }
+        // Only a Client with `worktree-sets` starts a `Delete`, and no other knows its operation.
+        WorktreeOperationStatus::Deleted { .. } => return,
+        WorktreeOperationStatus::Failed {
+            reason, progress, ..
+        } => {
+            earlier(reason);
+            progress
+        }
+        WorktreeOperationStatus::Pending { progress, .. } => progress,
+    };
+    progress.repository = None;
+    if let Some(failure) = progress
+        .restoration
+        .as_mut()
+        .and_then(|restoration| restoration.failure.as_mut())
+    {
+        earlier(failure);
+    }
+}
+
 impl Record {
     fn matches_attempt(&self, plan: &WorktreeOperationPlan) -> bool {
         self.claimed
@@ -720,12 +815,15 @@ fn intent_workspace(intent: &WorktreeIntent) -> Option<&WorkbenchWorkspaceId> {
             WorktreeSource::Directory { .. } => None,
         },
         WorktreeIntent::Remove { workspace_id, .. } => Some(workspace_id),
+        WorktreeIntent::Delete { .. } => None,
     }
 }
 fn initial_phase(intent: &WorktreeIntent) -> WorktreeOperationPhase {
     match intent {
         WorktreeIntent::Create { .. } => WorktreeOperationPhase::ObservingSource,
         WorktreeIntent::Open { .. } => WorktreeOperationPhase::ObservingSource,
-        WorktreeIntent::Remove { .. } => WorktreeOperationPhase::InspectingRemove,
+        WorktreeIntent::Remove { .. } | WorktreeIntent::Delete { .. } => {
+            WorktreeOperationPhase::InspectingRemove
+        }
     }
 }

@@ -53,6 +53,7 @@ pub(super) fn paint(
                     label: locale.close_stop_asking().into(),
                     ticked,
                     focused: controls.focus == ConfirmationControl::Choice,
+                    offered: true,
                     target: target(ConfirmationControl::Choice),
                 })),
                 DialogRow::Help(Some(locale.close_stop_asking_effect().into())),

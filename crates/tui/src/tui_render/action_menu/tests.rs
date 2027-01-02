@@ -485,7 +485,7 @@ fn context_menus_omit_chrome_and_hidden_controls_without_changing_global_discove
                     let buffer = terminal.backend().buffer();
                     let text = visible_buffer_text(buffer);
                     // A `+` menu is titled by what its rows create, never by the title it was given.
-                    let new_workspace = MenuAction::NewWorkspace.title(locale);
+                    let new_workspace = locale.start_work_title();
                     assert_eq!(text.contains("QZX"), !context);
                     assert_eq!(text.contains(new_workspace), context);
                     assert_eq!(text.contains("Esc"), !context);

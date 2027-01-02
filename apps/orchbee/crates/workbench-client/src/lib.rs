@@ -230,10 +230,10 @@ pub mod application {
         };
         pub use crate::local_client::workbench::worktree_query::WorktreeQueryError;
         pub use crate::local_client::workbench::{
-            LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure, ProcessesExchangeError,
-            SnapshotReadError, SnapshotReadFailure, TerminalRuntimeReadError,
-            WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
-            WorkbenchTabClosePrecommit, WorkbenchTabCloseRequest,
+            GitFactsReadError, LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure,
+            ProcessesExchangeError, SnapshotReadError, SnapshotReadFailure,
+            TerminalRuntimeReadError, WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure,
+            WorkbenchTabCloseNotSubmitted, WorkbenchTabClosePrecommit, WorkbenchTabCloseRequest,
             WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
             WorkbenchTabCreateCommit, WorkbenchTabCreateNotSubmitted,
             WorkbenchTabCreateOutcomeUnknownReason, WorkbenchTabCreatePrecommit,
@@ -244,7 +244,7 @@ pub mod application {
             WorkbenchWorkspaceCloseNotSubmitted, WorkbenchWorkspaceClosePrecommit,
             WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
             WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
-            WorktreeListReadError, WorktreeListReadFailure, WorktreeRemovalFactsReadError,
+            WorktreeListReadError, WorktreeListReadFailure,
         };
         pub use crate::local_client::{
             LocalClient, LocalClientConnectError, LocalClientOrigin, LocalOperationClock,

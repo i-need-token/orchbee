@@ -517,7 +517,6 @@ fn terminal_tab_cycles_the_place_and_enter_starts_a_split() {
 #[test]
 fn terminal_enter_on_new_worktree_opens_the_form_and_esc_restores_the_picker() {
     use crate::agent_board::start::StartPlace::NewWorktree;
-    use crate::workbench_state::worktree_launch::WorktreeMode;
     let (mut ui, mut route) = TerminalRoute::ready(&["codex", "gemini"]);
     route.send(&mut ui, b"\x02G");
     route.send(&mut ui, b"co");
@@ -548,8 +547,8 @@ fn terminal_enter_on_new_worktree_opens_the_form_and_esc_restores_the_picker() {
         ui.worktrees
             .launcher
             .preparation()
-            .map(|preparation| (preparation.mode, preparation.agent)),
-        Some((WorktreeMode::Create, Some("codex")))
+            .map(|preparation| preparation.agent),
+        Some(Some("codex"))
     );
     assert_eq!(picker_state(&ui), before, "the picker waits under the form");
     assert_eq!(ui.board.start_operation_panel_t(), None, "nothing is typed");

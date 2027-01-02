@@ -14,6 +14,7 @@ mod configured_command;
 pub mod creation;
 mod current_directory;
 mod events;
+mod git_facts;
 pub mod machine_change;
 mod machine_release;
 pub mod metadata_exchange;
@@ -31,7 +32,6 @@ mod window_title;
 mod workspace_git;
 mod workspace_idle;
 mod workspace_metadata;
-mod worktree_removal_facts;
 use crate::time::Instant;
 use std::{fmt, io};
 
@@ -66,6 +66,7 @@ pub mod workspace_setup;
 mod worktree_operation;
 pub mod worktree_query;
 pub use current_directory::CurrentDirectoryError;
+pub use git_facts::GitFactsReadError;
 pub use launch_profile::{LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure};
 pub use machine_release::MachineReleaseError;
 pub use orchbee_workbench_protocol::exchange::{
@@ -96,7 +97,6 @@ pub use workspace_git::WorkspaceGitError;
 pub use workspace_group_close::GroupCloseExchangeError;
 pub use workspace_idle::WorkspaceIdleReadError;
 pub use worktree_operation::WorktreeExchangeError;
-pub use worktree_removal_facts::WorktreeRemovalFactsReadError;
 
 impl<X: Exchange> Exchanges<X> {
     pub fn submit_workbench_snapshot_read_before(

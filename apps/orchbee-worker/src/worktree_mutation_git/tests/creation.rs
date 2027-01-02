@@ -1,4 +1,5 @@
 use super::*;
+use orchbee_capability_node_protocol::WorktreeBranchOrigin;
 
 /// Has Git run `script` for each file it writes to a checkout, as Git LFS does.
 fn smudge(fixture: &Fixture, script: &str) {
@@ -33,6 +34,7 @@ fn created(fixture: &Fixture, repeated: bool) -> WorktreeMutation {
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
         repeated,
+        follow_remote: false,
     }
 }
 
@@ -92,6 +94,7 @@ fn creates_that_run_side_by_side_all_succeed() {
         base: GitReference::new("main").unwrap(),
         base_optional: false,
         repeated: false,
+        follow_remote: false,
     }));
     for (name, created) in names.iter().zip(created) {
         assert!(matches!(&created, Completion::Checkout(_)), "{created:?}");
@@ -279,4 +282,139 @@ fn finishing_a_checkout_overwrites_no_file_that_somebody_changed_since() {
         "{result:?}"
     );
     assert_eq!(fs::read(&changed).unwrap(), b"a person's own line\n");
+}
+
+fn inspected(
+    fixture: &Fixture,
+    path: &str,
+    branch: &str,
+    base: &str,
+) -> Result<(bool, WorktreeBranchOrigin, String), Error> {
+    let completion = fixture.execute(WorktreeMutation::InspectCreate {
+        path: fixture.path(path),
+        branch: GitReference::new(branch).unwrap(),
+        base: GitReference::new(base).unwrap(),
+        base_optional: false,
+        follow_remote: true,
+    });
+    match completion {
+        Completion::CreateInspected(facts) => {
+            Ok((facts.present, facts.origin, facts.tip.as_str().to_owned()))
+        }
+        Completion::Failed(failure) => {
+            assert_eq!(failure.effect, WorktreeMutationEffect::None);
+            Err(failure.error)
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Gives the repository a clone as its remote, which alone has the branch `shared`, one commit on.
+fn with_remote(fixture: &Fixture) -> String {
+    fixture.git(&["switch", "--create", "shared"]);
+    commit(fixture, &["shared.txt"]);
+    let tip = fixture.git(&["rev-parse", "HEAD"]);
+    fixture.git(&["switch", "main"]);
+    let remote = fixture.path("remote.git");
+    fixture.git(&["clone", "--bare", ".", remote.as_str()]);
+    fixture.git(&["remote", "add", "origin", remote.as_str()]);
+    fixture.git(&["fetch", "origin"]);
+    fixture.git(&["branch", "-D", "shared"]);
+    String::from_utf8(tip).unwrap().trim_end().to_owned()
+}
+
+#[test]
+fn a_branch_that_only_a_remote_has_is_taken_from_there_and_follows_it() {
+    let fixture = Fixture::new();
+    let tip = with_remote(&fixture);
+    assert_eq!(
+        inspected(&fixture, "set/web", "shared", "main").unwrap(),
+        (false, WorktreeBranchOrigin::Remote, tip)
+    );
+    let take = |name: &str, follow_remote| WorktreeMutation::Create {
+        path: fixture.path(name),
+        branch: GitReference::new("shared").unwrap(),
+        base: GitReference::new("main").unwrap(),
+        base_optional: false,
+        repeated: false,
+        follow_remote,
+    };
+    assert!(matches!(
+        fixture.execute(take("taken", true)),
+        Completion::Checkout(_)
+    ));
+    assert!(fixture.root.join("taken/shared.txt").is_file());
+    assert_eq!(
+        fixture.git(&["config", "branch.shared.remote"]),
+        b"origin\n"
+    );
+    // A person who names a base gets a branch that starts there.
+    fixture.git(&["worktree", "remove", "--", fixture.path("taken").as_str()]);
+    fixture.git(&["branch", "-D", "shared"]);
+    assert!(matches!(
+        fixture.execute(take("own", false)),
+        Completion::Checkout(_)
+    ));
+    assert!(!fixture.root.join("own/shared.txt").exists());
+}
+
+#[test]
+fn a_create_is_told_what_stands_in_its_way_before_anything_is_made() {
+    let fixture = Fixture::new();
+    let main = fixture.git(&["rev-parse", "HEAD"]);
+    let main = String::from_utf8(main).unwrap().trim_end().to_owned();
+    assert_eq!(
+        inspected(&fixture, "set/web", "topic", "main").unwrap(),
+        (false, WorktreeBranchOrigin::New, main.clone())
+    );
+    assert!(!fixture.root.join("set").exists());
+    let made = fixture.create("made", "topic", "HEAD");
+    assert_eq!(
+        inspected(&fixture, "made", "topic", "main").unwrap(),
+        (true, WorktreeBranchOrigin::Local, main)
+    );
+    assert_eq!(
+        inspected(&fixture, "set/web", "topic", "main"),
+        Err(Error::BranchCheckedOut(made.path().clone()))
+    );
+    // Inside another worktree, its files would be that one's too.
+    assert_eq!(
+        inspected(&fixture, "made/web", "other", "main"),
+        Err(Error::FolderTaken(fixture.path("made")))
+    );
+    fs::create_dir(fixture.root.join("empty")).unwrap();
+    assert!(inspected(&fixture, "empty", "other", "main").is_ok());
+    fs::write(fixture.root.join("empty/file"), b"").unwrap();
+    assert_eq!(
+        inspected(&fixture, "empty", "other", "main"),
+        Err(Error::FolderTaken(fixture.path("empty")))
+    );
+    assert_eq!(
+        inspected(&fixture, "set/web", "other", "no-such-base"),
+        Err(Error::GitFailed(Some(128)))
+    );
+    assert_eq!(
+        inspected(&fixture, "set/web", "a..b", "main"),
+        Err(Error::InvalidReference)
+    );
+}
+
+#[test]
+fn a_worktree_whose_folder_somebody_deleted_gives_its_branch_and_its_path_back() {
+    let fixture = Fixture::new();
+    for (path, branch) in [("gone", "gone"), ("elsewhere", "topic")] {
+        fixture.create(path, branch, "HEAD");
+        fs::remove_dir_all(fixture.root.join(path)).unwrap();
+    }
+    // Its path for another branch, and its branch at another path.
+    assert!(!inspected(&fixture, "gone", "topic", "main").unwrap().0);
+    let made = fixture.create("gone", "topic", "HEAD");
+    assert_eq!(made.branch().map(GitReference::as_str), Some("topic"));
+    // One on a drive that is not there now is locked, and stays.
+    fixture.git(&["worktree", "lock", "--", made.path().as_str()]);
+    fs::remove_dir_all(fixture.root.join("gone")).unwrap();
+    assert!(matches!(
+        inspected(&fixture, "set/web", "topic", "main"),
+        Err(Error::BranchCheckedOut(_))
+    ));
 }

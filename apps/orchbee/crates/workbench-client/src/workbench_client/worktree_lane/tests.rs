@@ -1,9 +1,11 @@
 use super::*;
 use std::thread;
-mod sidebar;
+mod listing;
 use crate::local_client::test_support::server::FakeServer;
-use crate::workbench_state::worktree_launch::test_support::{canonical, discovery, open_plan};
+use crate::workbench_state::worktree_launch::addressed::test_support::fixture;
+use crate::workbench_state::worktree_launch::test_support::{canonical, open_plan, removal};
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
+use orchbee_tui::workbench_client::worktree_port::listing_failure;
 use orchbee_workbench_protocol::*;
 use std::{io::Read, num::NonZeroU64, sync::mpsc};
 
@@ -47,6 +49,22 @@ fn take(lane: &Lane) -> Reply {
 }
 fn unknown() -> WorkbenchWorktreeOutcome {
     WorkbenchWorktreeOutcome::NotFound {}
+}
+fn snapshot_reply(stream: &mut LocalStream, snapshot: Snapshot) -> io::Result<()> {
+    let WorkbenchRequest::SnapshotRead(request) =
+        read_workbench_request(stream).map_err(io::Error::other)?
+    else {
+        panic!("the snapshot first");
+    };
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            outcome: WorkbenchSnapshotOutcome::Available { snapshot },
+        }),
+    )
+    .map_err(io::Error::other)
 }
 
 #[test]
@@ -111,10 +129,10 @@ fn reads_use_retained_operation_and_reject_foreign_or_missing_replies_without_st
 
 #[test]
 fn removal_resume_sends_one_fenced_resume_and_reads_without_source_discovery_or_start_replay() {
-    let plan = crate::workbench_state::worktree_launch::test_support::removal::plan();
+    let plan = removal::plan();
     let operation = plan.operation_id.clone();
     let expected = operation.clone();
-    let outcome = crate::workbench_state::worktree_launch::test_support::removal::failure(2, true);
+    let outcome = removal::failure(2, true);
     let reply = outcome.clone();
     let server = FakeServer::start_connections(2, move |index, mut stream| {
         handshake(&mut stream, index as u64 + 1)?;
@@ -203,7 +221,7 @@ fn known_worktree_receipt_survives_a_lost_followup_snapshot() {
     let plan = open_plan();
     let operation = plan.operation_id.clone();
     let outcome = WorkbenchWorktreeOutcome::Available {
-        project_id: plan.project.clone(),
+        project_id: None,
         attempt: 1,
         status: Box::new(WorktreeOperationStatus::Opened {
             checkout: WorktreeCheckoutFacts {
@@ -216,6 +234,7 @@ fn known_worktree_receipt_survives_a_lost_followup_snapshot() {
             workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
             reused: true,
             terminal_outcome: None,
+            members: Vec::new(),
         }),
     };
     let expected = outcome.clone();
@@ -280,43 +299,7 @@ fn uncertain_start_reconnects_for_read_without_replaying_start() {
             return Ok(());
         }
         if index == 1 {
-            let WorkbenchRequest::SnapshotRead(request) =
-                read_workbench_request(&mut stream).map_err(io::Error::other)?
-            else {
-                panic!("snapshot preflight")
-            };
-            write_workbench_response(
-                &mut stream,
-                &WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
-                    protocol_version: ProtocolVersion,
-                    request_id: request.request_id,
-                    outcome: WorkbenchSnapshotOutcome::Available {
-                        snapshot: canonical(1, 1),
-                    },
-                }),
-            )
-            .map_err(io::Error::other)?;
-            let WorkbenchRequest::WorktreeQuery(request) =
-                read_workbench_request(&mut stream).map_err(io::Error::other)?
-            else {
-                panic!("source preflight")
-            };
-            let d = discovery();
-            write_workbench_response(
-                &mut stream,
-                &WorkbenchResponse::WorktreeQuery(WorkbenchWorktreeQueryResult {
-                    protocol_version: ProtocolVersion,
-                    request_id: request.request_id,
-                    outcome: WorkbenchWorktreeQueryOutcome::Found {
-                        session_id: expected.origin.cache.session_id().clone(),
-                        workbench_revision: expected.origin.cache.revision(),
-                        worker_id: d.worker,
-                        source: d.source,
-                        entries: d.entries,
-                    },
-                }),
-            )
-            .map_err(io::Error::other)?;
+            snapshot_reply(&mut stream, canonical(1, 1))?;
         }
         let WorkbenchRequest::WorktreeOperation(request) =
             read_workbench_request(&mut stream).map_err(io::Error::other)?
@@ -369,6 +352,39 @@ fn uncertain_start_reconnects_for_read_without_replaying_start() {
     };
     assert_eq!(exchange, Exchange::Read);
     assert_eq!(result.unwrap(), unknown());
+    assert!(lane.close());
+    server.finish().unwrap();
+}
+
+#[test]
+fn a_removal_whose_workspace_stands_elsewhere_since_its_question_sends_nothing() {
+    let plan = removal::plan();
+    let moved = fixture();
+    let server = FakeServer::start_connections(2, move |index, mut stream| {
+        handshake(&mut stream, index as u64 + 1)?;
+        if index == 0 {
+            return Ok(());
+        }
+        snapshot_reply(&mut stream, moved.clone())?;
+        assert_eq!(
+            stream.read(&mut [0])?,
+            0,
+            "the question named another folder"
+        );
+        Ok(())
+    })
+    .unwrap();
+    let mut lane = lane(&server);
+    assert!(lane.submit(job(Action::Start(Box::new(plan)))));
+    assert!(matches!(
+        take(&lane),
+        Reply::Operation {
+            exchange: Exchange::Start,
+            result: Err(false),
+            snapshot: None,
+            ..
+        }
+    ));
     assert!(lane.close());
     server.finish().unwrap();
 }

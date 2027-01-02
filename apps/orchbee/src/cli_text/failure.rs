@@ -134,6 +134,11 @@ impl super::CliText {
         if failure.failure_schema == Some("orchbee.cli.failure.processes") {
             return self.cli_processes_failure(failure);
         }
+        if failure.failure_schema
+            == Some(crate::invocation::grammar::schemas::REPOSITORIES_FAILURE_ID)
+        {
+            return self.cli_repositories_failure(failure);
+        }
         if failure.failure_schema == Some("orchbee.cli.failure.client-query") {
             return self.cli_client_query_failure(failure.kind).to_owned();
         }
@@ -452,10 +457,10 @@ impl super::CliText {
                             .to_owned()
                     }
                     (Locale::ZhCn, Some("worktree")) => {
-                        "工作树跟着它的仓库，不能换机器。未应用任何修改。\n".to_owned()
+                        "worktree 跟着它的仓库，不能换机器。未应用任何修改。\n".to_owned()
                     }
                     (_, Some(reason)) if Self::is_branch_removal(failure) => {
-                        self.cli_branch_removal_refusal(reason)
+                        self.cli_branch_removal_refusal(reason, failure)
                     }
                     (Locale::EnUs, Some("content-unsaved")) => {
                         "A window holds unsaved changes to this file: save or discard them there first. Nothing was closed.\n"
@@ -977,7 +982,10 @@ impl super::CliText {
     }
 
     /// Why `worktree remove --delete-branch` removed nothing.
-    fn cli_branch_removal_refusal(self, reason: &str) -> String {
+    fn cli_branch_removal_refusal(self, reason: &str, failure: &Failure) -> String {
+        if let Some(message) = self.cli_branches_removal_refusal(reason, failure) {
+            return message;
+        }
         match (self.locale, reason) {
             (Locale::EnUs, "detached") => {
                 "The checkout has no branch checked out, so there is no branch to delete. Nothing was removed.\n"
@@ -1001,6 +1009,33 @@ impl super::CliText {
             (Locale::ZhCn, _) => "读取分支时工作区发生了变化。未移除任何内容；请重新运行命令。\n",
         }
         .to_owned()
+    }
+
+    /// The same for a Workspace that has worktrees of several repositories, which are named.
+    fn cli_branches_removal_refusal(self, reason: &str, failure: &Failure) -> Option<String> {
+        let names: Vec<_> = failure
+            .details
+            .as_ref()?
+            .get("repositories")?
+            .as_array()?
+            .iter()
+            .filter_map(|name| name.as_str().map(crate::cli_text::escape::escape))
+            .collect();
+        let names = names.join(", ");
+        Some(match (self.locale, reason) {
+            (Locale::EnUs, "unmerged") => format!(
+                "The branches of these repositories have commits that aren't merged and would be lost: {names}. Nothing was removed; add --force to delete them anyway.\n"
+            ),
+            (Locale::ZhCn, "unmerged") => format!(
+                "这些仓库的分支有尚未合入的提交，删除后无法恢复：{names}。未移除任何内容；确定要删除请加上 --force。\n"
+            ),
+            (Locale::EnUs, _) => format!(
+                "None of these repositories has a branch to delete here: {names}. Each has no branch checked out, its base or default branch, or one that another checkout has. Nothing was removed; run the command without --delete-branch.\n"
+            ),
+            (Locale::ZhCn, _) => format!(
+                "这些仓库在这里都没有可删除的分支：{names}。它们没有检出任何分支，或检出的是基准分支、默认分支或另一个检出目录正在使用的分支。未移除任何内容；请去掉 --delete-branch 再运行。\n"
+            ),
+        })
     }
 
     fn cli_incompatible(self, failure: &Failure) -> String {
@@ -1112,7 +1147,16 @@ impl super::CliText {
                     Locale::EnUs => {
                         "The running Session was started by an earlier Orchbee and cannot delete a worktree's branch. Nothing was removed; run the command without --delete-branch to keep the branch.\n"
                     }
-                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法删除工作树的分支。未移除任何内容；去掉 --delete-branch 再运行即可保留分支。\n",
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法删除 worktree 的分支。未移除任何内容；去掉 --delete-branch 再运行即可保留分支。\n",
+                }
+                .to_owned();
+            }
+            Some("worktree-sets") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot list repositories, make worktrees in several of them, or delete a worktree that no Workspace has. Nothing was changed; without --repository, 'orchbee worktree create' makes a worktree in a single repository.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法列出仓库、在多个仓库中创建 worktree，也无法删除没有工作区的 worktree。未做任何改动；不加 --repository 时，'orchbee worktree create' 会在单个仓库中创建。\n",
                 }
                 .to_owned();
             }

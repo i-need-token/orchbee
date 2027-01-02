@@ -1,0 +1,559 @@
+{
+	"contractVersion": 1,
+	"surveys": {
+		"shop": [
+			{
+				"name": "shop",
+				"root": "/home/ada/shop",
+				"commonDirectory": "/home/ada/shop/.git",
+				"checkout": "/home/ada/shop",
+				"base": "main",
+				"checkouts": [
+					{
+						"path": "/home/ada/shop",
+						"branch": "main",
+						"linked": false,
+						"missing": false,
+						"workspaces": [
+							{
+								"projectId": null,
+								"workspaceId": "00000000000000000000000000000001",
+								"label": "W1"
+							}
+						]
+					},
+					{
+						"path": "/home/ada/shop-worktrees/refunds",
+						"branch": "refunds",
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					},
+					{
+						"path": "/home/ada/shop-worktrees/login",
+						"branch": "login",
+						"linked": true,
+						"missing": false,
+						"workspaces": [
+							{
+								"projectId": null,
+								"workspaceId": "00000000000000000000000000000002",
+								"label": "W2"
+							}
+						]
+					},
+					{
+						"path": "/home/ada/shop-worktrees/gone",
+						"branch": "gone",
+						"linked": true,
+						"missing": true,
+						"workspaces": []
+					},
+					{
+						"path": "/home/ada/shop-worktrees/bisect",
+						"branch": null,
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					},
+					{
+						"path": "/home/ada/shop-worktrees/review",
+						"branch": null,
+						"linked": true,
+						"missing": false,
+						"workspaces": [
+							{
+								"projectId": null,
+								"workspaceId": "00000000000000000000000000000003",
+								"label": "W3"
+							}
+						]
+					}
+				],
+				"branches": [
+					{
+						"name": "spring-sale",
+						"local": false,
+						"remote": "origin",
+						"committedAt": 900
+					},
+					{
+						"name": "login",
+						"local": true,
+						"remote": null,
+						"committedAt": 800
+					},
+					{
+						"name": "refunds",
+						"local": true,
+						"remote": "origin",
+						"committedAt": 700
+					},
+					{
+						"name": "gone",
+						"local": true,
+						"remote": null,
+						"committedAt": 600
+					},
+					{
+						"name": "main",
+						"local": true,
+						"remote": "origin",
+						"committedAt": 500
+					}
+				],
+				"moreBranches": true
+			}
+		],
+		"mall": [
+			{
+				"name": "mall-web",
+				"root": "C:\\code\\mall\\mall-web",
+				"commonDirectory": "C:\\code\\mall\\mall-web\\.git",
+				"checkout": "C:\\code\\mall\\mall-web",
+				"base": "main",
+				"checkouts": [
+					{
+						"path": "C:\\code\\mall\\mall-web",
+						"branch": "main",
+						"linked": false,
+						"missing": false,
+						"workspaces": [
+							{
+								"projectId": null,
+								"workspaceId": "00000000000000000000000000000001",
+								"label": "W1"
+							}
+						]
+					},
+					{
+						"path": "C:\\code\\mall-worktrees\\refunds\\mall-web",
+						"branch": "refunds",
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					},
+					{
+						"path": "C:\\code\\mall-worktrees\\coupons\\mall-web",
+						"branch": "coupons",
+						"linked": true,
+						"missing": false,
+						"workspaces": [
+							{
+								"projectId": null,
+								"workspaceId": "00000000000000000000000000000002",
+								"label": "W2"
+							}
+						]
+					},
+					{
+						"path": "C:\\code\\mall-web-worktrees\\points",
+						"branch": "points",
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					}
+				],
+				"branches": [
+					{
+						"name": "checkout-page",
+						"local": true,
+						"remote": null,
+						"committedAt": 1000
+					},
+					{
+						"name": "coupons",
+						"local": true,
+						"remote": null,
+						"committedAt": 900
+					},
+					{
+						"name": "refunds",
+						"local": true,
+						"remote": null,
+						"committedAt": 800
+					},
+					{
+						"name": "points",
+						"local": true,
+						"remote": null,
+						"committedAt": 700
+					},
+					{
+						"name": "main",
+						"local": true,
+						"remote": "origin",
+						"committedAt": 600
+					}
+				],
+				"moreBranches": false
+			},
+			{
+				"name": "mall-api",
+				"root": "C:\\code\\mall\\mall-api",
+				"commonDirectory": "C:\\code\\mall\\mall-api\\.git",
+				"base": "develop",
+				"checkouts": [
+					{
+						"path": "C:\\code\\mall\\mall-api",
+						"branch": "develop",
+						"linked": false,
+						"missing": false,
+						"workspaces": []
+					},
+					{
+						"path": "c:/code/mall-worktrees/refunds/mall-api",
+						"branch": "refunds",
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					},
+					{
+						"path": "C:\\code\\mall-worktrees\\points\\mall-api",
+						"branch": "points",
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					}
+				],
+				"branches": [
+					{
+						"name": "checkout-page",
+						"local": false,
+						"remote": "origin",
+						"committedAt": 1100
+					},
+					{
+						"name": "coupons",
+						"local": true,
+						"remote": null,
+						"committedAt": 850
+					},
+					{
+						"name": "refunds",
+						"local": true,
+						"remote": null,
+						"committedAt": 810
+					},
+					{
+						"name": "points",
+						"local": true,
+						"remote": null,
+						"committedAt": 705
+					},
+					{
+						"name": "main",
+						"local": true,
+						"remote": null,
+						"committedAt": 650
+					},
+					{
+						"name": "develop",
+						"local": true,
+						"remote": "origin",
+						"committedAt": 640
+					}
+				],
+				"moreBranches": false
+			}
+		],
+		"beside": [
+			{
+				"name": "api",
+				"root": "/srv/api",
+				"commonDirectory": "/srv/api/.git",
+				"checkout": "/srv/api",
+				"base": "main",
+				"checkouts": [
+					{
+						"path": "/srv/api",
+						"branch": "main",
+						"linked": false,
+						"missing": false,
+						"workspaces": []
+					},
+					{
+						"path": "/srv/api-login",
+						"branch": "login",
+						"linked": true,
+						"missing": false,
+						"workspaces": []
+					}
+				],
+				"branches": [
+					{
+						"name": "main",
+						"local": true,
+						"remote": null,
+						"committedAt": 20
+					},
+					{
+						"name": "login",
+						"local": true,
+						"remote": null,
+						"committedAt": 10
+					}
+				],
+				"moreBranches": false
+			}
+		],
+		"none": []
+	},
+	"branchChoices": [
+		{
+			"name": "those on disk that no Workspace has lead, then the newest; a worktree whose folder is gone is made anew",
+			"survey": "shop",
+			"choices": [
+				{
+					"branch": "refunds",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": true,
+					"opening": {
+						"kind": "open",
+						"path": "/home/ada/shop-worktrees/refunds"
+					}
+				},
+				{
+					"branch": null,
+					"repositories": [0],
+					"remote": null,
+					"onDisk": true,
+					"opening": {
+						"kind": "open",
+						"path": "/home/ada/shop-worktrees/bisect"
+					}
+				},
+				{
+					"branch": "spring-sale",
+					"repositories": [0],
+					"remote": "origin",
+					"onDisk": false,
+					"opening": {
+						"kind": "create",
+						"repositories": [0],
+						"folder": null
+					}
+				},
+				{
+					"branch": "login",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "enter",
+						"workspaceId": "00000000000000000000000000000002"
+					}
+				},
+				{
+					"branch": "gone",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "create",
+						"repositories": [0],
+						"folder": null
+					}
+				},
+				{
+					"branch": "main",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "enter",
+						"workspaceId": "00000000000000000000000000000001"
+					}
+				}
+			]
+		},
+		{
+			"name": "worktrees beside each other are one row, and a repository without one joins them; checkouts elsewhere stay apart",
+			"survey": "mall",
+			"choices": [
+				{
+					"branch": "refunds",
+					"repositories": [0, 1],
+					"remote": null,
+					"onDisk": true,
+					"opening": {
+						"kind": "create",
+						"repositories": [0, 1],
+						"folder": "C:\\code\\mall-worktrees\\refunds"
+					}
+				},
+				{
+					"branch": "points",
+					"repositories": [1],
+					"remote": null,
+					"onDisk": true,
+					"opening": {
+						"kind": "open",
+						"path": "C:\\code\\mall-worktrees\\points\\mall-api"
+					}
+				},
+				{
+					"branch": "points",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": true,
+					"opening": {
+						"kind": "open",
+						"path": "C:\\code\\mall-web-worktrees\\points"
+					}
+				},
+				{
+					"branch": "develop",
+					"repositories": [1],
+					"remote": null,
+					"onDisk": true,
+					"opening": {
+						"kind": "open",
+						"path": "C:\\code\\mall\\mall-api"
+					}
+				},
+				{
+					"branch": "checkout-page",
+					"repositories": [0, 1],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "create",
+						"repositories": [0, 1],
+						"folder": null
+					}
+				},
+				{
+					"branch": "coupons",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "enter",
+						"workspaceId": "00000000000000000000000000000002"
+					}
+				},
+				{
+					"branch": "coupons",
+					"repositories": [1],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "create",
+						"repositories": [0, 1],
+						"folder": "C:\\code\\mall-worktrees\\coupons"
+					}
+				},
+				{
+					"branch": "main",
+					"repositories": [1],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "create",
+						"repositories": [1],
+						"folder": null
+					}
+				},
+				{
+					"branch": "main",
+					"repositories": [0],
+					"remote": null,
+					"onDisk": false,
+					"opening": {
+						"kind": "enter",
+						"workspaceId": "00000000000000000000000000000001"
+					}
+				}
+			]
+		},
+		{
+			"name": "no repository, no row",
+			"survey": "none",
+			"choices": []
+		}
+	],
+	"workspaceWorktrees": [
+		{
+			"name": "a worktree named after its branch has nothing beside it",
+			"survey": "shop",
+			"directory": "/home/ada/shop-worktrees/refunds",
+			"worktrees": {
+				"members": [[0, 1]],
+				"branch": "refunds",
+				"folder": null,
+				"together": false
+			}
+		},
+		{
+			"name": "a main checkout is no worktree",
+			"survey": "shop",
+			"directory": "/home/ada/shop",
+			"worktrees": null
+		},
+		{
+			"name": "several worktrees of one repository are not one piece of work",
+			"survey": "shop",
+			"directory": "/home/ada/shop-worktrees",
+			"worktrees": null
+		},
+		{
+			"name": "a folder that holds one worktree of each repository",
+			"survey": "mall",
+			"directory": "C:\\code\\mall-worktrees\\refunds",
+			"worktrees": {
+				"members": [
+					[0, 1],
+					[1, 1]
+				],
+				"branch": "refunds",
+				"folder": "C:\\code\\mall-worktrees\\refunds",
+				"together": true
+			}
+		},
+		{
+			"name": "a worktree named after its repository can get others beside it",
+			"survey": "mall",
+			"directory": "c:/code/mall-worktrees/coupons/mall-web/",
+			"worktrees": {
+				"members": [[0, 2]],
+				"branch": "coupons",
+				"folder": "C:\\code\\mall-worktrees\\coupons",
+				"together": false
+			}
+		},
+		{
+			"name": "a folder that also holds a main checkout was not made for worktrees",
+			"survey": "beside",
+			"directory": "/srv",
+			"worktrees": null
+		}
+	],
+	"sharedFolders": [
+		{
+			"name": "more than one repository in reach",
+			"survey": "mall",
+			"source": "C:\\code\\mall\\mall-web",
+			"shared": true
+		},
+		{
+			"name": "below the only repository",
+			"survey": "shop",
+			"source": "/home/ada/shop/packages/cart",
+			"shared": false
+		},
+		{
+			"name": "above the only repository",
+			"survey": "shop",
+			"source": "/home/ada",
+			"shared": true
+		},
+		{
+			"name": "no repository",
+			"survey": "none",
+			"source": "/home/ada",
+			"shared": false
+		}
+	]
+}

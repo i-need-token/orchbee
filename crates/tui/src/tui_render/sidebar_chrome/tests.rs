@@ -131,7 +131,7 @@ fn visible_sidebar_ends_its_first_and_settings_rows_with_the_toggle_and_help() {
                         .unwrap_or_else(|| panic!("{case}: hide toggle"));
                     assert_eq!(toggle, Rect::new(list_end - 3, sidebar.y, 3, 1), "{case}");
                     assert_eq!(text(buffer, sidebar.y, toggle.x, toggle.right()), hide);
-                    for fixed in [HitTarget::NewWorkspaceButton, HitTarget::SearchButton] {
+                    for fixed in [HitTarget::CreateMenu(None), HitTarget::SearchButton] {
                         let fixed = extent(&map, sidebar, &fixed).unwrap();
                         if fixed.y == toggle.y {
                             assert!(
@@ -314,7 +314,7 @@ fn narrow_sidebar_regions_drop_the_icons_before_their_actions_without_overlap() 
             let map = hits.finish();
             let list = width - 2;
             let toggle = extent(&map, area, &HitTarget::SidebarHideButton);
-            let new_workspace = extent(&map, area, &HitTarget::NewWorkspaceButton);
+            let new_workspace = extent(&map, area, &HitTarget::CreateMenu(None));
             let settings = extent(&map, area, &HitTarget::SettingsButton);
             let help = extent(&map, area, &HitTarget::ShortcutsButton);
             assert_eq!(

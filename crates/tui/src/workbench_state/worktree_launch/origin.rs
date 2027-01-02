@@ -1,6 +1,6 @@
 //! Exact native origin and the source the Server's current-directory answer names, independent
 //! of Git execution.
-use super::{WorktreeMode, WorktreeToken};
+use super::WorktreeToken;
 use crate::workbench_projection::{
     ClientContextLocation, ClientContextTabs, ClientMemberTarget, ClientTerminalBinding,
 };
@@ -73,10 +73,10 @@ impl Origin {
 pub(crate) struct Preparation {
     pub(crate) generation: u64,
     pub(crate) token: WorktreeToken,
-    pub(crate) mode: WorktreeMode,
     pub(crate) origin: Origin,
     pub(crate) deadlines: OperationDeadlines,
-    /// The Agent a create from the Start Agent picker starts in its new Workspace's first shell.
+    /// The Agent that a form the Start Agent picker opened starts in its new Workspace's first
+    /// shell.
     pub(crate) agent: Option<&'static str>,
 }
 impl Preparation {
@@ -134,7 +134,6 @@ impl WorkbenchClientState {
     }
     pub(crate) fn worktree_preparation(
         &self,
-        mode: WorktreeMode,
         generation: u64,
         token: WorktreeToken,
         deadlines: OperationDeadlines,
@@ -142,7 +141,6 @@ impl WorkbenchClientState {
         Some(Preparation {
             generation,
             token,
-            mode,
             origin: self.worktree_origin()?,
             deadlines,
             agent: None,

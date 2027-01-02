@@ -417,6 +417,17 @@ const CONFLICTS: &[Conflict] = &[
         flags: &["--workspace"],
         incompatible: &["--project", "--cwd"],
     },
+    // The Workspace that takes the worktrees is their source, and its branch and folder are theirs.
+    Conflict {
+        commands: &[CommandPath::WorktreeCreate],
+        flags: &["--into-workspace"],
+        incompatible: &["--workspace", "--cwd", "--project", "--branch", "--path"],
+    },
+    Conflict {
+        commands: &[CommandPath::WorktreeCreate],
+        flags: &["--workspace", "--cwd", "--project", "--branch", "--path"],
+        incompatible: &["--into-workspace"],
+    },
     Conflict {
         commands: &[CommandPath::WorktreeList],
         flags: &["--client"],
@@ -854,6 +865,7 @@ const CONFLICTS: &[Conflict] = &[
             CommandPath::WorktreeList,
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
+            CommandPath::RepositoryList,
         ],
         flags: &["--workspace"],
         incompatible: &["--cwd"],
@@ -863,6 +875,7 @@ const CONFLICTS: &[Conflict] = &[
             CommandPath::WorktreeList,
             CommandPath::WorktreeCreate,
             CommandPath::WorktreeOpen,
+            CommandPath::RepositoryList,
         ],
         flags: &["--cwd"],
         incompatible: &["--workspace"],
@@ -876,6 +889,16 @@ const CONFLICTS: &[Conflict] = &[
         commands: &[CommandPath::WorktreeOpen],
         flags: &["--branch"],
         incompatible: &["--path"],
+    },
+    Conflict {
+        commands: &[CommandPath::WorktreeRemove],
+        flags: &["--workspace"],
+        incompatible: &["--path"],
+    },
+    Conflict {
+        commands: &[CommandPath::WorktreeRemove],
+        flags: &["--path"],
+        incompatible: &["--workspace"],
     },
     Conflict {
         commands: &[CommandPath::WorktreeList],
@@ -1048,6 +1071,11 @@ const REQUIREMENTS: &[Requirement] = &[
         commands: &[CommandPath::AgentStart],
         flag: "--client",
         any: &["--focus"],
+    },
+    Requirement {
+        commands: &[CommandPath::WorktreeCreate],
+        flag: "--into-workspace",
+        any: &["--repository"],
     },
     Requirement {
         commands: &[CommandPath::BrowserOpen],

@@ -97,6 +97,7 @@ fn view(width: u16, height: u16) -> ClientView {
                     added: 2,
                     removed: 3,
                 }),
+                repositories: Vec::new(),
             }),
         })
         .collect();
@@ -283,7 +284,7 @@ fn composed_sidebar_has_no_outer_left_padding_and_keeps_nested_rows_and_hits_ali
                         .width;
                 assert!(
                     (0..height).any(|y| {
-                        hits.hit_target_at(0, y) == Some(&HitTarget::NewWorkspaceButton)
+                        hits.hit_target_at(0, y) == Some(&HitTarget::CreateMenu(None))
                     })
                 );
                 // An expanded Project at rest keeps its muted label.
@@ -455,10 +456,10 @@ fn workspace_rows_render_real_branch_and_custom_names_with_exact_hits() {
                     "{target:?}: {text}"
                 );
             }
-            assert!((0..40).any(|y| matches!(
-                hits.hit_target_at(2, y),
-                Some(HitTarget::NewWorkspaceButton)
-            )));
+            assert!(
+                (0..40)
+                    .any(|y| matches!(hits.hit_target_at(2, y), Some(HitTarget::CreateMenu(None))))
+            );
             assert!((0..40).any(|y| {
                 (0..30).any(|x| matches!(hits.hit_target_at(x, y), Some(HitTarget::SearchButton)))
             }));
@@ -485,7 +486,7 @@ fn fixed_actions_keep_complete_labels_and_exact_button_hits_above_the_first_grou
         for (command, target) in [
             (
                 crate::machine_picker::SidebarCommand::NewWorkspace,
-                HitTarget::NewWorkspaceButton,
+                HitTarget::CreateMenu(None),
             ),
             (
                 crate::machine_picker::SidebarCommand::Search,
@@ -591,7 +592,7 @@ fn workspace_sidebar_degrades_across_tiers_and_preserves_action_entries() {
                 assert_eq!(
                     (0..height).any(|y| (0..width.min(30)).any(|x| matches!(
                         hits.hit_target_at(x, y),
-                        Some(HitTarget::NewWorkspaceButton)
+                        Some(HitTarget::CreateMenu(None))
                     ))),
                     visible,
                     "{width}x{height}"

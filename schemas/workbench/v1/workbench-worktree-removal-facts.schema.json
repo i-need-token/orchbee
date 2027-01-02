@@ -6,6 +6,14 @@
 			"type": "string",
 			"pattern": "^[0-9a-f]{32}$"
 		},
+		"directoryPath": {
+			"title": "WorkbenchDirectoryPath",
+			"$comment": "The independent bindings additionally enforce the 4096-byte UTF-8 limit.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 4096,
+			"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000]*$"
+		},
 		"count": {
 			"type": "integer",
 			"minimum": 0,
@@ -100,7 +108,15 @@
 		{
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["kind", "protocolVersion", "requestId", "sessionId", "workspaceId"],
+			"required": ["kind", "protocolVersion", "requestId", "sessionId"],
+			"anyOf": [
+				{
+					"required": ["workspaceId"]
+				},
+				{
+					"required": ["checkout"]
+				}
+			],
 			"properties": {
 				"kind": {
 					"const": "workbench.worktree-removal-facts"
@@ -115,14 +131,19 @@
 					"$ref": "#/$defs/identity"
 				},
 				"workspaceId": {
+					"$comment": "Absent for a worktree that no Workspace has, which the request's checkout then names.",
 					"$ref": "#/$defs/identity"
+				},
+				"checkout": {
+					"$comment": "One of the worktrees the Workspace's folder holds; absent, the checkout the Workspace stands in. Sent only to a Server that lists worktree-sets.",
+					"$ref": "#/$defs/directoryPath"
 				}
 			}
 		},
 		{
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["kind", "protocolVersion", "requestId", "sessionId", "workspaceId", "outcome"],
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
 			"properties": {
 				"kind": {
 					"const": "workbench.worktree-removal-facts.result"
@@ -137,6 +158,7 @@
 					"$ref": "#/$defs/identity"
 				},
 				"workspaceId": {
+					"$comment": "Absent for a worktree that no Workspace has, which the request's checkout then names.",
 					"$ref": "#/$defs/identity"
 				},
 				"outcome": {

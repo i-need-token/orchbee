@@ -332,11 +332,11 @@ pub(super) fn overlay_block(title: &str, width: u16, theme: &Theme) -> OverlayFr
 }
 
 mod choice_box;
-pub(super) use choice_box::ChoiceBox;
+pub(super) use choice_box::{AddRow, ChoiceBox, MARKER};
 mod dialog;
 pub(super) use dialog::{
     Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, NAME_FIELD_WIDTH,
-    dialog_layout, field_value_area, paint_dialog, paint_field,
+    dialog_layout, field_value_area, paint_dialog, paint_field, paint_list_position,
 };
 mod name_form;
 pub(super) use name_form::{NameForm, paint_name_form};

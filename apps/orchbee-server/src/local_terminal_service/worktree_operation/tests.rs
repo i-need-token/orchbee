@@ -1,14 +1,16 @@
 mod continuation;
 mod organization;
 mod restoration;
+mod together;
 use super::LocalTerminalService;
 use crate::{
     worker_obcn_carrier::{WorkerWireExit, create_worker_carrier},
     worker_registry::{WorkerAdmission, WorkerRegistry},
 };
 use orchbee_capability_node_protocol::{
-    AbsoluteCwd, CapabilityNodeMessage, GitReference, ReadMessageError, TerminalLifecycleAction,
-    TerminalLifecycleOutcome, TerminalLifecycleResult, WorktreeCheckout, WorktreeMutation,
+    AbsoluteCwd, CapabilityNodeMessage, GitObjectId, GitReference, ReadMessageError,
+    TerminalLifecycleAction, TerminalLifecycleOutcome, TerminalLifecycleResult,
+    WorktreeBranchOrigin, WorktreeCheckout, WorktreeCreateFacts, WorktreeMutation,
     WorktreeMutationCompletion as Completion, WorktreeMutationEffect, WorktreeMutationError,
     WorktreeMutationFailure, WorktreeMutationJobAction, WorktreeMutationOutcome,
     WorktreeMutationPollOutcome, WorktreeMutationRequest, WorktreeMutationResult,
@@ -313,6 +315,16 @@ fn navigation(
     };
     result.outcome
 }
+/// What a repository says about a create that it has room for.
+fn can_create() -> Completion {
+    Completion::CreateInspected(WorktreeCreateFacts {
+        repository_root: AbsoluteCwd::new("C:/repo").unwrap(),
+        common_directory: AbsoluteCwd::new("C:/repo/.git").unwrap(),
+        present: false,
+        origin: WorktreeBranchOrigin::New,
+        tip: GitObjectId::new(&"a".repeat(40)).unwrap(),
+    })
+}
 fn checkout(dirty: bool) -> Completion {
     Completion::Checkout(
         WorktreeCheckout::new(
@@ -380,6 +392,7 @@ fn dirty_remove_is_rejected_before_workspace_close() {
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     });
     let start = fixture.finish_job(checkout(true));
     assert!(
@@ -401,6 +414,7 @@ fn failed_git_remove_keeps_workspace_structure_and_resume_uses_repository_root()
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     });
     fixture.finish_job(checkout(true));
     let failed = Completion::Failed(
@@ -435,6 +449,7 @@ fn failed_git_remove_keeps_workspace_structure_and_resume_uses_repository_root()
     fixture.finish_job(Completion::Removed {
         path: AbsoluteCwd::new("C:/w").unwrap(),
         branch: None,
+        holder_kept: false,
     });
     let settled = fixture.settled();
     assert!(
@@ -467,11 +482,13 @@ fn a_removal_hands_its_branch_tip_to_the_worker_and_keeps_the_outcome_out_of_eve
             tip: WorktreeCommit::parse(&tip).unwrap(),
         }),
         leave_confirmed: false,
+        members: vec![],
     });
     fixture.finish_job(checkout(false));
     let remove = fixture.finish_job(Completion::Removed {
         path: AbsoluteCwd::new("C:/w").unwrap(),
         branch: Some(WorktreeBranchDeletionOutcome::Moved),
+        holder_kept: false,
     });
     assert!(
         matches!(&remove.action, WorktreeMutationJobAction::Start(intent)
@@ -513,6 +530,7 @@ fn failed_remove_can_close_explicitly_without_repeating_git_and_pending_close_is
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     });
     fixture.finish_job(checkout(false));
     let remove = fixture.receive();
@@ -614,11 +632,13 @@ fn mismatched_removed_path_is_unknown_and_keeps_the_workspace() {
         trust_repository: false,
         delete_branch: None,
         leave_confirmed: false,
+        members: vec![],
     });
     fixture.finish_job(checkout(false));
     fixture.finish_job(Completion::Removed {
         path: AbsoluteCwd::new("C:/other").unwrap(),
         branch: None,
+        holder_kept: false,
     });
     assert!(matches!(
         fixture.settled(),

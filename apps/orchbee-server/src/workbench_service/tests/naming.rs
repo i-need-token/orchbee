@@ -38,6 +38,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_exit_hint: true,
         worktrees_path: true,
         worktree_repositories: true,
+        worktree_sets: true,
         worktree_branch_removal: true,
         worktree_progress: true,
         workbench_areas: true,
@@ -779,6 +780,7 @@ fn workspace_git_changes_reach_only_a_peer_that_negotiated_them() {
                     behind: 0,
                 }),
                 changes,
+                repositories: vec![],
             },
         }))
     };
@@ -833,6 +835,7 @@ fn a_worktree_operation_counts_files_and_names_what_is_in_use_only_to_a_peer_tha
             git_effect: WorktreeGitEffect::MayHaveChanged,
             files,
             restoration: restored,
+            repository: None,
         };
         [
             answer(WorktreeOperationStatus::Pending {
@@ -871,6 +874,79 @@ fn a_worktree_operation_counts_files_and_names_what_is_in_use_only_to_a_peer_tha
     );
     let named = Naming {
         worktree_progress: true,
+        ..Naming::default()
+    };
+    for (told, earlier) in told.into_iter().zip(earlier) {
+        assert_eq!(named_for_client(told.clone(), named), told);
+        assert_eq!(named_for_client(told, Naming::default()), earlier);
+    }
+}
+
+/// A Client whose handshake answer lacks `worktree-sets` refuses an answer that names the worktrees of
+/// several repositories, and is told of their Workspace as of one with a single worktree.
+#[test]
+fn worktrees_of_several_repositories_are_named_only_to_a_peer_that_reads_them() {
+    use orchbee_workbench_protocol::{
+        WorkbenchDirectoryPath, WorkbenchWorkspaceId, WorkbenchWorktreeOutcome,
+        WorkbenchWorktreeResult, WorkspaceGitOutcome, WorkspaceGitResult, WorkspaceRepository,
+        WorktreeMemberRemoval, WorktreeOperationStatus,
+    };
+    let workspace_id = WorkbenchWorkspaceId::parse(&format!("{:032x}", 9)).unwrap();
+    let path = |path: &str| WorkbenchDirectoryPath::parse(path).unwrap();
+    let request_id = WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap();
+    let removed = |members, folder_kept| {
+        WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(
+            WorkbenchWorktreeResult {
+                protocol_version: ProtocolVersion,
+                request_id: request_id.clone(),
+                operation_id: request_id.clone(),
+                outcome: WorkbenchWorktreeOutcome::Available {
+                    project_id: None,
+                    attempt: 1,
+                    status: Box::new(WorktreeOperationStatus::Removed {
+                        workspace_id: workspace_id.clone(),
+                        path: path("C:/mall/topic"),
+                        branch: None,
+                        members,
+                        folder_kept,
+                    }),
+                },
+            },
+        ))
+    };
+    let observed = |repositories| {
+        WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(WorkspaceGitResult {
+            protocol_version: ProtocolVersion,
+            request_id: request_id.clone(),
+            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+            workspace_id: workspace_id.clone(),
+            outcome: WorkspaceGitOutcome::Observed {
+                workbench_revision: WorkbenchRevision::new(1),
+                branch: Some("topic".into()),
+                divergence: None,
+                changes: None,
+                repositories,
+            },
+        }))
+    };
+    let told = [
+        removed(
+            vec![WorktreeMemberRemoval {
+                path: path("C:/mall/topic/web"),
+                branch: None,
+            }],
+            true,
+        ),
+        observed(vec![WorkspaceRepository {
+            folder: "web".into(),
+            branch: Some("topic".into()),
+            divergence: None,
+            changes: None,
+        }]),
+    ];
+    let earlier = [removed(vec![], false), observed(vec![])];
+    let named = Naming {
+        worktree_sets: true,
         ..Naming::default()
     };
     for (told, earlier) in told.into_iter().zip(earlier) {

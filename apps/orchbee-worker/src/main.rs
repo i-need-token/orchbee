@@ -77,6 +77,8 @@ mod worktree_mutation_job;
 mod worktree_mutation_operation;
 #[cfg(any(unix, windows))]
 mod worktree_records;
+#[cfg(any(unix, windows))]
+mod worktree_remotes;
 
 #[cfg(any(unix, windows))]
 use std::env;

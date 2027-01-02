@@ -170,7 +170,7 @@ fn sidebar_menu_overlap_frame_and_backdrop_keep_distinct_capture_semantics() {
         );
         paint_menu_over_sidebar(&view, &mut port, &mut dispatcher, locale);
         dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x1b[<0;24;12m");
-        dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x1b[<0;81;12Mtail");
+        dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x1b[<0;87;12Mtail");
         assert!(!port.menu.active(), "only the menu backdrop dismisses it");
         assert!(port.calls.borrow().is_empty());
         assert!(view.machines.sidebar_navigation_active());

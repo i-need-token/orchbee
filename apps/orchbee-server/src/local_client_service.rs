@@ -32,8 +32,8 @@ use orchbee_connection_handshake::{
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKBENCH_LOCAL_PAGES,
     WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES,
-    WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREE_REPOSITORIES, WORKTREES_PATH,
-    encode_acceptor_frame, read_initiator_message,
+    WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREE_REPOSITORIES, WORKTREE_SETS,
+    WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -455,6 +455,7 @@ fn handle_candidate_control(
                 worktree_branch_removal: answer.capabilities.contains(WORKTREE_BRANCH_REMOVAL),
                 worktree_progress: answer.capabilities.contains(WORKTREE_PROGRESS),
                 worktree_repositories: answer.capabilities.contains(WORKTREE_REPOSITORIES),
+                worktree_sets: answer.capabilities.contains(WORKTREE_SETS),
                 workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
                 workbench_web_pages: answer.capabilities.contains(WORKBENCH_WEB_PAGES),
                 workbench_local_pages: answer.capabilities.contains(WORKBENCH_LOCAL_PAGES),

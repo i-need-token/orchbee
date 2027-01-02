@@ -32,7 +32,7 @@ pub use workbench_authority::{
     PreparedWorkbenchPanelRelocate, PreparedWorkbenchRestoreBinding, PreparedWorkbenchTabClose,
     PreparedWorkbenchTabClosePublication, PreparedWorkbenchTabCloseResume,
     PreparedWorkbenchTabCreate, PreparedWorkbenchTabMove, PreparedWorkbenchTabSettlement,
-    PreparedWorktreeRebind, RestartProgram, RetainedAgentSession, SessionAgent,
+    PreparedWorktreeRebind, RepositoryFolders, RestartProgram, RetainedAgentSession, SessionAgent,
     StagedWorkbenchPanelCreateMetadata, StagedWorkbenchTabCreateMetadata, TabDuplicatePlan,
     TabSetCloseAdmission, TabSetCloseBegin, TabSetCloseMemberPlan, TabSetCloseMemberState,
     TabSetClosePlan, TerminalAgentBinding, TerminalAgentClock, TerminalAgentExplainContext,
@@ -60,8 +60,9 @@ pub use workbench_authority::{
     WorkbenchWorkspaceCloseResumeAdmission, WorkbenchWorkspaceCloseResumeBegin,
     WorkbenchWorkspaceCloseResumePreparation, WorkspaceGroupCloseMemberPlan,
     WorkspaceGroupClosePlan, WorkspaceMachineChange, WorkspaceMachineDirectory,
-    WorkspaceMachinePreflight, WorktreeListResolution, WorktreeListTarget, WorktreeOperationPlan,
-    WorktreeRebindError, WorktreeSourceTarget, same_directory, without_trailing_separator,
+    WorkspaceMachinePreflight, WorktreeBegun, WorktreeListResolution, WorktreeListTarget,
+    WorktreeOperationPlan, WorktreeRebindError, WorktreeSourceTarget, WorktreeTogether,
+    same_directory, without_trailing_separator, without_worktree_sets,
 };
 
 #[cfg(test)]

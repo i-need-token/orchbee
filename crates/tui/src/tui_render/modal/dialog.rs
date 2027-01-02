@@ -2,12 +2,17 @@
 //! small-window degradation, the right-aligned action row and the field band. Feature owners
 //! supply localized rows and their typed targets; they keep every effect.
 
-use super::{ChoiceBox, ModalAction, paint_modal_action, paint_modal_close, paint_modal_frame};
+use super::{
+    AddRow, ChoiceBox, ModalAction, paint_modal_action, paint_modal_close, paint_modal_frame,
+};
+use crate::terminal_scrollbar::ScrollbarRange;
 use crate::terminal_text::{
-    display_width, sanitize_terminal_text, truncate_display, truncate_display_middle, wrap_text,
+    PathText, display_width, sanitize_terminal_text, truncate_display, truncate_display_middle,
+    wrap_text,
 };
 use crate::tui_hit_map::{HitLayer, HitMapBuilder, HitTarget};
 use crate::tui_render::controls::{KeyHint, PointerPresentation, action_rect, frame_close_rect};
+use crate::tui_render::scrollbar;
 use crate::tui_theme::{Role, Theme};
 use ratatui::{
     Frame,
@@ -44,6 +49,8 @@ impl DialogClass {
 pub(in crate::tui_render) const NAME_FIELD_WIDTH: u16 = 24;
 /// The wide class's maximum content width, which also bounds a command line.
 const WIDE_MAXIMUM: u16 = 88;
+/// The cells of a path inside a sentence, where it has as many, that still tell it from another.
+const PATH_MINIMUM: usize = 12;
 
 /// One semantic row of the fixed dialog order. Rows a feature omits close up without a gap.
 pub(in crate::tui_render) enum DialogRow<'a> {
@@ -71,6 +78,8 @@ pub(in crate::tui_render) enum DialogRow<'a> {
     /// The box a confirmation holds above its buttons, truncated at the end; its label widens the
     /// dialog.
     Choice(Box<ChoiceBox<'a>>),
+    /// The quiet action that gives a form one more value, truncated at the end.
+    Add(Box<AddRow<'a>>),
     /// A field label; `accent-focus` marks the focused field of a multi-field form.
     Label(Cow<'a, str>, bool),
     /// One field row. The owner paints its value with [`paint_field`] inside the resolved row.
@@ -84,6 +93,9 @@ pub(in crate::tui_render) enum DialogRow<'a> {
     Error(Cow<'a, str>),
     /// The pending, failure or recovery state of the whole task.
     Status(Cow<'a, str>, Role),
+    /// A field error or a state, with its glyph in `role`, that may name a path: the path is cut
+    /// in its middle to what leaves each sentence whole in the lines it has.
+    PathStatus(PathText, Role),
     /// A picker list of `len` rows; it scrolls below its natural height. `width` is its widest row,
     /// which widens the dialog up to its class maximum; zero leaves the width to the other rows.
     List { len: usize, width: u16 },
@@ -158,6 +170,7 @@ impl DialogRow<'_> {
                 display_width(&sanitize_terminal_text(text))
             }
             Self::Choice(choice) => choice.width(),
+            Self::Add(add) => add.width(),
             Self::Field { minimum } | Self::List { width: minimum, .. } => usize::from(*minimum),
             _ => 0,
         }
@@ -171,6 +184,7 @@ impl DialogRow<'_> {
         match self {
             Self::Blank
             | Self::Choice(_)
+            | Self::Add(_)
             | Self::Field { .. }
             | Self::Help(None)
             | Self::List { .. } => {
@@ -231,8 +245,27 @@ impl DialogRow<'_> {
             Self::Status(text, role) => {
                 wrapped(text, Some(*role), Role::TextPrimary, width, short, theme)
             }
+            Self::PathStatus(text, role) => {
+                let room = width.saturating_sub(glyph_cells(theme));
+                let most = text.path_width().min(usize::from(room) * SENTENCE_LINES);
+                let least = most.min(PATH_MINIMUM);
+                let shown = (least..=most)
+                    .rev()
+                    .map(|cells| text.with_path_in(cells, ellipsis))
+                    .find(|text| !sentence_lines(text, room, short, ellipsis).1)
+                    .unwrap_or_else(|| text.with_path_in(least, ellipsis));
+                wrapped(&shown, Some(*role), Role::TextPrimary, width, short, theme)
+            }
         }
     }
+}
+
+/// The most lines of one sentence, while the height has room for them.
+const SENTENCE_LINES: usize = 2;
+
+/// The cells of a status glyph and the blank after it.
+fn glyph_cells(theme: &Theme) -> u16 {
+    u16::try_from(display_width(theme.glyphs.status_bullet) + 1).unwrap_or(u16::MAX)
 }
 
 /// The sentences of localized copy: each ends at `. `, `? `, `! `, `。`, `？` or `！`.
@@ -259,25 +292,13 @@ fn sentences(text: &str) -> Vec<&str> {
     sentences
 }
 
-/// Starts each sentence on its own line and wraps it to at most two lines, or the whole text to
-/// one line when `short`; a cut ends with `…`. A glyph row hangs its continuation under the text,
-/// after the glyph and its blank.
-fn wrapped(
-    text: &str,
-    glyph: Option<Role>,
-    role: Role,
-    width: u16,
-    short: bool,
-    theme: &Theme,
-) -> Vec<Line<'static>> {
+/// The lines of `text` and whether one was cut: each sentence starts on its own line and takes at
+/// most two, or the whole text one when `short`; a cut ends with `…`.
+fn sentence_lines(text: &str, width: u16, short: bool, ellipsis: &str) -> (Vec<String>, bool) {
     let text = sanitize_terminal_text(text);
-    let prefix = glyph.map_or(0, |_| display_width(theme.glyphs.status_bullet) + 1);
-    let text_width = width.saturating_sub(u16::try_from(prefix).unwrap_or(u16::MAX));
-    if text_width == 0 {
-        return vec![Line::from("")];
-    }
-    let wrap = |sentence: &str, cap: usize| {
-        let mut rows: Vec<String> = wrap_text(&Text::from(sentence), text_width)
+    let mut cut = false;
+    let mut wrap = |sentence: &str, cap: usize| {
+        let mut rows: Vec<String> = wrap_text(&Text::from(sentence), width)
             .lines
             .iter()
             .map(|line| {
@@ -288,14 +309,11 @@ fn wrapped(
             })
             .collect();
         if rows.len() > cap {
+            cut = true;
             // Wrapping proves the rest is wider than one row, so truncation always marks the cut.
             let rest = rows[cap - 1..].join(" ");
             rows.truncate(cap - 1);
-            rows.push(truncate_display(
-                &rest,
-                usize::from(text_width),
-                theme.glyphs.ellipsis,
-            ));
+            rows.push(truncate_display(&rest, usize::from(width), ellipsis));
         }
         rows
     };
@@ -304,9 +322,28 @@ fn wrapped(
     } else {
         sentences(&text)
             .into_iter()
-            .flat_map(|sentence| wrap(sentence, 2))
+            .flat_map(|sentence| wrap(sentence, SENTENCE_LINES))
             .collect()
     };
+    (rows, cut)
+}
+
+/// Wraps `text` by its sentences. A glyph row hangs its continuation under the text, after the
+/// glyph and its blank.
+fn wrapped(
+    text: &str,
+    glyph: Option<Role>,
+    role: Role,
+    width: u16,
+    short: bool,
+    theme: &Theme,
+) -> Vec<Line<'static>> {
+    let prefix = glyph.map_or(0, |_| glyph_cells(theme));
+    let text_width = width.saturating_sub(prefix);
+    if text_width == 0 {
+        return vec![Line::from("")];
+    }
+    let (rows, _) = sentence_lines(text, text_width, short, theme.glyphs.ellipsis);
     rows.into_iter()
         .enumerate()
         .map(|(index, row)| {
@@ -318,7 +355,7 @@ fn wrapped(
                         theme.style(glyph_role),
                     )
                 } else {
-                    Span::raw(" ".repeat(prefix))
+                    Span::raw(" ".repeat(usize::from(prefix)))
                 });
             }
             spans.push(Span::styled(row, theme.style(role)));
@@ -543,10 +580,11 @@ pub(in crate::tui_render) fn paint_dialog(
         let Some((rect, lines)) = resolved else {
             continue;
         };
-        if let DialogRow::Choice(choice) = row {
-            choice.paint(frame, *rect, theme, hits);
-        } else if !lines.is_empty() {
-            frame.render_widget(Paragraph::new(Text::from(lines.clone())), *rect);
+        match row {
+            DialogRow::Choice(choice) => choice.paint(frame, *rect, theme, hits),
+            DialogRow::Add(add) => add.paint(frame, *rect, theme, hits),
+            _ if lines.is_empty() => {}
+            _ => frame.render_widget(Paragraph::new(Text::from(lines.clone())), *rect),
         }
     }
     paint_modal_close(
@@ -599,6 +637,26 @@ pub(in crate::tui_render) fn paint_dialog(
     );
 }
 
+/// Paints where `area` stands in a list of `rows` rows, which it shows from `start` on, in the
+/// padding beside it; nothing where it shows them all.
+pub(in crate::tui_render) fn paint_list_position(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    rows: usize,
+    start: usize,
+    theme: &Theme,
+) {
+    let hidden = rows.saturating_sub(usize::from(area.height));
+    let range = u32::try_from(hidden)
+        .ok()
+        .zip(u32::try_from(start).ok())
+        .and_then(|(hidden, start)| ScrollbarRange::new(u32::from(area.height), hidden, start));
+    if range.is_some() {
+        let track = Rect::new(area.right(), area.y, 1, area.height);
+        let _ = scrollbar::paint(frame, track, Role::SurfaceOverlay, range, false, theme);
+    }
+}
+
 /// The cells a field's value occupies inside its row: inside the band's padding, or inside the
 /// bracketed boundary where the theme has no field fill.
 pub(in crate::tui_render) fn field_value_area(row: Rect, theme: &Theme) -> Rect {
@@ -618,6 +676,8 @@ pub(in crate::tui_render) enum FieldTone {
     Value,
     /// What an empty field stands for, in `text-secondary`.
     Placeholder,
+    /// The value of a field that does not apply, in `text-disabled`.
+    Disabled,
     /// The draft's whole text, selected, on the `surface-selection` fill.
     Selected,
 }
@@ -633,10 +693,10 @@ pub(in crate::tui_render) fn paint_field(
     theme: &Theme,
 ) {
     let value_area = field_value_area(row, theme);
-    let role = if tone == FieldTone::Placeholder {
-        Role::TextSecondary
-    } else {
-        Role::TextPrimary
+    let role = match tone {
+        FieldTone::Placeholder => Role::TextSecondary,
+        FieldTone::Disabled => Role::TextDisabled,
+        FieldTone::Value | FieldTone::Selected => Role::TextPrimary,
     };
     let value = truncate_display(value, usize::from(value_area.width), "");
     let rest = " ".repeat(usize::from(value_area.width).saturating_sub(display_width(&value)));

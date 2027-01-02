@@ -111,6 +111,17 @@ pub enum WorktreeMutation {
         /// An earlier attempt may have got this far already: take the checkout of `branch` at
         /// `path` for this create's own instead of failing because it exists.
         repeated: bool,
+        /// Where the repository lacks `branch` but a remote has it, take that one, which the new
+        /// branch then follows, instead of starting one at `base`.
+        follow_remote: bool,
+    },
+    /// Read what a `Create` with the same operands would do, and refuse what it would fail on.
+    InspectCreate {
+        path: AbsoluteCwd,
+        branch: GitReference,
+        base: GitReference,
+        base_optional: bool,
+        follow_remote: bool,
     },
     Open(WorktreeCheckoutSelector),
     InspectRemove {
@@ -122,6 +133,8 @@ pub enum WorktreeMutation {
         force: bool,
         /// The branch to delete after the checkout, if any.
         delete_branch: Option<WorktreeBranchDeletion>,
+        /// Also delete the folder that held the checkout, once nothing is left in it.
+        with_holder: bool,
     },
 }
 
@@ -142,6 +155,9 @@ impl WorktreeMutationIntent {
             + match &mutation {
                 WorktreeMutation::InspectSource => 0,
                 WorktreeMutation::Create {
+                    path, branch, base, ..
+                }
+                | WorktreeMutation::InspectCreate {
                     path, branch, base, ..
                 } => path.as_str().len() + branch.as_str().len() + base.as_str().len(),
                 WorktreeMutation::Open(WorktreeCheckoutSelector::Path(path))
@@ -322,6 +338,10 @@ pub enum WorktreeMutationError {
     RepositoryChanged,
     AmbiguousCheckout,
     InUse(WorktreeEntryInUse),
+    /// The checkout at this path has the branch, and Git keeps a branch in one at a time.
+    BranchCheckedOut(AbsoluteCwd),
+    /// Something else is at this path, where the checkout goes.
+    FolderTaken(AbsoluteCwd),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -359,13 +379,40 @@ impl WorktreeMutationFailure {
     }
 }
 
+/// Where the branch of a create comes from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WorktreeBranchOrigin {
+    /// The repository has it.
+    Local,
+    /// Only a remote has it.
+    Remote,
+    /// It starts at the base.
+    New,
+}
+
+/// What a create would do.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeCreateFacts {
+    pub repository_root: AbsoluteCwd,
+    pub common_directory: AbsoluteCwd,
+    /// The checkout of the branch is at the path already.
+    pub present: bool,
+    pub origin: WorktreeBranchOrigin,
+    /// The commit the branch names, or would.
+    pub tip: GitObjectId,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeMutationCompletion {
     Checkout(WorktreeCheckout),
+    CreateInspected(WorktreeCreateFacts),
     /// The removed checkout, and what became of its branch when the removal was asked to delete it.
     Removed {
         path: AbsoluteCwd,
         branch: Option<WorktreeBranchDeletionOutcome>,
+        /// Something else is in the folder that held the checkout, which the removal was asked to
+        /// delete too, so it was kept.
+        holder_kept: bool,
     },
     Failed(WorktreeMutationFailure),
 }

@@ -182,6 +182,7 @@ impl ApplicationRequest {
                 | WorkbenchRequest::WorktreeQuery(_)
                 | WorkbenchRequest::WorktreeListRead(_)
                 | WorkbenchRequest::WorktreeRemovalFacts(_)
+                | WorkbenchRequest::Repositories(_)
                 // It reads each terminal of a Workspace, on whichever machine it runs.
                 | WorkbenchRequest::WorkspaceIdle(_),
             ) => true,
@@ -298,8 +299,10 @@ impl ApplicationRequest {
             }
             // Each evaluation would read every terminal of the Workspace again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorkspaceIdle(_)) => false,
-            // Each evaluation would run Git in the checkout again; it stays one-shot.
-            ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
+            // Each evaluation would run Git again; they stay one-shot.
+            ApplicationRequestKind::Workbench(
+                WorkbenchRequest::WorktreeRemovalFacts(_) | WorkbenchRequest::Repositories(_),
+            ) => false,
             // Each evaluation would ask the Agent again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::AgentLookup(_)) => false,
             // Each evaluation would ask the machine again; it stays one-shot.

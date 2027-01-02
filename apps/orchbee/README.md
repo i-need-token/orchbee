@@ -711,7 +711,8 @@ lines. Unit tests describe the development grammar on every host.
 ## Worktree operations
 
 The [Worktree contract](docs/windows-worktrees.md) owns source selection, defaults, confirmation,
-partial outcomes and recovery. These commands do not activate a Session.
+partial outcomes and recovery. Create and Open start a [Session](#sessions) where none answers, as
+`workspace create` does; the other commands do not.
 
 ## Workspace group Close
 

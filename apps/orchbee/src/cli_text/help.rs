@@ -595,24 +595,32 @@ impl super::CliText {
                 "运行一条命令；可等待它完成或取回它的输出。",
             ),
             HelpTopic::Family(Family::Worktree) => (
-                "Create and manage Git worktrees.",
-                "创建和管理 Git 工作树。",
+                "Create and manage Git worktrees, in one repository or several.",
+                "在一个或多个仓库中创建和管理 Git worktree。",
             ),
             HelpTopic::Command(CommandPath::WorktreeList) => (
                 "List Git worktrees and their workspaces.",
-                "列出 Git 工作树及其工作区。",
+                "列出 Git worktree 及其工作区。",
             ),
             HelpTopic::Command(CommandPath::WorktreeCreate) => (
-                "Create a Git worktree and open its workspace.",
-                "创建 Git 工作树并打开工作区。",
+                "Open a new or existing branch in a worktree, in one repository or several.",
+                "在 worktree 中打开新分支或已有分支，可同时用于多个仓库。",
             ),
             HelpTopic::Command(CommandPath::WorktreeOpen) => (
                 "Open a workspace for an existing Git worktree.",
-                "为已有 Git 工作树打开工作区。",
+                "为已有的 Git worktree 打开工作区。",
             ),
             HelpTopic::Command(CommandPath::WorktreeRemove) => (
-                "Remove a Git worktree after confirmation.",
-                "确认后移除 Git 工作树。",
+                "Remove a workspace's Git worktrees, or those a closed one left, after confirmation.",
+                "确认后移除工作区的 Git worktree，或已关闭的工作区留下的 worktree。",
+            ),
+            HelpTopic::Family(Family::Repository) => (
+                "See the Git repositories in reach.",
+                "查看当前能用到的 Git 仓库。",
+            ),
+            HelpTopic::Command(CommandPath::RepositoryList) => (
+                "List the repositories in reach with their checkouts and newest branches.",
+                "列出能用到的仓库及其检出和最新分支。",
             ),
             HelpTopic::Family(Family::LaunchProfile) => (
                 "Manage reusable terminal launch settings.",
@@ -860,6 +868,10 @@ pub(crate) enum HelpText {
     AgentWaitExample,
     AgentSendExample,
     AgentRules,
+    RepositoryListExample,
+    WorktreeSetExample,
+    WorktreeJoinExample,
+    WorktreeSetRemoveExample,
     SessionRules,
     MachinePlacementRules,
 }
@@ -953,6 +965,22 @@ impl super::CliText {
             HelpText::AgentSendExample => (
                 "Write to an Agent, also while it works. Its answer comes to your own terminal.",
                 "给一个 Agent 写消息，它正在工作时也可以。回答会送到你自己的终端。",
+            ),
+            HelpText::RepositoryListExample => (
+                "See the repositories in reach, by the names --repository takes.",
+                "查看能用到的仓库，--repository 用的就是这些名字。",
+            ),
+            HelpText::WorktreeSetExample => (
+                "Start one branch in two repositories, in one folder and one workspace.",
+                "在两个仓库中开始同一个分支，放在同一个文件夹和工作区里。",
+            ),
+            HelpText::WorktreeJoinExample => (
+                "Add a third repository to that workspace, on the same branch.",
+                "给这个工作区加上第三个仓库，使用同一个分支。",
+            ),
+            HelpText::WorktreeSetRemoveExample => (
+                "Once the work is merged, remove the worktrees and their branches.",
+                "改动合入后，移除这些 worktree 及其分支。",
             ),
             HelpText::AgentRules => (
                 "A new Agent opens in a Tab beside yours. It knows nothing of your conversation, so its task has to say what to do, where, and what to answer. 'agent wait' replaces polling and can be run again when something cut it off. Agents can write to each other too: tell each one the other's name. 'orchbee --skill' has all of this on one page.",

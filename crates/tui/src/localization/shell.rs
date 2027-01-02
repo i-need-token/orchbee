@@ -355,7 +355,7 @@ impl Locale {
                 Some(Notice::BackendUnavailable(
                     BackendAction::CreateWorktree | BackendAction::OpenWorktree,
                 )),
-            ) => "没能打开工作树。",
+            ) => "没能打开 worktree。",
             (Self::EnUs, Some(Notice::BackendUnavailable(BackendAction::CloseWorkspace))) => {
                 "Couldn't close the Workspace."
             }

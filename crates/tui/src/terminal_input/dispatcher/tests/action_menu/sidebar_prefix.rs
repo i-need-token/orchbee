@@ -137,50 +137,24 @@ fn sidebar_workspace_activation_and_pending_escape_capture_tail_without_opening_
 }
 
 #[test]
-fn sidebar_fixed_creation_shares_keyboard_and_pointer_capture() {
-    for pointer in [false, true] {
-        let input = if pointer {
-            let (mut reference, _) = sidebar_view_with_agent();
-            assert!(reference.machines.enter_sidebar_navigation());
-            let map = rendered_sidebar_map(&reference);
-            let cell = (0..40)
-                .find_map(|y| {
-                    (0..120).find_map(|x| {
-                        matches!(map.hit_target_at(x, y), Some(HitTarget::NewWorkspaceButton))
-                            .then_some((x, y))
-                    })
-                })
-                .expect("the rendered Sidebar exposes the fixed action");
-            format!(
-                "[<0;{};{}M[<0;{};{}m",
-                cell.0 + 1,
-                cell.1 + 1,
-                cell.0 + 1,
-                cell.1 + 1
-            )
-            .into_bytes()
-        } else {
-            b"N".to_vec()
-        };
-        for split in 0..=input.len() {
-            let (mut view, _) = sidebar_view_with_agent();
-            let mut port = Port::new(MenuAction::Machines);
-            let mut dispatcher = InputDispatcher::default();
-            dispatcher.set_pointer_capture(&mut view, &mut port, true);
-            dispatch_all(&mut dispatcher, &mut view, &mut port, b"B");
-            dispatcher.publish_hit_map(rendered_sidebar_map(&view));
-            let mut packet = input.clone();
-            packet.extend_from_slice(b"tail[200~literal[201~");
-            dispatch_all(&mut dispatcher, &mut view, &mut port, &packet[..split]);
-            dispatch_all(&mut dispatcher, &mut view, &mut port, &packet[split..]);
-            assert!(forwarded_bytes(&port.calls).is_empty());
-            assert!(!view.machines.sidebar_navigation_active());
-            assert_eq!(
-                *port.calls.borrow(),
-                [Call::Action(ClientAction::RequestQuickWorkspace)]
-            );
-            assert!(!view.machines.open);
-        }
+fn the_sidebar_creation_key_starts_a_workspace_at_once_and_keeps_its_tail() {
+    for split in 0..=1 {
+        let (mut view, _) = sidebar_view_with_agent();
+        let mut port = Port::new(MenuAction::Machines);
+        let mut dispatcher = InputDispatcher::default();
+        dispatcher.set_pointer_capture(&mut view, &mut port, true);
+        dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x02B");
+        dispatcher.publish_hit_map(rendered_sidebar_map(&view));
+        let packet = b"Ntail\x1b[200~literal\x1b[201~";
+        dispatch_all(&mut dispatcher, &mut view, &mut port, &packet[..split]);
+        dispatch_all(&mut dispatcher, &mut view, &mut port, &packet[split..]);
+        assert!(forwarded_bytes(&port.calls).is_empty());
+        assert!(!view.machines.sidebar_navigation_active());
+        assert_eq!(
+            *port.calls.borrow(),
+            [Call::Action(ClientAction::RequestQuickWorkspace)]
+        );
+        assert!(!view.machines.open);
     }
 }
 

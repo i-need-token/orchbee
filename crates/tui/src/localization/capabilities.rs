@@ -38,7 +38,7 @@ impl Locale {
             (Self::EnUs, Capability::DirectoryInput) => "Local directory creation",
             (Self::ZhCn, Capability::DirectoryInput) => "从本地目录创建工作区",
             (Self::EnUs, Capability::Worktrees) => "Git worktrees",
-            (Self::ZhCn, Capability::Worktrees) => "Git 工作树",
+            (Self::ZhCn, Capability::Worktrees) => "Git worktree",
             (Self::EnUs, Capability::AgentLaunch) => "Local Agent launch",
             (Self::ZhCn, Capability::AgentLaunch) => "启动本地 Agent",
             (Self::EnUs, Capability::PositionStorage) => "Saving the window position",

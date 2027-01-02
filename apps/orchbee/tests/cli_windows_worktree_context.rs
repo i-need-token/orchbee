@@ -2,9 +2,12 @@
 #![cfg(windows)]
 use crate::peer_support as support;
 use orchbee_local_ipc::{LocalListener, LocalStream};
+use orchbee_workbench_client::test_support::local_client::handshake::{
+    answer_offer, answer_offer_without_capabilities,
+};
 use orchbee_workbench_protocol::*;
 use serde_json::{Value, json};
-use support::{Fixture, assert_closed, peer_for, validate};
+use support::{Fixture, assert_closed, peer_for, peer_for_answering, validate};
 
 fn id(n: u64) -> String {
     format!("{n:032x}")
@@ -87,7 +90,8 @@ fn clients(stream: &mut LocalStream, rows: Vec<Value>) {
 fn opened(stream: &mut LocalStream, expected_source: Value) {
     opened_after_wait(stream, expected_source, false);
 }
-fn opened_after_wait(stream: &mut LocalStream, expected_source: Value, pending: bool) {
+/// The one Start a command sends, with its intent.
+fn started(stream: &mut LocalStream) -> (WorkbenchWorktreeRequest, WorkbenchRequestId, Value) {
     let WorkbenchRequest::WorktreeOperation(request) = read_workbench_request(stream).unwrap()
     else {
         panic!("single Worktree Start")
@@ -96,12 +100,16 @@ fn opened_after_wait(stream: &mut LocalStream, expected_source: Value, pending: 
         operation_id,
         project_id,
         intent,
-    } = request.action
+    } = request.action.clone()
     else {
         panic!("Start")
     };
     assert_eq!(project_id, None);
-    assert_eq!(json!(intent)["source"], expected_source);
+    (request, operation_id, json!(intent))
+}
+fn opened_after_wait(stream: &mut LocalStream, expected_source: Value, pending: bool) {
+    let (request, operation_id, intent) = started(stream);
+    assert_eq!(intent["source"], expected_source);
     let mut exchange_id = request.request_id;
     if pending {
         write_workbench_response(
@@ -111,7 +119,7 @@ fn opened_after_wait(stream: &mut LocalStream, expected_source: Value, pending: 
                 request_id: exchange_id,
                 operation_id: operation_id.clone(),
                 outcome: WorkbenchWorktreeOutcome::Available {
-                    project_id: project_id.clone(),
+                    project_id: None,
                     attempt: 1,
                     status: Box::new(WorktreeOperationStatus::Pending {
                         phase: WorktreeOperationPhase::ObservingSource,
@@ -122,6 +130,7 @@ fn opened_after_wait(stream: &mut LocalStream, expected_source: Value, pending: 
                             files: None,
                             restoration: None,
                             workspace: WorktreeWorkspaceDisposition::Unassociated {},
+                            repository: None,
                         },
                     }),
                 },
@@ -158,12 +167,21 @@ fn run(
     caller: (Option<&str>, Option<&str>),
     script: impl FnOnce(LocalStream) + Send + 'static,
 ) -> (i32, Value) {
+    run_answering(words, caller, answer_offer, script)
+}
+fn run_answering(
+    words: &[&str],
+    caller: (Option<&str>, Option<&str>),
+    answer: fn(&mut LocalStream) -> std::io::Result<()>,
+    script: impl FnOnce(LocalStream) + Send + 'static,
+) -> (i32, Value) {
     let fixture = Fixture::new();
     let rendezvous = fixture.rendezvous();
-    let handler = peer_for(
+    let handler = peer_for_answering(
         &fixture,
         LocalListener::bind(rendezvous.client_socket_path()).unwrap(),
         words,
+        answer,
         script,
     );
     let output = fixture.run_with_caller(words, caller.0, caller.1);
@@ -246,6 +264,7 @@ fn explicit_paths_use_the_final_cli_context_in_complete_typed_intents() {
                             agent_start: None,
                             agent_choices: None,
                             agent_message: None,
+                            repositories: vec![],
                         }
                     } else {
                         WorktreeIntent::Open {
@@ -708,4 +727,245 @@ fn focus_keeps_canonical_success_across_changed_view_and_uncertain_handoff() {
             assert!(validator.is_valid(&wrong));
         }
     }
+}
+
+/// Answers a survey of the Workspace whose folder `C:/repo` holds worktrees of two repositories.
+fn surveyed(stream: &mut LocalStream) {
+    let WorkbenchRequest::Repositories(request) = read_workbench_request(stream).unwrap() else {
+        panic!("survey")
+    };
+    assert_eq!(
+        json!(request.scope),
+        json!({"kind":"workspace","workspaceId":id(4)})
+    );
+    let repository = |name: &str, held: Option<&str>| {
+        let root = format!("C:/code/{name}");
+        let mut found = json!({"name":name,"root":root,"commonDirectory":format!("{root}/.git"),"base":"main","checkouts":[{"path":root,"branch":"main","linked":false,"missing":false,"workspaces":[]}],"branches":[{"name":"main","local":true,"remote":null,"committedAt":1}],"moreBranches":false});
+        if let Some(held) = held {
+            found["checkout"] = json!(held);
+            found["checkouts"].as_array_mut().unwrap().push(json!({"path":held,"branch":"login","linked":true,"missing":false,"workspaces":[{"projectId":null,"workspaceId":id(4),"label":"source"}]}));
+        }
+        found
+    };
+    let outcome = json!({"kind":"found","workbenchRevision":"12","groupName":"repo","repositories":[repository("shop", Some("C:/repo/shop")), repository("api", Some("C:/repo/api")), repository("docs", None)]});
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::Repositories(RepositoriesResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            outcome: serde_json::from_value(outcome).unwrap(),
+        }),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_repository_joins_the_worktrees_of_a_workspace_on_their_branch_in_their_folder() {
+    let (status, document) = run(
+        &["repository", "list", "--workspace=source", "--format=json"],
+        (None, None),
+        |mut stream| {
+            snapshot(&mut stream, false, true, false);
+            surveyed(&mut stream);
+            assert_closed(&mut stream);
+        },
+    );
+    assert_eq!(status, 0, "{document}");
+    validate(
+        &document,
+        include_str!("../src/cli/schemas/orchbee.repository.list.json"),
+    );
+    let (status, document) = run(
+        &[
+            "worktree",
+            "create",
+            "--into-workspace=source",
+            "--repository=docs:develop",
+            "--format=json",
+        ],
+        (None, None),
+        |mut stream| {
+            snapshot(&mut stream, false, true, false);
+            surveyed(&mut stream);
+            let (request, operation_id, intent) = started(&mut stream);
+            assert_eq!(
+                intent["source"],
+                json!({"kind":"workspace","workspaceId":id(4)})
+            );
+            assert_eq!(intent["branch"], "login");
+            assert_eq!(intent["path"], "C:/repo");
+            assert_eq!(
+                intent["repositories"],
+                json!([{"directory":"C:/repo/shop"},{"directory":"C:/repo/api"},{"directory":"C:/code/docs","base":"develop"}])
+            );
+            settled(
+                &mut stream,
+                request,
+                operation_id,
+                &json!({"kind":"failed","reason":{"kind":"folder-taken","path":"C:/repo/docs"},"progress":{"path":"C:/repo/docs","checkout":null,"gitEffect":"none","workspace":{"kind":"unassociated"},"repository":"docs"},"resumable":false}),
+            );
+        },
+    );
+    assert_eq!(status, 3, "{document}");
+    validate(
+        &document,
+        include_str!("../src/cli/schemas/orchbee.worktree.operation.json"),
+    );
+}
+
+/// Answers a Start with the operation's only status.
+fn settled(
+    stream: &mut LocalStream,
+    request: WorkbenchWorktreeRequest,
+    operation_id: WorkbenchRequestId,
+    status: &Value,
+) {
+    let outcome = json!({"kind":"available","projectId":null,"attempt":1,"status":status});
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::WorktreeOperation(WorkbenchWorktreeResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            operation_id,
+            outcome: serde_json::from_value(outcome).unwrap(),
+        }),
+    )
+    .unwrap();
+    assert_closed(stream);
+}
+
+/// Answers what removing the worktree at `checkout` would discard.
+fn facts(stream: &mut LocalStream, checkout: &str, merged: bool, deletable: bool) {
+    let WorkbenchRequest::WorktreeRemovalFacts(request) = read_workbench_request(stream).unwrap()
+    else {
+        panic!("removal facts")
+    };
+    assert_eq!(json!(request.checkout), checkout);
+    let outcome = json!({"kind":"observed","workbenchRevision":"12","uncommitted":{"kind":"counted","changed":0,"untracked":0},"branch":{"name":"login","tip":"a".repeat(40),"target":"main","merged":merged,"uniqueCommits":u8::from(!merged),"deletable":deletable}});
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::WorktreeRemovalFacts(WorktreeRemovalFactsResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            workspace_id: request.workspace_id,
+            outcome: serde_json::from_value(outcome).unwrap(),
+        }),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_removal_of_several_judges_each_branch_and_ends_before_git_over_unmerged_commits() {
+    let words = [
+        "worktree",
+        "remove",
+        "--workspace=source",
+        "--confirm",
+        "--delete-branch",
+        "--format=json",
+    ];
+    let (status, document) = run(&words, (None, None), |mut stream| {
+        snapshot(&mut stream, false, true, false);
+        surveyed(&mut stream);
+        facts(&mut stream, "C:/repo/shop", true, true);
+        facts(&mut stream, "C:/repo/api", false, true);
+        assert_closed(&mut stream);
+    });
+    assert_eq!(status, 3, "{document}");
+    assert_eq!(
+        document["failure"]["details"],
+        json!({"stage":"branch-removal","reason":"unmerged","repositories":["api"]})
+    );
+    validate(
+        &document,
+        include_str!("../src/cli/schemas/orchbee.cli.failure.json"),
+    );
+    let (status, document) = run(&words, (None, None), |mut stream| {
+        snapshot(&mut stream, false, true, false);
+        surveyed(&mut stream);
+        facts(&mut stream, "C:/repo/shop", true, true);
+        facts(&mut stream, "C:/repo/api", false, false);
+        let (request, operation_id, intent) = started(&mut stream);
+        assert_eq!(
+            intent["members"],
+            json!([{"path":"C:/repo/shop","deleteBranch":{"branch":"login","tip":"a".repeat(40)}},{"path":"C:/repo/api"}])
+        );
+        assert!(intent.get("deleteBranch").is_none());
+        settled(
+            &mut stream,
+            request,
+            operation_id,
+            &json!({"kind":"removed","path":"C:/repo","workspaceId":id(4),"members":[{"path":"C:/repo/shop","branch":{"kind":"deleted"}},{"path":"C:/repo/api"}]}),
+        );
+    });
+    assert_eq!(status, 0, "{document}");
+    assert_eq!(
+        document["result"]["keptBranches"],
+        json!([{"path":"C:/repo/api","branch":"login","reason":"protected"}])
+    );
+    validate(
+        &document,
+        include_str!("../src/cli/schemas/orchbee.worktree.operation.json"),
+    );
+}
+
+#[test]
+fn a_session_without_worktree_sets_is_sent_nothing_it_does_not_know() {
+    for words in [
+        &["repository", "list", "--workspace=source", "--format=json"][..],
+        &[
+            "worktree",
+            "create",
+            "--workspace=source",
+            "--repository=C:/code/shop",
+            "--format=json",
+        ],
+        &[
+            "worktree",
+            "create",
+            "--into-workspace=source",
+            "--repository=docs",
+            "--format=json",
+        ],
+    ] {
+        let (status, document) = run_answering(
+            words,
+            (None, None),
+            answer_offer_without_capabilities,
+            |mut stream| {
+                snapshot(&mut stream, false, true, false);
+                assert_closed(&mut stream);
+            },
+        );
+        assert_eq!(status, 6, "{document}");
+        assert_eq!(
+            document["failure"]["details"],
+            json!({"stage":"capability","reason":"worktree-sets"})
+        );
+    }
+    let (status, document) = run_answering(
+        &[
+            "worktree",
+            "remove",
+            "--workspace=source",
+            "--confirm",
+            "--format=json",
+        ],
+        (None, None),
+        answer_offer_without_capabilities,
+        |mut stream| {
+            snapshot(&mut stream, false, true, false);
+            let (request, operation_id, intent) = started(&mut stream);
+            assert!(intent.get("members").is_none(), "{intent}");
+            settled(
+                &mut stream,
+                request,
+                operation_id,
+                &json!({"kind":"removed","path":"C:/repo","workspaceId":id(4)}),
+            );
+        },
+    );
+    assert_eq!(status, 0, "{document}");
 }

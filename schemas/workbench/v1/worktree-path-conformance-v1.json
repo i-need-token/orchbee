@@ -200,6 +200,29 @@
 			"branch": "x"
 		}
 	],
+	"groups": [
+		{
+			"pattern": "../{repo}-worktrees/{branch}",
+			"repositoryRoot": "C:\\code\\mall\\mall-web",
+			"group": "mall",
+			"branch": "feature/refunds",
+			"path": "C:\\code\\mall\\mall-worktrees\\feature-refunds"
+		},
+		{
+			"pattern": "/srv/trees/{repo}/{branch}",
+			"repositoryRoot": "/home/me/mall-web",
+			"group": "退款",
+			"branch": "b",
+			"path": "/srv/trees/退款/b"
+		},
+		{
+			"pattern": ".worktrees/{branch}",
+			"repositoryRoot": "/home/me/mall-web",
+			"group": "mall",
+			"branch": "b",
+			"path": "/home/me/mall-web/.worktrees/b"
+		}
+	],
 	"directories": [
 		{
 			"folder": "~/worktrees",

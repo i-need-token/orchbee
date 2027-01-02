@@ -32,6 +32,7 @@ const ROOT_GROUPS: &[(HelpText, &[&str])] = &[
             "agent",
             "project",
             "worktree",
+            "repository",
             "launch-profile",
             "plugin",
             "command",

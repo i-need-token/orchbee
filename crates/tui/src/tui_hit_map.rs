@@ -232,7 +232,7 @@ pub enum HitTarget {
     ListScroll(ListScrollTarget),
     AgentBoardControl(crate::agent_board::AgentBoardControlTarget),
     SettingsButton,
-    NewWorkspaceButton,
+    /// A press opens the menu that starts work: of a Project, or of the Sidebar's New Workspace.
     CreateMenu(Option<crate::machine_picker::SidebarTarget>),
     TabCreate(crate::action_menu::DrawnTabCreate),
     /// `[v]` beside `[+]`: a press opens the new-Tab menu below it.
@@ -486,15 +486,13 @@ pub enum GlobalChromeAction {
 /// only together with its immutable painted token.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ModalControl {
+    /// A row that is chosen, or a box that is turned over, by its place.
     Choice(usize),
     NextField,
-    /// One field of a form that also has a box, by its place.
+    /// One field of a form with several, by its place.
     Field(usize),
     /// A retained Worktree removal's Stop Tracking button.
     Abandon,
-    /// The Worktree removal decision's box that also deletes the branch, or the New Worktree
-    /// form's that keeps its base.
-    Toggle,
     Submit,
     Cancel,
     /// The frame's close control, which ends a whole dialog even from a follow-up step.

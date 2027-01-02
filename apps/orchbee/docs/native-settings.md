@@ -98,8 +98,8 @@ would be too large, its location cannot be used, or the write failed. A syntax e
 `orchbee config check` for the position. A snapshot that finds the file unparsable or unreadable
 drops every waiting change and names that reason once. No request is replayed automatically.
 “Don't ask again” in a [close question](native-tab-close-sets.md#dont-ask-again) asks for
-`terminal.confirm_close` to be off in the same way and order, without the page, and the New Worktree
-form's box for its repository's own [default base](windows-worktrees.md#repository-defaults); what
+`terminal.confirm_close` to be off in the same way and order, without the page, and the box of the
+form for a new branch for its repository's own [default base](windows-worktrees.md#repository-defaults); what
 the page would say of a refusal stands on the window's status line.
 
 A row whose key the file sets carries a changed marker after its title, effect included. Del on a

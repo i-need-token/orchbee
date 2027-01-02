@@ -115,6 +115,7 @@ fn execute(
             base,
             base_optional,
             repeated,
+            follow_remote,
         } => context
             .create(
                 source.as_str(),
@@ -125,9 +126,30 @@ fn execute(
                     base,
                     base_optional: *base_optional,
                     repeated: *repeated,
+                    follow_remote: *follow_remote,
                 },
             )
             .map(Completion::Checkout),
+        WorktreeMutation::InspectCreate {
+            path,
+            branch,
+            base,
+            base_optional,
+            follow_remote,
+        } => context
+            .inspect_create(
+                source.as_str(),
+                &repository,
+                &creation::Creation {
+                    path,
+                    branch,
+                    base,
+                    base_optional: *base_optional,
+                    repeated: false,
+                    follow_remote: *follow_remote,
+                },
+            )
+            .map(Completion::CreateInspected),
         WorktreeMutation::Open(selector) => {
             let entry = context.select(&repository, selector, false)?;
             if entry.unfinished() && !context.finish(&repository, entry)? {
@@ -143,6 +165,7 @@ fn execute(
             expected_common_directory,
             force,
             delete_branch,
+            with_holder,
         } => {
             let expected = canonical_path(Path::new(expected_common_directory.as_str()))
                 .map_err(|_| context.failure(Error::RepositoryChanged, vec![]))?;
@@ -150,6 +173,11 @@ fn execute(
                 return Err(context.failure(Error::RepositoryChanged, vec![]));
             }
             let removed = context.remove(&repository, path, *force)?;
+            let removed = if *with_holder {
+                removal::with_holder(removed)
+            } else {
+                removed
+            };
             // The checkout may have been the source, and it is gone now.
             context.with_branch(repository.root.as_str(), removed, delete_branch.as_ref())
         }

@@ -1,8 +1,9 @@
-//! Canonical Workspace checkout observations, fenced by Directory and Worker identity.
-use super::{WorkbenchAuthority, WorktreeOperationPlan, WorktreeSourceTarget};
+//! Canonical Workspace checkout observations, fenced by Directory and Worker identity, and the
+//! folder that a Workspace has for the worktrees of several repositories.
+use super::{PlanFailure, WorkbenchAuthority, WorktreeOperationPlan, WorktreeSourceTarget};
 use orchbee_workbench_protocol::{
     Navigation, WorkbenchDirectoryPath, WorkbenchWorkspaceId, WorkerId, Workspace,
-    WorktreeCheckoutFacts, same_directory_spelling,
+    WorktreeCheckoutFacts, directory_spelling_within, same_directory_spelling,
 };
 use std::path::Path;
 
@@ -13,7 +14,8 @@ const MAXIMUM_NEIGHBOURS: usize = 8;
 pub(super) struct Association {
     pub(super) workspace_id: WorkbenchWorkspaceId,
     pub(super) directory: WorktreeSourceTarget,
-    pub(super) checkout: WorktreeCheckoutFacts,
+    /// The checkout the Directory is in, or those it holds.
+    pub(super) checkouts: Vec<WorktreeCheckoutFacts>,
 }
 
 /// Whether the sidebar shows `workspace` at `path`: its first terminal's directory, recorded only
@@ -77,35 +79,84 @@ impl WorkbenchAuthority {
             .collect()
     }
 
+    /// The Workspace that the worktrees `checkouts` in `folder` belong to: the one that has the
+    /// folder, else the only one that stands in one of them. `source` comes before any other.
+    pub fn gathering_workspace(
+        &self,
+        folder: &WorkbenchDirectoryPath,
+        checkouts: &[WorktreeCheckoutFacts],
+        source: Option<&WorkbenchWorkspaceId>,
+        worker: &WorkerId,
+    ) -> Option<WorkbenchWorkspaceId> {
+        let holders = self.checkout_holders(folder, worker);
+        let named = |among: &[WorkbenchWorkspaceId]| {
+            source.filter(|source| among.contains(source)).cloned()
+        };
+        if let Some(holder) = named(&holders).or_else(|| holders.first().cloned()) {
+            return Some(holder);
+        }
+        let mut inside: Vec<_> = checkouts
+            .iter()
+            .flat_map(|checkout| self.checkout_holders(&checkout.path, worker))
+            .collect();
+        inside.dedup();
+        named(&inside).or_else(|| match inside.as_slice() {
+            [only] => Some(only.clone()),
+            _ => None,
+        })
+    }
+
     /// Returns retained Git facts only while the exact observed Directory still belongs to the Workspace.
+    /// None where the Workspace's folder holds several checkouts.
     pub fn worktree_checkout(
         &self,
         workspace_id: &WorkbenchWorkspaceId,
     ) -> Option<WorktreeCheckoutFacts> {
+        match self.worktree_checkouts(workspace_id) {
+            [only] => Some(only.clone()),
+            _ => None,
+        }
+    }
+
+    /// As [`Self::worktree_checkout`], with every checkout the Workspace's folder holds.
+    pub fn worktree_checkouts(
+        &self,
+        workspace_id: &WorkbenchWorkspaceId,
+    ) -> &[WorktreeCheckoutFacts] {
         self.worktrees
             .associations
             .iter()
             .find(|entry| {
                 entry.workspace_id == *workspace_id && self.worktree_association_current(entry)
             })
-            .map(|entry| entry.checkout.clone())
+            .map_or(&[], |entry| &entry.checkouts)
     }
 
-    /// Folders from which Git may still answer for the worktree in the folder of `workspace_id`
-    /// when that folder lost its `.git` or is gone, the likeliest first: the repository a retained
-    /// observation names, the places around the folder where its repository usually is, and the
-    /// other Workspaces of its Project. None proves anything; the repository that lists the
+    /// Folders from which Git may still answer for the worktree at `path` when that folder lost its
+    /// `.git` or is gone, the likeliest first: the repository a retained observation names, the
+    /// places around the worktree where its repository usually is, and the other Workspaces of its
+    /// Project. `workspace_id` is the one that stands in it or holds it, where one does; without it
+    /// only the places around are known. None proves anything; the repository that lists the
     /// worktree does.
     pub fn worktree_neighbours(
         &self,
-        workspace_id: &WorkbenchWorkspaceId,
+        workspace_id: Option<&WorkbenchWorkspaceId>,
+        path: &WorkbenchDirectoryPath,
     ) -> Vec<WorkbenchDirectoryPath> {
+        let Some(workspace_id) = workspace_id else {
+            return usual_repositories(path);
+        };
         let Some(own) = self.workspace_directory_target(workspace_id) else {
             return Vec::new();
         };
         let recorded = self
-            .worktree_checkout(workspace_id)
-            .map(|checkout| checkout.repository_root);
+            .worktree_checkouts(workspace_id)
+            .iter()
+            .filter(|checkout| {
+                directory_spelling_within(path.as_str(), checkout.path.as_str())
+                    || directory_spelling_within(checkout.path.as_str(), path.as_str())
+            })
+            .map(|checkout| checkout.repository_root.clone());
         let navigation = &self.snapshot().navigation;
         let project = navigation
             .workspace(workspace_id)
@@ -118,19 +169,13 @@ impl WorkbenchAuthority {
             .filter(|directory| directory.worker_id == own.worker_id)
             .map(|directory| directory.path);
         let mut neighbours: Vec<WorkbenchDirectoryPath> = Vec::new();
-        for path in recorded
-            .into_iter()
-            .chain(usual_repositories(&own.path))
-            .chain(members)
-        {
+        for candidate in recorded.chain(usual_repositories(path)).chain(members) {
             let same = |known: &WorkbenchDirectoryPath| {
-                same_directory_spelling(known.as_str(), path.as_str())
+                same_directory_spelling(known.as_str(), candidate.as_str())
             };
-            if neighbours.len() < MAXIMUM_NEIGHBOURS
-                && !same(&own.path)
-                && !neighbours.iter().any(same)
+            if neighbours.len() < MAXIMUM_NEIGHBOURS && !same(path) && !neighbours.iter().any(same)
             {
-                neighbours.push(path);
+                neighbours.push(candidate);
             }
         }
         neighbours
@@ -174,7 +219,7 @@ impl WorkbenchAuthority {
         self.retain_worktree_association(Association {
             workspace_id: workspace_id.clone(),
             directory: plan.source.clone(),
-            checkout,
+            checkouts: vec![checkout],
         });
         true
     }
@@ -210,9 +255,76 @@ impl WorkbenchAuthority {
         self.retain_worktree_association(Association {
             workspace_id: workspace_id.clone(),
             directory,
-            checkout,
+            checkouts: vec![checkout],
         });
         true
+    }
+
+    /// Gives a Workspace of this computer the folder that holds `checkouts`, the worktrees of
+    /// several repositories, as its own, and retains their facts. A terminal that runs in one of
+    /// them stays there, and the Workspace is still shown where its first one stands.
+    pub fn gather_worktrees(
+        &mut self,
+        workspace_id: &WorkbenchWorkspaceId,
+        folder: &WorkbenchDirectoryPath,
+        checkouts: Vec<WorktreeCheckoutFacts>,
+    ) -> bool {
+        let Some(own) = self.workspace_directory_target(workspace_id) else {
+            return false;
+        };
+        if !same_directory_spelling(own.path.as_str(), folder.as_str())
+            && self.move_workspace_directory(workspace_id, folder).is_err()
+        {
+            return false;
+        }
+        let Some(directory) = self.workspace_directory_target(workspace_id) else {
+            return false;
+        };
+        self.retain_worktree_association(Association {
+            workspace_id: workspace_id.clone(),
+            directory,
+            checkouts,
+        });
+        true
+    }
+
+    fn move_workspace_directory(
+        &mut self,
+        workspace_id: &WorkbenchWorkspaceId,
+        folder: &WorkbenchDirectoryPath,
+    ) -> Result<(), PlanFailure> {
+        let mut candidate = self.snapshot().clone();
+        let previous = candidate
+            .navigation
+            .workspace_directory(workspace_id)
+            .cloned()
+            .ok_or(PlanFailure::Internal)?;
+        let (directory_id, last_identity) = self.directory_at(
+            &mut candidate.navigation,
+            &previous.worker_id,
+            folder.with_native_separators(),
+            previous.machine,
+        )?;
+        let workspace = candidate
+            .navigation
+            .workspaces
+            .iter_mut()
+            .find(|workspace| workspace.workspace_id == *workspace_id)
+            .ok_or(PlanFailure::Internal)?;
+        workspace.primary_directory_id = Some(directory_id);
+        if candidate.terminal_contexts.iter().any(|context| {
+            context.terminal_context_id == workspace.terminal_context_id && !context.tabs.is_empty()
+        }) {
+            // What was the Workspace's own folder is now only where its first terminal stands.
+            workspace.terminal_directory.get_or_insert(previous.path);
+        }
+        candidate.revision = self.next_revision()?;
+        let projection = self.prepare_projection(candidate)?;
+        self.projection.commit_prepared(projection);
+        if let Some(last_identity) = last_identity {
+            self.last_identity = last_identity;
+        }
+        Ok(())
     }
 
     fn retain_worktree_association(&mut self, association: Association) {
@@ -227,19 +339,25 @@ impl WorkbenchAuthority {
 }
 
 /// Where the repository of the worktree at `path` usually is: beside a folder named after it, as
-/// `worktrees.path` places a worktree unless the person says otherwise, or around the worktree.
+/// `worktrees.path` places a worktree unless the person says otherwise, or around the worktree. One
+/// that lies beside those of other repositories has its repository's own name, and that lies beside
+/// the others too, or in the folder theirs are in.
 fn usual_repositories(path: &WorkbenchDirectoryPath) -> Vec<WorkbenchDirectoryPath> {
-    let Some(folder) = Path::new(path.as_str()).parent() else {
-        return Vec::new();
+    let path = Path::new(path.as_str());
+    let beside = |folder: &Path| {
+        let name = folder.file_name()?.to_str()?.strip_suffix("-worktrees")?;
+        Some(folder.with_file_name(name))
     };
-    let beside = folder
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_suffix("-worktrees"))
-        .map(|repository| folder.with_file_name(repository));
-    beside
-        .into_iter()
-        .chain([folder.to_owned()])
-        .filter_map(|path| WorkbenchDirectoryPath::parse(path.to_str()?).ok())
-        .collect()
+    let folder = path.parent();
+    let shared = folder.and_then(Path::parent).zip(path.file_name());
+    [
+        folder.and_then(beside),
+        shared.and_then(|(shared, name)| Some(beside(shared)?.join(name))),
+        shared.map(|(shared, name)| shared.with_file_name(name)),
+        folder.map(Path::to_owned),
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|path| WorkbenchDirectoryPath::parse(path.to_str()?).ok())
+    .collect()
 }

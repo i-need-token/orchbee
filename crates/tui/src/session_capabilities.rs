@@ -20,7 +20,7 @@ use orchbee_connection_handshake::{
     UNBOUNDED_CHILD_TERMINALS, UPDATE_AVAILABLE, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS,
     WORKBENCH_LOCAL_PAGES, WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES,
     WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS,
-    WORKTREE_REPOSITORIES, WORKTREES_PATH,
+    WORKTREE_REPOSITORIES, WORKTREE_SETS, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -226,6 +226,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, its settings name no repository's own values, and the
     // New Worktree form shows those for every repository.
     (WORKTREE_REPOSITORIES, &[]),
+    // What starts and removes worktrees reads it itself through `serves_worktree_sets`: without it,
+    // the TUI knows one repository at a time, lists the checkouts on disk as the branches to open,
+    // and offers no second repository.
+    (WORKTREE_SETS, &[]),
     // The Server reads it itself: without it, its configuration names the sealed folder, if any,
     // under which the New Worktree form places a checkout itself; the form shows no location and
     // Settings no Worktree location row.
@@ -268,6 +272,12 @@ pub fn serves_processes(answer: Option<&CapabilitySet>) -> bool {
 /// answer that lists `workbench-usage` does.
 pub fn serves_usage(answer: Option<&CapabilitySet>) -> bool {
     answer.is_some_and(|answer| answer.contains(WORKBENCH_USAGE))
+}
+
+/// Whether the Session surveys the repositories in reach, and makes, opens and removes the
+/// worktrees of several as one. Only an answer that lists `worktree-sets` does.
+pub fn serves_worktree_sets(answer: Option<&CapabilitySet>) -> bool {
+    answer.is_some_and(|answer| answer.contains(WORKTREE_SETS))
 }
 
 #[cfg(test)]

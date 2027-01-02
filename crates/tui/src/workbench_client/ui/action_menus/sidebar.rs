@@ -1,189 +1,226 @@
-//! Sidebar composition projects exact typed organization choices, never labels as identity.
-use super::episode::{Answer, DiscoveryState};
+//! The rows that start work, in every menu that has them: the Workspace they start from, which of
+//! them stand there, the branches and folders their submenus list, and what choosing one of them
+//! does. A row names a Workspace, a folder or a branch by its identity, never by its label.
+use super::episode::Answer;
 use super::{
-    ClientContextLocation, Discovery, MenuAction, MenuContextSource, MenuTarget, Stage, Target,
-    WorkbenchClientState, WorkbenchClientUi, intent_availability, visible_unavailable,
+    ClientContextLocation, Discovery, Intent, MenuAction, MenuContextSource, MenuEpisode,
+    MenuTarget, MenuUnavailable, Stage, Target, WorkbenchClientState, WorkbenchClientUi,
+    intent_availability, visible_unavailable,
 };
+use crate::action_menu::{MAXIMUM_BRANCH_ROWS, PROJECT_ACTIONS, START_ACTIONS, WORKSPACE_ACTIONS};
 use crate::client_actions::ProjectFolder;
-use crate::workbench_client::worktree_port::Action;
-use crate::workbench_state::worktree_launch::addressed::SidebarWorktreeTarget;
-use crate::workbench_state::worktree_launch::addressed::{
-    AddressedWorktreeSource, SidebarDiscovery,
-};
-use crate::workbench_state::worktree_launch::{Removal, WorktreeNotice};
+use crate::existing_branch::{BranchesNote, Opens};
+use crate::tui_capabilities::Capability;
+use crate::typed_folder::home_folder;
+use crate::workbench_state::workspace_setup::quick::{QuickPlace, QuickWorkspaceRequest};
+use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
+use crate::workbench_state::worktree_launch::{Removal, Survey, WorktreeNotice};
+use orchbee_client_exchange::time::Instant;
+use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchWorkspaceId, WorktreeReference};
+use std::time::Duration;
 
 #[cfg(test)]
 mod tests;
 
-pub(super) fn target(
+/// How long an open menu waits to hear what is in reach of its Workspace.
+const DISCOVERY_WINDOW: Duration = Duration::from_secs(10);
+
+/// The Workspace that the work of a menu starts from; none for a menu that starts none, and where
+/// there is no Workspace to start from.
+pub(super) fn source(
     entry: &MenuTarget,
-    target: &Target,
     state: &WorkbenchClientState,
-) -> Option<SidebarWorktreeTarget> {
-    match (entry, target) {
-        (MenuTarget::Global | MenuTarget::TabCreate(_) | MenuTarget::TabProfiles(_), _) => None,
-        (_, Target::Project { project, .. }) => {
-            Some(SidebarWorktreeTarget::Project(project.project_id.clone()))
+) -> Option<WorkbenchWorkspaceId> {
+    match entry {
+        MenuTarget::Drawn { target, .. } => source(target, state),
+        MenuTarget::Global | MenuTarget::Create(None) | MenuTarget::Branches(None) => {
+            state.active_workspace().cloned()
         }
-        (
-            _,
-            Target::Workspace {
-                location: ClientContextLocation::Workspace { workspace_id, .. },
-                ..
-            },
-        ) => Some(SidebarWorktreeTarget::Workspace(workspace_id.clone())),
-        (MenuTarget::Create(None) | MenuTarget::CreationWorktrees(None), Target::Global) => {
-            match state.cache().location() {
-                ClientContextLocation::Workspace { workspace_id, .. } => {
-                    Some(SidebarWorktreeTarget::Workspace(workspace_id.clone()))
-                }
-                _ => None,
-            }
+        MenuTarget::Project(project)
+        | MenuTarget::Create(Some(project))
+        | MenuTarget::Branches(Some(project))
+        | MenuTarget::WorkspaceFolders(project) => state.project_source(project),
+        MenuTarget::Workspace(ClientContextLocation::Workspace { workspace_id, .. })
+        | MenuTarget::WorkspaceBranches(ClientContextLocation::Workspace {
+            workspace_id, ..
+        }) => Some(workspace_id.clone()),
+        // A Workspace with worktrees of its own stays on its machine, which its list says.
+        MenuTarget::Machines(level) if matches!(**level, MenuTarget::Workspace(_)) => {
+            source(level, state)
         }
         _ => None,
     }
 }
 
-fn belongs(entry: &MenuTarget, episode: &Discovery) -> bool {
-    match (entry, &episode.source().target) {
-        // Only a Workspace's own list waits on its Git answer.
-        (MenuTarget::Machines(level), _) => {
-            matches!(**level, MenuTarget::Workspace(_)) && belongs(level, episode)
-        }
-        (
-            MenuTarget::WorkspaceCreation(project) | MenuTarget::CreationWorktrees(Some(project)),
-            SidebarWorktreeTarget::Project(id),
-        ) => project == id,
-        (
-            MenuTarget::Workspace(ClientContextLocation::Workspace { workspace_id, .. })
-            | MenuTarget::WorkspaceWorktrees(ClientContextLocation::Workspace {
-                workspace_id, ..
-            }),
-            SidebarWorktreeTarget::Workspace(id),
-        ) => workspace_id == id,
-        (
-            MenuTarget::Project(project) | MenuTarget::Create(Some(project)),
-            SidebarWorktreeTarget::Project(id),
-        ) => project == id,
-        (
-            MenuTarget::Create(None) | MenuTarget::CreationWorktrees(None),
-            SidebarWorktreeTarget::Workspace(_),
-        ) => true,
-        _ => false,
+/// Has a menu of `entry` read what is in reach of `source`, unless what it knows serves that menu
+/// too. The global menu and Search ask only where nothing says yet if a repository is there.
+pub(super) fn discover(
+    menus: &mut MenuEpisode,
+    entry: &MenuTarget,
+    source: &WorkbenchWorkspaceId,
+    state: &WorkbenchClientState,
+    now: Instant,
+) {
+    let Some(source) = AddressedWorktreeSource::capture(state.cache().canonical_snapshot(), source)
+    else {
+        menus.clear_discovery();
+        return;
+    };
+    let hint = matches!(entry, MenuTarget::Global);
+    if menus
+        .discovery()
+        .is_some_and(|discovery| discovery.serves(&source, !hint, now))
+    {
+        return;
     }
+    let Some(deadline) = now.checked_add(DISCOVERY_WINDOW) else {
+        menus.clear_discovery();
+        return;
+    };
+    menus.begin_discovery(source, deadline, hint);
 }
 
-/// Display text for folder and checkout rows, which name a path rather than an action.
-pub(super) struct ChoiceLabels(Vec<(MenuAction, String)>);
+/// What the rows of one menu stand on.
+pub(super) struct Work<'a> {
+    /// Whether there is a Workspace to start from.
+    sourced: bool,
+    /// What is known to be in its reach.
+    discovery: Option<&'a Discovery>,
+    /// The folders that the menu's Project stands in, each on the machine of a Workspace there.
+    folders: Vec<ProjectFolder>,
+    /// Whether this computer's home folder is known.
+    home: bool,
+}
 
-impl ChoiceLabels {
-    pub(super) fn new(actions: &[MenuAction], episode: Option<&Discovery>) -> Self {
-        let folders: Vec<_> = actions
+impl<'a> Work<'a> {
+    pub(super) fn of(
+        entry: &MenuTarget,
+        source: Option<&WorkbenchWorkspaceId>,
+        state: Option<&WorkbenchClientState>,
+        discovery: Option<&'a Discovery>,
+        home: bool,
+    ) -> Self {
+        Self {
+            sourced: source.is_some(),
+            discovery: about(discovery, source),
+            folders: folders(entry, state),
+            home,
+        }
+    }
+
+    fn git(&self) -> bool {
+        self.discovery.is_some_and(Discovery::git_known)
+    }
+
+    fn survey(&self) -> Option<&Survey> {
+        self.discovery?.recognized()
+    }
+
+    /// The rows of the menu `entry`; `base` is what it holds whatever it starts from.
+    pub(super) fn rows(&self, entry: &MenuTarget, base: Vec<MenuAction>) -> Vec<MenuAction> {
+        match entry {
+            MenuTarget::Workspace(_) => base
+                .into_iter()
+                .filter(|action| match action {
+                    MenuAction::NewWorktree | MenuAction::OpenWorktree => self.git(),
+                    MenuAction::AddRepository => self.survey().is_some_and(Survey::takes_another),
+                    // It comes last, so its late arrival leaves every row above it in place.
+                    MenuAction::RemoveWorktree => {
+                        self.survey().and_then(Removal::capture).is_some()
+                    }
+                    _ => true,
+                })
+                .collect(),
+            MenuTarget::Create(project) => self.start_rows(project.is_some()),
+            MenuTarget::Project(_) => self
+                .start_rows(true)
+                .into_iter()
+                .chain(PROJECT_ACTIONS.iter().cloned())
+                .collect(),
+            MenuTarget::WorkspaceBranches(_) | MenuTarget::Branches(_) => self.branch_rows(),
+            MenuTarget::WorkspaceFolders(_) => self
+                .folders
+                .iter()
+                .cloned()
+                .map(MenuAction::WorkspaceInFolder)
+                .collect(),
+            // Without a Workspace there is no folder to start another one in.
+            MenuTarget::Global if !self.sourced => base
+                .into_iter()
+                .filter_map(|action| match action {
+                    MenuAction::NewWorkspace => self.home.then_some(MenuAction::WorkspaceAtHome),
+                    action => Some(action),
+                })
+                .collect(),
+            _ => base,
+        }
+    }
+
+    /// The rows that start work from the place in hand, or from a Project.
+    fn start_rows(&self, project: bool) -> Vec<MenuAction> {
+        if !self.sourced {
+            let home = (self.home && !project).then_some(MenuAction::WorkspaceAtHome);
+            return [MenuAction::WorkspaceAtDirectory]
+                .into_iter()
+                .chain(home)
+                .collect();
+        }
+        START_ACTIONS
             .iter()
             .filter_map(|action| match action {
-                MenuAction::WorkspaceInFolder(folder) => Some(folder),
-                _ => None,
+                MenuAction::NewWorktree | MenuAction::OpenWorktree if !self.git() => None,
+                // A Project in several folders asks which of them it is.
+                MenuAction::QuickWorkspace if project && self.folders.len() > 1 => {
+                    Some(MenuAction::WorkspaceFolders)
+                }
+                action => Some(action.clone()),
             })
-            .collect();
-        let base = |path: &orchbee_workbench_protocol::WorkbenchDirectoryPath| {
-            path.as_str()
-                .trim_end_matches(['/', '\\'])
-                .rsplit(['/', '\\'])
-                .next()
-                .filter(|name| !name.is_empty())
-                .unwrap_or(path.as_str())
-                .to_owned()
+            .collect()
+    }
+
+    /// The branches that exist already, then what else there is to say of them.
+    fn branch_rows(&self) -> Vec<MenuAction> {
+        let Some(survey) = self.discovery.and_then(Discovery::listed) else {
+            return vec![MenuAction::BranchesNote(
+                match self.discovery.and_then(Discovery::shown) {
+                    Some(Answer::Failed) => BranchesNote::Unavailable,
+                    Some(Answer::NotGit) => BranchesNote::NotGit,
+                    None if !self.sourced => BranchesNote::NotGit,
+                    Some(Answer::Found(_)) | None => BranchesNote::Reading,
+                },
+            )];
         };
-        let mut labels = Vec::new();
-        for folder in &folders {
-            let name = base(&folder.path);
-            // A folder name shared on one machine is ambiguous, so those rows show their whole
-            // path; on different machines the rows' machine marks tell them apart.
-            let label = if folders
-                .iter()
-                .filter(|other| {
-                    other.machine == folder.machine && base(&other.path).eq_ignore_ascii_case(&name)
-                })
-                .count()
-                > 1
-            {
-                folder.path.as_str().to_owned()
-            } else {
-                name
-            };
-            labels.push((MenuAction::WorkspaceInFolder((*folder).clone()), label));
-        }
-        let entries = episode
-            .and_then(Discovery::recognized)
-            .map_or(&[][..], |ready| &ready.discovery.entries[..]);
-        for action in actions {
-            let MenuAction::OpenWorktreeAt(path) = action else {
-                continue;
-            };
-            let branch = entries.iter().find_map(|entry| {
-                let orchbee_workbench_protocol::WorktreeEntryText::Utf8(entry_path) =
-                    &entry.checkout.path
-                else {
-                    return None;
-                };
-                if entry_path != path.as_str() {
-                    return None;
-                }
-                match &entry.checkout.branch {
-                    Some(orchbee_workbench_protocol::WorktreeEntryText::Utf8(branch)) => Some(
-                        branch
-                            .strip_prefix("refs/heads/")
-                            .unwrap_or(branch)
-                            .to_owned(),
-                    ),
-                    _ => None,
-                }
-            });
-            labels.push((
-                action.clone(),
-                branch.unwrap_or_else(|| path.as_str().to_owned()),
-            ));
-        }
-        Self(labels)
-    }
-
-    pub(super) fn label(&self, action: &MenuAction) -> Option<String> {
-        self.0
-            .iter()
-            .find(|(candidate, _)| candidate == action)
-            .map(|(_, label)| label.clone())
+        let mut rows: Vec<_> = survey
+            .branches()
+            .into_iter()
+            .take(MAXIMUM_BRANCH_ROWS - 1)
+            .map(|branch| MenuAction::OpenBranch(Box::new(branch)))
+            .collect();
+        let note = if self.discovery.is_some_and(Discovery::searches) {
+            Some(BranchesNote::Reading)
+        } else if survey.more_branches() {
+            Some(BranchesNote::More)
+        } else {
+            rows.is_empty().then_some(BranchesNote::Empty)
+        };
+        rows.extend(note.map(MenuAction::BranchesNote));
+        rows
     }
 }
 
-/// The checkouts a Worktrees submenu opens: those no Workspace stands in, the addressed one's own
-/// included, since opening a checkout with a Workspace would only enter it.
-fn openable_checkouts(discovery: &SidebarDiscovery) -> Vec<MenuAction> {
-    discovery
-        .discovery
-        .entries
-        .iter()
-        .filter(|entry| {
-            !entry.checkout.bare && entry.workspaces.is_empty() && !discovery.own_checkout(entry)
-        })
-        .filter_map(|entry| {
-            let orchbee_workbench_protocol::WorktreeEntryText::Utf8(path) = &entry.checkout.path
-            else {
-                return None;
-            };
-            Some(MenuAction::OpenWorktreeAt(
-                orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(path).ok()?,
-            ))
-        })
-        .collect()
+/// What is known about `source`, and not about another Workspace.
+fn about<'a>(
+    discovery: Option<&'a Discovery>,
+    source: Option<&WorkbenchWorkspaceId>,
+) -> Option<&'a Discovery> {
+    discovery.filter(|discovery| Some(discovery.source().workspace_id()) == source)
 }
 
-/// The folders a Project's creation menu offers: its Workspaces' current directories, each on the
-/// machine of the Workspace that stands there.
-pub(super) fn creation_folders(
-    entry: &MenuTarget,
-    state: Option<&WorkbenchClientState>,
-) -> Vec<ProjectFolder> {
-    let (MenuTarget::WorkspaceCreation(project) | MenuTarget::Create(Some(project))) = entry else {
+fn folders(entry: &MenuTarget, state: Option<&WorkbenchClientState>) -> Vec<ProjectFolder> {
+    let (MenuTarget::Project(project)
+    | MenuTarget::Create(Some(project))
+    | MenuTarget::WorkspaceFolders(project)) = entry
+    else {
         return Vec::new();
     };
     state
@@ -203,118 +240,77 @@ pub(super) fn creation_folders(
         .unwrap_or_default()
 }
 
-pub(super) fn actions(
-    entry: &MenuTarget,
-    actions: Vec<MenuAction>,
-    episode: Option<&Discovery>,
-    folders: &[ProjectFolder],
-    visible: impl Fn(&MenuAction) -> bool,
-) -> Vec<MenuAction> {
-    let episode = episode.filter(|episode| belongs(entry, episode));
-    let ready = episode.and_then(Discovery::recognized);
-    let outside_git = !episode.is_some_and(Discovery::git_known);
-    // Worktrees ▸ and every row of its submenu are Git-only.
-    let worktrees = (!outside_git).then_some(MenuAction::WorkspaceWorktrees);
-    let actions = match entry {
-        // Close and Remove Worktree… is offered only for a checkout Git proved removable, and it
-        // comes last, so its late arrival leaves every row above it in place.
-        MenuTarget::Workspace(_) | MenuTarget::Project(_) => actions
-            .into_iter()
-            .filter(|action| match action {
-                MenuAction::WorkspaceWorktrees => !outside_git,
-                MenuAction::RemoveWorktree => {
-                    ready.is_some_and(|ready| Removal::capture(ready).is_some())
-                }
-                _ => true,
-            })
-            .collect(),
-        // New Worktree… leads; the checkouts follow once Git lists them.
-        MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_) if outside_git => {
-            Vec::new()
-        }
-        MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_) => {
-            let mut actions = vec![MenuAction::NewWorktree];
-            actions.extend(ready.map(openable_checkouts).unwrap_or_default());
-            actions
-        }
-        // A Project's New Workspace ▸ creates in its folders; its menu's Worktrees ▸ holds the
-        // checkouts. A `+` menu has no such neighbour, so it leads with Worktrees ▸ itself.
-        MenuTarget::WorkspaceCreation(_) | MenuTarget::Create(_) => {
-            let project = !matches!(entry, MenuTarget::Create(None));
-            let mut actions = vec![if project {
-                MenuAction::QuickWorkspace
-            } else {
-                MenuAction::NewWorkspace
-            }];
-            actions.push(MenuAction::WorkspaceAtDirectory);
-            if matches!(entry, MenuTarget::Create(_)) {
-                actions.extend(worktrees);
-            }
-            if project {
-                actions.extend(folders.iter().cloned().map(MenuAction::WorkspaceInFolder));
-            }
-            actions
-        }
-        _ => actions,
+/// What each folder row among `actions` is called: its folder's name, or its whole path where two
+/// folders on one machine share a name. On different machines the rows' machine marks tell them
+/// apart.
+pub(super) fn folder_names(actions: &[MenuAction]) -> Vec<(ProjectFolder, String)> {
+    let base = |path: &WorkbenchDirectoryPath| {
+        path.as_str()
+            .trim_end_matches(['/', '\\'])
+            .rsplit(['/', '\\'])
+            .next()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(path.as_str())
+            .to_owned()
     };
-    actions.into_iter().filter(visible).collect()
+    let folders: Vec<_> = actions
+        .iter()
+        .filter_map(|action| match action {
+            MenuAction::WorkspaceInFolder(folder) => Some((folder, base(&folder.path))),
+            _ => None,
+        })
+        .collect();
+    folders
+        .iter()
+        .map(|(folder, name)| {
+            let shared = folders
+                .iter()
+                .filter(|(other, known)| {
+                    other.machine == folder.machine && known.eq_ignore_ascii_case(name)
+                })
+                .count()
+                > 1;
+            let name = if shared {
+                folder.path.as_str()
+            } else {
+                name.as_str()
+            };
+            ((*folder).clone(), name.to_owned())
+        })
+        .collect()
 }
 
 pub(super) fn unavailable(
-    entry: &MenuTarget,
-    episode: Option<&Discovery>,
+    intent: &Intent,
+    discovery: Option<&Discovery>,
     action: &MenuAction,
-) -> Option<crate::action_menu::MenuUnavailable> {
-    use crate::action_menu::MenuUnavailable;
-    // A Workspace in a linked worktree stays with its repository; every row of its list says so,
-    // and so does its Change machine row. Without Git's answer yet they stay choosable, and the
-    // change itself refuses a worktree.
-    let worktree_stays = |entry: &MenuTarget| {
-        episode
-            .filter(|episode| belongs(entry, episode))
+) -> Option<MenuUnavailable> {
+    let discovery = about(discovery, intent.work());
+    match (intent.entry(), action) {
+        (_, MenuAction::BranchesNote(_)) => Some(MenuUnavailable::NothingListed),
+        // The global menu keeps its rows while it is open, and lists the two about branches once a
+        // repository is known to be there.
+        (MenuTarget::Global, MenuAction::NewWorktree | MenuAction::OpenWorktree) => {
+            (!discovery.is_some_and(Discovery::git_known)).then_some(MenuUnavailable::OutsideGit)
+        }
+        // A Workspace in a worktree of its own stays with its repository; every row of its list
+        // says so, and so does its Change machine row. Before Git answers they stay choosable, and
+        // the change itself refuses a worktree.
+        (MenuTarget::Machines(_), MenuAction::MoveToMachine(_))
+        | (MenuTarget::Workspace(_), MenuAction::ChangeMachine) => discovery
             .and_then(Discovery::recognized)
-            .is_some_and(|ready| Removal::capture(ready).is_some())
-            .then_some(MenuUnavailable::WorktreeStays)
-    };
-    if matches!(action, MenuAction::MoveToMachine(_)) {
-        return worktree_stays(entry);
+            .and_then(Removal::capture)
+            .map(|_| MenuUnavailable::WorktreeStays),
+        _ => None,
     }
-    if *action == MenuAction::ChangeMachine && matches!(entry, MenuTarget::Workspace(_)) {
-        return worktree_stays(entry);
-    }
-    // Worktrees ▸ and New Worktree… wait for the addressed source's Git discovery. A checkout or
-    // removal row exists only by an earlier answer, so one chosen while the Workspace leaves it, or
-    // Git no longer answers, must not wait out the menu's deadline.
-    let submenu = matches!(
-        entry,
-        MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
-    );
-    let waits = match action {
-        MenuAction::WorkspaceWorktrees => matches!(
-            entry,
-            MenuTarget::Workspace(_) | MenuTarget::Project(_) | MenuTarget::Create(_)
-        ),
-        MenuAction::NewWorktree | MenuAction::OpenWorktreeAt(_) => submenu,
-        MenuAction::RemoveWorktree => matches!(entry, MenuTarget::Workspace(_)),
+}
+
+/// Whether `action` opens or removes worktrees, which one operation does at a time.
+pub(super) fn worktree_row(action: &MenuAction) -> bool {
+    match action {
+        MenuAction::NewWorktree | MenuAction::AddRepository | MenuAction::RemoveWorktree => true,
+        MenuAction::OpenBranch(branch) => !matches!(branch.opens, Opens::Workspace(_)),
         _ => false,
-    };
-    if !waits {
-        return None;
-    }
-    let Some(episode) = episode.filter(|episode| belongs(entry, episode)) else {
-        return Some(MenuUnavailable::WorktreeUnavailable);
-    };
-    match episode.shown() {
-        DiscoveryState::Ready(_) => None,
-        // Git facts prove Worktrees ▸ and New Worktree…; the other rows depend on the checkout
-        // list.
-        DiscoveryState::Waiting | DiscoveryState::Querying => (!matches!(
-            action,
-            MenuAction::NewWorktree | MenuAction::WorkspaceWorktrees
-        ) || !episode.known_git())
-        .then_some(MenuUnavailable::WorktreeChecking),
-        DiscoveryState::NotGit => Some(MenuUnavailable::NotGitRepository),
-        DiscoveryState::Absent => Some(MenuUnavailable::WorktreeUnavailable),
     }
 }
 
@@ -351,66 +347,43 @@ pub(super) fn project_choices(
     Some((projects, actions))
 }
 
+/// Whether two rows stand for the same branch, which a newer answer may open in another way.
+fn same_branch(one: &MenuAction, other: &MenuAction) -> bool {
+    matches!((one, other), (MenuAction::OpenBranch(one), MenuAction::OpenBranch(other))
+        if one.name() == other.name())
+}
+
 impl WorkbenchClientUi {
-    /// The shell reports where the sidebar row of the menu about to open stands, while that row
-    /// shows a branch for it. The menu's New Worktree… then starts enabled instead of waiting.
-    pub fn observe_sidebar_git(
-        &mut self,
-        directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
-    ) {
+    /// The Workspace that the work of the menu about to open starts from, whose sidebar row then
+    /// says what it shows of Git there.
+    pub fn menu_work_source(&self, entry: &MenuTarget) -> Option<WorkbenchWorkspaceId> {
+        source(entry, self.state.as_ref()?)
+    }
+
+    /// The shell reports where the Workspace that the menu about to open starts from stands, while
+    /// its sidebar row shows a branch or repositories there. The rows about branches then stand
+    /// from the menu's first frame.
+    pub fn observe_sidebar_git(&mut self, directory: Option<WorkbenchDirectoryPath>) {
         self.menus.observe_sidebar_git(directory);
     }
 
-    pub(super) fn prepare_sidebar_worktrees(&mut self) {
-        let Some(intent) = self.menus.intent() else {
-            return;
-        };
-        let Some(state) = self.state.as_ref() else {
-            return;
-        };
-        let Some(target) = target(intent.entry(), intent.target(), state) else {
-            return;
-        };
-        if self.menus.discovery().is_some_and(|episode| {
-            episode.source().target == target
-                && episode
-                    .source()
-                    .unchanged(state.cache().canonical_snapshot())
-                && match episode.state() {
-                    // Git's own answer for an unchanged source holds until the source changes.
-                    DiscoveryState::Ready(_) | DiscoveryState::NotGit => true,
-                    // A failure is no answer, so the next opening of the menu asks Git again.
-                    DiscoveryState::Absent => false,
-                    // A query still in flight is awaited until its own deadline.
-                    DiscoveryState::Waiting | DiscoveryState::Querying => {
-                        self.clock.now() < episode.deadline()
-                    }
-                }
-        }) {
-            return;
-        }
-        let Some(source) =
-            AddressedWorktreeSource::capture(state.cache().canonical_snapshot(), &target)
-        else {
-            self.menus.clear_discovery();
-            return;
-        };
-        if !self.menus.begin_discovery(source, || self.clock.now()) {
-            return;
-        }
-        // Opening must publish the pending reason before its first paint or input snapshot.
-        // Otherwise the first input revises availability and invalidates its own menu proof.
-        self.recompose_sidebar_menu();
+    /// This computer's home folder, where a Workspace starts that has no other to start from.
+    pub(super) fn home_folder(&self) -> Option<WorkbenchDirectoryPath> {
+        home_folder(&self.host.home_environment)
     }
 
     pub(super) fn sidebar_worktree_source_current(&self) -> bool {
-        self.menus.discovery().is_none_or(|episode| {
-            self.state
-                .as_ref()
-                .is_some_and(|state| episode.source().current(state.cache().canonical_snapshot()))
+        self.menus.discovery().is_none_or(|discovery| {
+            self.state.as_ref().is_some_and(|state| {
+                discovery
+                    .source()
+                    .current(state.cache().canonical_snapshot())
+            })
         })
     }
 
+    /// Follows what an open menu knows of its Workspace's reach: where the first terminal stands,
+    /// how long the menu waits, and what is typed into a list of branches. The survey reader asks.
     pub(in crate::workbench_client::ui) fn drive_sidebar_worktrees(&mut self) -> bool {
         if !self.action_menu_active() || self.menus.discovery().is_none() {
             return false;
@@ -419,66 +392,60 @@ impl WorkbenchClientUi {
             self.fail_action_menu();
             return true;
         }
-        // The first terminal moved under the open menu: ask Git about where it stands now.
-        if self.menus.discovery().is_some_and(|episode| {
-            self.state.as_ref().is_some_and(|state| {
-                !episode
-                    .source()
-                    .unchanged(state.cache().canonical_snapshot())
-            })
-        }) {
-            self.prepare_sidebar_worktrees();
+        let now = self.clock.now();
+        let moved =
+            self.menus
+                .discovery()
+                .zip(self.state.as_ref())
+                .is_some_and(|(discovery, state)| {
+                    !discovery
+                        .source()
+                        .unchanged(state.cache().canonical_snapshot())
+                });
+        if moved {
+            let asks = self
+                .menus
+                .intent()
+                .and_then(|intent| Some((intent.entry().clone(), intent.work()?.clone())));
+            if let (Some((entry, work)), Some(state)) = (asks, self.state.as_ref()) {
+                discover(&mut self.menus, &entry, &work, state, now);
+            } else {
+                // A submenu that starts no work waits for nothing.
+                self.menus.clear_discovery();
+            }
+            self.recompose_sidebar_menu();
             return true;
         }
-        if self.menus.expire_discovery(self.clock.now()) {
-            return self.recompose_sidebar_menu();
-        }
-        let Some((id, source, deadline)) = self
-            .menus
-            .discovery()
-            .filter(|episode| matches!(episode.state(), DiscoveryState::Waiting))
-            .map(|episode| (episode.id(), episode.source().clone(), episode.deadline()))
-        else {
-            return false;
-        };
-        if self.issue_worktree_before(
-            Action::SidebarQuery {
-                episode: id,
-                source: Box::new(source),
-            },
-            deadline,
-        ) {
-            self.menus.mark_discovery_querying();
-        }
-        false
+        let expired = self.menus.expire_discovery(now);
+        let followed = self.menus.follow_branches(now);
+        (expired || followed) && self.recompose_sidebar_menu()
     }
 
-    pub(in crate::workbench_client::ui) fn settle_sidebar_worktrees(
+    /// Gives an open menu what was found in reach of `source`, which later menus remember.
+    pub(in crate::workbench_client::ui) fn settle_sidebar_survey(
         &mut self,
-        id: u64,
-        result: Result<Box<SidebarDiscovery>, WorktreeNotice>,
-    ) {
-        let state = self.state.as_ref();
-        let answer = match result {
-            Ok(found) => Answer::Found(found),
+        source: &AddressedWorktreeSource,
+        found: &Result<Survey, WorktreeNotice>,
+    ) -> bool {
+        let answer = match found {
+            Ok(survey) => Answer::Found(Box::new(survey.clone())),
             Err(WorktreeNotice::NotRepository) => Answer::NotGit,
             Err(_) => Answer::Failed,
         };
-        if self.menus.settle_discovery(
-            id,
-            answer,
-            || self.clock.now(),
-            |discovery| {
-                state.is_some_and(|state| discovery.valid(state.cache().canonical_snapshot()))
-            },
-            |source| {
-                state.is_some_and(|state| source.unchanged(state.cache().canonical_snapshot()))
-            },
-        ) {
-            self.recompose_sidebar_menu();
-        }
+        self.menus.settle_discovery(source, answer) && self.recompose_sidebar_menu()
     }
 
+    /// Gives an open list of branches those whose names hold `text`.
+    pub(in crate::workbench_client::ui) fn settle_typed_branches(
+        &mut self,
+        source: &AddressedWorktreeSource,
+        text: &WorktreeReference,
+        found: Result<Survey, WorktreeNotice>,
+    ) -> bool {
+        self.menus.settle_typed(source, text, found.ok()) && self.recompose_sidebar_menu()
+    }
+
+    /// Brings the rows of the open menu to what is known now. Reports whether it needs a new draw.
     fn recompose_sidebar_menu(&mut self) -> bool {
         let Some(intent) = self
             .menus
@@ -489,115 +456,74 @@ impl WorkbenchClientUi {
         };
         // The facts the menu opened with, read again, so no row leaves because Git answered.
         let facts = self.row_facts(intent.entry(), intent.target());
+        let home = self.home_folder().is_some();
         let state = self.state.as_ref();
         let (menu, intent, discovery) = self.menus.menu_with_facts();
-        let Some(intent) = intent else {
+        let (Some(intent), Some(view)) = (intent, menu.view()) else {
             return false;
         };
-        // A Change machine list keeps its rows and their names; Git's answer only says whether a
-        // worktree disables them.
-        if matches!(intent.entry(), MenuTarget::Machines(_)) {
-            return menu.refresh_availability(|action| {
-                visible_unavailable(intent_availability(intent, state, discovery, action, facts))
-            });
-        }
-        if !matches!(
-            intent.entry(),
-            MenuTarget::Workspace(_)
-                | MenuTarget::WorkspaceWorktrees(_)
-                | MenuTarget::CreationWorktrees(_)
-                | MenuTarget::Project(_)
-                | MenuTarget::Create(_)
-                | MenuTarget::WorkspaceCreation(_)
-        ) {
-            return false;
-        }
-        let Some(view) = menu.view() else {
-            return false;
-        };
-        // Rebuild Workspace and Project rows from their vocabulary: discovery may add back
-        // Worktrees ▸ after a refusal omitted it. Availability still owns capability filtering.
-        // Start Agent ▸ was fixed when the menu opened and keeps its place.
         let base = match intent.entry() {
-            MenuTarget::Workspace(_) => view
-                .actions
-                .first()
-                .filter(|action| **action == MenuAction::WorkspaceAgents)
-                .into_iter()
-                .chain(crate::action_menu::WORKSPACE_ACTIONS)
-                .cloned()
-                .collect(),
-            MenuTarget::Project(_) => crate::action_menu::PROJECT_ACTIONS.to_vec(),
-            _ => view.actions.to_vec(),
+            // Start Agent ▸ was fixed when the menu opened and keeps its place.
+            MenuTarget::Workspace(_) => Some(
+                view.actions
+                    .first()
+                    .filter(|action| **action == MenuAction::WorkspaceAgents)
+                    .into_iter()
+                    .chain(WORKSPACE_ACTIONS)
+                    .cloned()
+                    .collect(),
+            ),
+            MenuTarget::Project(_)
+            | MenuTarget::Create(_)
+            | MenuTarget::WorkspaceBranches(_)
+            | MenuTarget::Branches(_) => Some(Vec::new()),
+            // Every other menu keeps its rows; what is known only says which of them can run.
+            _ => None,
         };
-        let folders = creation_folders(intent.entry(), state);
-        let actions = actions(intent.entry(), base, discovery, &folders, |action| {
-            !intent_availability(intent, state, discovery, action.clone(), facts).is_hidden()
-        });
-        let labels = ChoiceLabels::new(&actions, discovery);
-        if actions == view.actions {
-            menu.set_labels(|action| labels.label(&action));
-            return menu.refresh_availability(|action| {
-                visible_unavailable(intent_availability(intent, state, discovery, action, facts))
-            });
+        let mut changed = false;
+        if let Some(base) = base {
+            let rows: Vec<_> = Work::of(intent.entry(), intent.work(), state, discovery, home)
+                .rows(intent.entry(), base)
+                .into_iter()
+                .filter(|action| {
+                    !intent_availability(intent, state, discovery, action.clone(), facts)
+                        .is_hidden()
+                })
+                .collect();
+            changed = rows != view.actions;
+            menu.set_actions(rows, same_branch);
         }
-        if actions.is_empty() {
-            self.fail_action_menu();
+        if !menu.active() {
+            self.menus.end();
+            self.note_action_menu_unavailable();
             return true;
         }
-        let (entry, title, anchor, hidden, query) = (
-            intent.entry().clone(),
-            view.title.to_owned(),
-            view.anchor,
-            view.candidate_hidden,
-            view.query.map(str::to_owned),
-        );
-        let selected = menu.selected_action();
-        menu.cancel();
-        if !menu.open_for(entry, title, actions, anchor) {
-            self.fail_action_menu();
-            return true;
-        }
-        // A search typed into a Worktrees submenu goes on over the rows Git's answer brings, also
-        // where they are few enough to open without one.
-        if query.is_some() {
-            menu.add_query();
-        }
-        menu.set_query(query.as_deref());
-        menu.set_labels(|action| labels.label(&action));
-        if hidden {
-            menu.hide_candidate();
-        } else if let Some(selected) = selected {
-            menu.select_action(selected);
-        }
-        menu.refresh_availability(|action| {
+        let refreshed = menu.refresh_availability(|action| {
             visible_unavailable(intent_availability(intent, state, discovery, action, facts))
         });
-        true
+        changed | refreshed
     }
 
-    pub(super) fn open_sidebar_worktree(
+    /// Runs `action`, a row about worktrees, from `work`, the Workspace its menu starts from, on
+    /// `found`, what the row stood on. Reports whether anything opened.
+    pub(super) fn run_worktree_row(
         &mut self,
-        discovery: SidebarDiscovery,
-        checkout: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+        work: &WorkbenchWorkspaceId,
+        action: &MenuAction,
+        found: Option<Survey>,
     ) -> bool {
         if self.modal_owns_input() || self.retirement_failure.is_some() {
             return false;
         }
-        let Some(origin) = self
-            .state
-            .as_ref()
-            .and_then(WorkbenchClientState::worktree_origin)
-        else {
-            return false;
-        };
-        self.worktrees
-            .open_sidebar(origin, discovery, checkout.as_ref())
-    }
-
-    pub(super) fn remove_sidebar_worktree(&mut self, discovery: SidebarDiscovery) -> bool {
-        if self.modal_owns_input() || self.retirement_failure.is_some() {
-            return false;
+        if *action == MenuAction::NewWorktree
+            && self
+                .state
+                .as_ref()
+                .is_some_and(|state| state.active_workspace() == Some(work))
+        {
+            // The focused Panel says where the work starts, and a refusal why, as for the key.
+            let _disposition = self.request_worktree(None, found.map(Box::new));
+            return true;
         }
         let Some(origin) = self
             .state
@@ -606,7 +532,84 @@ impl WorkbenchClientUi {
         else {
             return false;
         };
-        self.worktrees
-            .remove_sidebar(origin, discovery, self.clock.now())
+        let snapshot = origin.cache.canonical_snapshot();
+        let Some(addressed) = AddressedWorktreeSource::capture(snapshot, work) else {
+            return false;
+        };
+        let survey = found.map(|survey| survey.readdressed(&addressed));
+        let now = self.clock.now();
+        match (action, survey) {
+            (MenuAction::NewWorktree, survey) => {
+                self.worktrees.open_new_branch(snapshot, addressed, survey)
+            }
+            (MenuAction::AddRepository, Some(survey)) => {
+                self.worktrees.open_addition(snapshot, survey)
+            }
+            (MenuAction::RemoveWorktree, Some(survey)) => {
+                self.worktrees.ask_removal(snapshot, &survey, now)
+            }
+            (MenuAction::OpenBranch(branch), Some(survey)) => {
+                self.open_branch(origin, &survey, branch)
+            }
+            _ => false,
+        }
+    }
+
+    /// What a row that makes a Workspace at once, or asks for its folder, hands over: the Project
+    /// that the Workspace joins and where it starts.
+    pub(super) fn workspace_request(
+        &self,
+        intent: &Intent,
+        action: &MenuAction,
+    ) -> Option<QuickWorkspaceRequest> {
+        let state = self.state.as_ref()?;
+        let project = match intent.target() {
+            Target::Project { project, .. } => Some(project.as_ref()),
+            Target::Workspace {
+                source: MenuContextSource::Workspace { workspace, .. },
+                ..
+            } => workspace.project_id.as_ref().and_then(|id| {
+                let mut projects = state.cache().projects().iter();
+                projects.find(|project| project.project_id == *id)
+            }),
+            _ => None,
+        };
+        let place = match action {
+            MenuAction::WorkspaceInFolder(folder) => Some(QuickPlace::Folder(folder.clone())),
+            MenuAction::WorkspaceAtHome => Some(QuickPlace::Folder(ProjectFolder {
+                path: self.home_folder()?,
+                machine: None,
+            })),
+            // Beside the Workspace the person is in, the focused Panel says where.
+            _ => intent
+                .work()
+                .filter(|work| state.active_workspace() != Some(work))
+                .cloned()
+                .map(QuickPlace::Beside),
+        };
+        QuickWorkspaceRequest::capture(state, project, place, intent.stage().deadline()?)
+    }
+
+    /// Goes to `workspace`, as its sidebar row does; the one the person is in stays.
+    pub(in crate::workbench_client::ui) fn enter_workspace(
+        &mut self,
+        workspace: &WorkbenchWorkspaceId,
+    ) -> bool {
+        let Some(state) = self.state.as_ref() else {
+            return false;
+        };
+        if state.active_workspace() == Some(workspace) {
+            return true;
+        }
+        let position = state.display_navigation().iter().position(|entry| {
+            matches!(&entry.location, ClientContextLocation::Workspace { workspace_id, .. }
+                if workspace_id == workspace)
+        });
+        position.is_some_and(|position| self.select_context_at_generation(position).is_some())
+    }
+
+    /// Whether this host can make and open worktrees at all.
+    pub(super) fn makes_worktrees(&self) -> bool {
+        self.capabilities.supports(Capability::Worktrees)
     }
 }

@@ -46,6 +46,7 @@ mod viewer;
 mod worker_handoff;
 mod worktree_job;
 mod worktree_mutation;
+mod worktree_survey;
 
 pub const FRAME_MAGIC: [u8; 4] = *b"OBCN";
 const FRAME_HEADER_BYTES: usize = 8;

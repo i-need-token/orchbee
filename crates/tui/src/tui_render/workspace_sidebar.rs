@@ -155,6 +155,8 @@ struct Context<'a> {
     /// The Git facts the row shows, which a held row keeps until those of its new directory are
     /// known.
     git: Option<&'a crate::machine_spaces::Git>,
+    /// The repositories whose worktrees the Workspace's folder holds, in place of the branch.
+    repositories: Option<String>,
     /// The folder `location` names when no branch is observed: that of the first terminal's current
     /// directory, else of the Workspace's own directory, never the whole path.
     folder: Option<String>,
@@ -187,6 +189,10 @@ impl<'a> Context<'a> {
             unnamed: locale.unnamed_workspace(),
             name: view.machines.workspace_name(row),
             git: view.machines.workspace_git(row),
+            repositories: view
+                .machines
+                .workspace_git(row)
+                .and_then(|git| git.repositories_line(view.machines.workspace_name(row))),
             folder: view
                 .machines
                 .workspace_directory(row)
@@ -198,8 +204,11 @@ impl<'a> Context<'a> {
     const fn git(&self) -> Option<&'a crate::machine_spaces::Git> {
         self.git
     }
-    fn branch(&self) -> Option<&'a str> {
-        self.git()?.branch.as_deref()
+    /// The branch, or what stands for it where the Workspace has worktrees of several repositories.
+    fn branch(&self) -> Option<&str> {
+        self.repositories
+            .as_deref()
+            .or(self.git()?.branch.as_deref())
     }
     /// Whether the Workspace's machine is disconnected, which leaves its changes unknown.
     fn disconnected(&self) -> bool {

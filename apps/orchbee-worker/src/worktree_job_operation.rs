@@ -5,9 +5,9 @@
 use std::{num::NonZeroU64, path::Path};
 
 use orchbee_capability_node_protocol::{
-    WorktreeJobAction, WorktreeJobCancelOutcome, WorktreeJobOutcome, WorktreeJobPollOutcome,
-    WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage, WorktreeJobStartOutcome,
-    WorktreeLineChanges,
+    OperationId, WorktreeJobAction, WorktreeJobCancelOutcome, WorktreeJobOutcome,
+    WorktreeJobPollOutcome, WorktreeJobRequest, WorktreeJobResult, WorktreeJobStage,
+    WorktreeJobStartOutcome, WorktreeLineChanges,
 };
 use orchbee_local_worker_protocol::WorkerId;
 
@@ -95,15 +95,35 @@ pub(crate) fn execute(
             };
             (job_id, WorktreeJobOutcome::Start(outcome))
         }
-        WorktreeJobAction::Poll { job_id } => {
-            let job_id = JobId(job_id.as_bytes());
+        WorktreeJobAction::StartFolderStatus {
+            folder,
+            directory,
+            counted,
+        } => {
+            let job_id = JobId(request.operation_id.as_bytes());
             let outcome = if fenced {
-                WorktreeJobOutcome::Poll(WorktreeJobPollOutcome::RejectedFencing)
+                WorktreeJobStartOutcome::RejectedFencing
             } else {
-                WorktreeJobOutcome::Poll(map_poll(slot.poll(job_id)))
+                match (directory_path(&folder), directory_path(&directory)) {
+                    (Some(folder), Some(directory)) => {
+                        map_start(slot.start_folder_status(job_id, folder, directory, counted))
+                    }
+                    _ => WorktreeJobStartOutcome::InvalidDirectory,
+                }
             };
-            (job_id, outcome)
+            (job_id, WorktreeJobOutcome::Start(outcome))
         }
+        WorktreeJobAction::StartSurvey(scope) => {
+            let job_id = JobId(request.operation_id.as_bytes());
+            let outcome = if fenced {
+                WorktreeJobStartOutcome::RejectedFencing
+            } else {
+                map_start(slot.start_survey(job_id, scope))
+            };
+            (job_id, WorktreeJobOutcome::Start(outcome))
+        }
+        WorktreeJobAction::Poll { job_id } => poll(slot, fenced, job_id, 0),
+        WorktreeJobAction::PollPart { job_id, offset } => poll(slot, fenced, job_id, offset),
         WorktreeJobAction::Cancel { job_id } => {
             let job_id = JobId(job_id.as_bytes());
             let outcome = if fenced {
@@ -116,10 +136,25 @@ pub(crate) fn execute(
     };
     WorktreeJobResult {
         operation_id: request.operation_id,
-        job_id: orchbee_capability_node_protocol::OperationId::from_bytes(job_id.0)
-            .expect("job identities are nonzero"),
+        job_id: OperationId::from_bytes(job_id.0).expect("job identities are nonzero"),
         outcome,
     }
+}
+
+/// Answers a poll, of a survey with the part that begins at `offset`.
+fn poll(
+    slot: &WorktreeDiscoverySlot,
+    fenced: bool,
+    job_id: OperationId,
+    offset: u32,
+) -> (JobId, WorktreeJobOutcome) {
+    let job_id = JobId(job_id.as_bytes());
+    let outcome = if fenced {
+        WorktreeJobPollOutcome::RejectedFencing
+    } else {
+        map_poll(slot.poll(job_id), offset)
+    };
+    (job_id, WorktreeJobOutcome::Poll(outcome))
 }
 
 fn map_start(outcome: StartOutcome) -> WorktreeJobStartOutcome {
@@ -132,12 +167,12 @@ fn map_start(outcome: StartOutcome) -> WorktreeJobStartOutcome {
     }
 }
 
-fn map_poll(outcome: PollOutcome) -> WorktreeJobPollOutcome {
+fn map_poll(outcome: PollOutcome, offset: u32) -> WorktreeJobPollOutcome {
     match outcome {
         PollOutcome::Pending => WorktreeJobPollOutcome::Pending,
         PollOutcome::PhysicalUnknown => WorktreeJobPollOutcome::PhysicalUnknown,
         PollOutcome::Unknown => WorktreeJobPollOutcome::Unknown,
-        PollOutcome::Completed(job) => map_job(job),
+        PollOutcome::Completed(job) => map_job(job, offset),
     }
 }
 
@@ -158,7 +193,7 @@ fn map_stage(stage: Stage) -> WorktreeJobStage {
     }
 }
 
-fn map_job(outcome: JobOutcome) -> WorktreeJobPollOutcome {
+fn map_job(outcome: JobOutcome, offset: u32) -> WorktreeJobPollOutcome {
     match outcome {
         JobOutcome::StatusCompleted { status, stderr } => {
             WorktreeJobPollOutcome::status_completed(status, stderr)
@@ -180,6 +215,11 @@ fn map_job(outcome: JobOutcome) -> WorktreeJobPollOutcome {
         JobOutcome::RemovalFactsCompleted(facts) => {
             WorktreeJobPollOutcome::RemovalFactsCompleted(facts)
         }
+        JobOutcome::FolderStatusCompleted(members) => {
+            WorktreeJobPollOutcome::folder_status_completed(members)
+                .unwrap_or(WorktreeJobPollOutcome::TooLarge { stage: None })
+        }
+        JobOutcome::SurveyCompleted(survey) => WorktreeJobPollOutcome::survey_part(&survey, offset),
         JobOutcome::SourceCompleted {
             common_dir,
             source_checkout,

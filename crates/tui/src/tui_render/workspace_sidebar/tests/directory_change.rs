@@ -15,6 +15,7 @@ fn on_main() -> Option<Git> {
         branch: Some("main".into()),
         divergence: None,
         changes: None,
+        repositories: Vec::new(),
     })
 }
 fn no_repository() -> Option<Git> {
@@ -22,6 +23,7 @@ fn no_repository() -> Option<Git> {
         branch: None,
         divergence: None,
         changes: None,
+        repositories: Vec::new(),
     })
 }
 fn main_with_changes() -> Option<Git> {
@@ -32,6 +34,7 @@ fn main_with_changes() -> Option<Git> {
             added: 18,
             removed: 0,
         }),
+        repositories: Vec::new(),
     })
 }
 

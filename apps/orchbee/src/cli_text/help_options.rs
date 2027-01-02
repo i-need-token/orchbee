@@ -20,6 +20,31 @@ impl super::CliText {
         flag: &str,
     ) -> (&'static str, &'static str) {
         let (value, english, chinese) = match (path, flag) {
+            (CommandPath::WorktreeCreate, "--branch") => (
+                "<name>",
+                "New or existing branch; one that only a remote has is taken from there. Default: worktree/<operation-id>.",
+                "新分支或已有分支；只有远端才有的分支会从远端取来。默认 worktree/<操作标识>。",
+            ),
+            (CommandPath::WorktreeOpen, "--branch") => (
+                "<name>",
+                "Branch that a checkout already has; worktree create opens any other.",
+                "已在某个检出目录中检出的分支；其他分支用 worktree create 打开。",
+            ),
+            (CommandPath::WorktreeCreate, "--path") => (
+                "<path>",
+                "Folder of the new worktree; with --repository, the folder that holds them all.",
+                "新 worktree 的文件夹；配合 --repository 时，是容纳所有 worktree 的文件夹。",
+            ),
+            (CommandPath::WorktreeRemove, "--path") => (
+                "<path>",
+                "Folder of a worktree that no workspace has, or the folder that holds several.",
+                "没有工作区的 worktree 的文件夹，或容纳多个这样的 worktree 的文件夹。",
+            ),
+            (CommandPath::RepositoryList, "--match") => (
+                "<text>",
+                "Only branches whose name holds this text, also older ones.",
+                "只列出名字包含此文本的分支，包括较旧的。",
+            ),
             (CommandPath::AgentStart, "--new-tab") => (
                 "",
                 "Start in a new Tab of the reference Panel's Workspace; the default place.",
@@ -196,7 +221,7 @@ impl super::CliText {
             (CommandPath::OperationResume, "--timeout") => (
                 "<ms>",
                 "Deadline: 1..3600000 ms; default: 120000 for a Project, 1800000 for a Worktree.",
-                "时限：1..3600000 毫秒；项目默认 120000，工作树默认 1800000。",
+                "时限：1..3600000 毫秒；项目默认 120000，worktree 默认 1800000。",
             ),
             (
                 CommandPath::CommandInvoke
@@ -571,8 +596,8 @@ impl super::CliText {
                 ),
                 "--base" => (
                     "<ref>",
-                    "Git starting reference; default: the configured base, else HEAD.",
-                    "Git 起始引用；默认使用配置的起点，未配置时为 HEAD。",
+                    "What a new branch starts at, in each --repository that names none; default: the configured base, else HEAD.",
+                    "新分支的起点，用于每个没有另写起点的 --repository；默认使用配置的起点，未配置时为 HEAD。",
                 ),
                 "--body" => ("<text>", "Notification body text.", "通知正文。"),
                 "--branch" => ("<name>", "Git branch name.", "Git 分支名称。"),
@@ -618,8 +643,8 @@ impl super::CliText {
                 ),
                 "--delete-branch" => (
                     "",
-                    "Also delete the checkout's local branch; one with unmerged commits needs --force.",
-                    "同时删除检出目录的本地分支；分支有未合入的提交时需要 --force。",
+                    "Also delete each checkout's local branch; one with unmerged commits needs --force.",
+                    "同时删除各检出目录的本地分支；分支有未合入的提交时需要 --force。",
                 ),
                 "--delete-data" => (
                     "",
@@ -779,6 +804,11 @@ impl super::CliText {
                     "Zero-based insertion position.",
                     "从零开始的插入位置。",
                 ),
+                "--into-workspace" => (
+                    "<target>",
+                    "Workspace with a worktree that takes the repositories beside it, on its branch.",
+                    "已有 worktree 的工作区；这些仓库的 worktree 会放在它旁边，使用同一分支。",
+                ),
                 "--into-tab" => (
                     "<target>",
                     "Destination tab for the moved panel.",
@@ -905,6 +935,11 @@ impl super::CliText {
                     "Explicitly retry an eligible retained attempt.",
                     "显式重试符合条件的保留尝试。",
                 ),
+                "--repository" => (
+                    "<name|path>[:<base>]",
+                    "Repository to make the branch in: its name in repository list or a folder in it, and what its branch starts at; repeatable.",
+                    "要创建该分支的仓库：repository list 中的名字或其中的文件夹，后面可写分支的起点；可重复。",
+                ),
                 "--rows" => (
                     "<n>",
                     "Terminal height or requested history row count.",
@@ -1019,7 +1054,7 @@ impl super::CliText {
                 "--worktrees" => (
                     "",
                     "Add each workspace's live Git worktree observation.",
-                    "附加每个工作区的实时 Git 工作树观察结果。",
+                    "附加每个工作区的实时 Git worktree 观察结果。",
                 ),
                 "--yes" => (
                     "",

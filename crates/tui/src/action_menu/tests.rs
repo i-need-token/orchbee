@@ -729,8 +729,8 @@ fn menu_binding_projection_requires_the_same_typed_target_semantics() {
     );
     assert_eq!(menu_binding_action(&tab, MenuAction::RenameTab), None);
     assert_eq!(
-        menu_binding_action(&MenuTarget::Create(None), MenuAction::NewWorkspace),
-        Some(PrefixAction::Client(ClientAction::RequestWorkspaceCreate))
+        menu_binding_action(&MenuTarget::Create(None), MenuAction::QuickWorkspace),
+        Some(PrefixAction::Client(ClientAction::RequestQuickWorkspace))
     );
     assert_eq!(
         menu_binding_action(&MenuTarget::Create(None), MenuAction::Settings),

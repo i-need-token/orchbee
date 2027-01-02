@@ -74,6 +74,7 @@
 				{ "name": "worktree-branch-removal", "addedIn": "0.1.0-beta.33" },
 				{ "name": "worktree-progress", "addedIn": "0.1.0-beta.35" },
 				{ "name": "worktree-repositories", "addedIn": "next" },
+				{ "name": "worktree-sets", "addedIn": "next" },
 				{ "name": "worktrees-path", "addedIn": "0.1.0-beta.32" }
 			],
 			"fingerprintInputs": [
@@ -849,6 +850,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-worktree-removal-facts-conformance-v1.json",
 			"sha256": "e5928f73930aca105349ec4542d1828431d2ffc4c801b2e0b0aaedc47b2cfbe9"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-worktree-sets-conformance-v1.json"
 		}
 	]
 }

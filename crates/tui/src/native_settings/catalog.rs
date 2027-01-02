@@ -102,7 +102,7 @@ impl Category {
             Self::Appearance => words("Appearance", "外观"),
             Self::Themes => words("Themes", "主题"),
             Self::Terminal => words("Terminal", "终端"),
-            Self::Worktrees => words("Worktrees", "工作树"),
+            Self::Worktrees => words("Worktrees", "Worktree"),
             Self::Notifications => words("Notifications", "通知"),
             Self::Keyboard => words("Keyboard", "快捷键"),
             Self::Agents => words("Agents", "Agent"),
@@ -124,6 +124,14 @@ impl Category {
     /// Search finds settings, so it skips Machines.
     pub(super) const fn searched(self) -> bool {
         !matches!(self, Self::Machines)
+    }
+
+    /// A word that people look its settings up by and its copy does not use.
+    const fn also_called(self) -> Option<&'static str> {
+        match self {
+            Self::Worktrees => Some("工作树"),
+            _ => None,
+        }
     }
 }
 
@@ -574,8 +582,8 @@ pub(crate) fn shown_name(row: Row, locale: Locale) -> &'static str {
 }
 
 /// The texts besides its name that find `row` of `group` in `category`, in both languages and
-/// each once: its description, its group's heading and its category's name. `shown` is the one
-/// its line shows, which matches as that line instead.
+/// each once: its description, its group's heading and what its category is called. `shown` is the
+/// one its line shows, which matches as that line instead.
 pub(super) fn found_by(
     row: Row,
     category: Category,
@@ -595,6 +603,7 @@ pub(super) fn found_by(
             }
         }
     }
+    texts.extend(category.also_called());
     texts
 }
 

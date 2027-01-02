@@ -153,6 +153,7 @@ fn progress() -> WorktreeProgress {
         workspace: WorktreeWorkspaceDisposition::Unassociated {},
         git_effect: WorktreeGitEffect::None,
         files: None,
+        repository: None,
         restoration: None,
     }
 }
@@ -187,6 +188,7 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             branch: Some(WorktreeReference::parse("topic/一").unwrap()),
             base: None,
             path: None,
+            repositories: Vec::new(),
             label: None,
             geometry,
             trust_repository: true,
@@ -199,6 +201,7 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             branch: None,
             base: None,
             path: None,
+            repositories: Vec::new(),
             label: None,
             geometry,
             trust_repository: false,
@@ -231,6 +234,7 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             force: true,
             trust_repository: false,
             delete_branch: None,
+            members: Vec::new(),
             leave_confirmed: false,
         },
     ] {
@@ -272,6 +276,7 @@ fn create_agent_start_is_an_optional_catalog_id_never_command_text() {
                 branch: None,
                 base: None,
                 path: None,
+                repositories: Vec::new(),
                 label: None,
                 geometry: WorkbenchTerminalGeometry::new(80, 24, 0, 0).unwrap(),
                 trust_repository: false,

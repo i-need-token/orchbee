@@ -73,6 +73,23 @@ fn patterns_resolve_to_the_shared_destinations() {
 }
 
 #[test]
+fn the_folder_of_several_repositories_takes_the_group_s_name() {
+    for case in corpus()["groups"].as_array().unwrap() {
+        let root = WorkbenchDirectoryPath::parse(text(case, "repositoryRoot")).unwrap();
+        let pattern = WorktreePathPattern::parse(text(case, "pattern")).unwrap();
+        let path = pattern
+            .resolve_group(&root, text(case, "group"), text(case, "branch"))
+            .unwrap();
+        assert_eq!(path.as_str(), text(case, "path"), "{case}");
+        assert_eq!(
+            pattern.group_example(&root, text(case, "group"), Some(text(case, "branch"))),
+            Some(text(case, "path").to_owned()),
+            "{case}"
+        );
+    }
+}
+
+#[test]
 fn a_worktrees_directory_folder_stands_for_repository_and_branch_folders_under_it() {
     for (directory, pattern, folder) in [
         (

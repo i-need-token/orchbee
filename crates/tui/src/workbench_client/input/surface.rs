@@ -302,18 +302,17 @@ pub enum SetupAction {
     },
 }
 
-/// Committed results of the exact worktree launch picker.
+/// Committed results of the exact worktree surface.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorktreeAction {
+    /// A press on the primary button.
     Submit(WorktreeToken),
+    /// `Esc` and the cancel button, which first leave the form's folder field.
     Dismiss(WorktreeToken),
-    /// The removal decision's Enter, which takes the action of the control holding its keys.
+    /// The frame's close control, and a press outside the surface.
+    Close(WorktreeToken),
+    /// `Enter`, which takes the action of the control that holds the keys.
     Activate(WorktreeToken),
-    /// Submits an exact checkout from the current successfully painted picker.
-    Choose {
-        token: WorktreeToken,
-        index: usize,
-    },
 }
 
 /// Committed gestures on the painted Tab strip.

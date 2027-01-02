@@ -6,6 +6,7 @@
 
 // module-layer: values
 
+use crate::existing_branch::{BranchesNote, ExistingBranch};
 use crate::localization::{BackendAction, PanelDirection, SearchKind, SearchVerb, Words};
 use crate::one_time_hint::OneTimeHint;
 use orchbee_workbench_protocol::QuotaResumeChoice;
@@ -369,14 +370,17 @@ pub enum MenuAction {
     CloseGroup,
     /// The global menu's Close Tab: the current Tab through the same close request as its key.
     CloseTab,
+    /// Another Workspace where the one that the menu's work starts from stands.
     QuickWorkspace,
+    /// A new Workspace in a folder the person names.
     WorkspaceAtDirectory,
+    /// A new Workspace in the person's home folder, while there is none to start from.
+    WorkspaceAtHome,
     RenameWorkspace,
     RenameProject,
     WorkspaceProjects,
-    WorkspaceCreation,
-    /// Worktrees ▸: a Workspace's, a Project's or a `+` menu's submenu of its Worktree rows.
-    WorkspaceWorktrees,
+    /// `QuickWorkspace` for a Project that stands in several folders, which it lists.
+    WorkspaceFolders,
     /// Copies the whole address of the page a Tab that is one web page shows.
     CopyPageUrl,
     /// Shows the Ports & Processes page of the addressed Workspace, a new one where it has none.
@@ -398,14 +402,21 @@ pub enum MenuAction {
     JoinWorkspaceProject(orchbee_workbench_protocol::WorkbenchProjectId),
     /// A new Workspace of the menu's Project in one of its recorded folders.
     WorkspaceInFolder(ProjectFolder),
-    OpenWorktreeAt(orchbee_workbench_protocol::WorkbenchDirectoryPath),
+    /// One row of Open Existing Branch.
+    OpenBranch(Box<ExistingBranch>),
+    /// What that list says where it has no branch to show, or not all of them.
+    BranchesNote(BranchesNote),
+    /// Gives the menu's Workspace the worktree of one more repository.
+    AddRepository,
     RemoveWorktree,
     DeleteWorkspace,
     DeleteProject,
     CloseProjectWorkspaces,
     CloseWorkspace,
     NewWorkspace,
+    /// Asks for the name of a new branch, which gets a worktree of its own.
     NewWorktree,
+    /// Lists the branches that exist already.
     OpenWorktree,
     Settings,
     /// Shown only while the Update control is Ready; its row carries the control's tooltip.
@@ -607,8 +618,8 @@ impl MenuAction {
                 | Self::GroupMoves
                 | Self::AreaMerges
                 | Self::WorkspaceProjects
-                | Self::WorkspaceCreation
-                | Self::WorkspaceWorktrees
+                | Self::WorkspaceFolders
+                | Self::OpenWorktree
                 | Self::ChangeMachine
                 | Self::WorkspaceAgents
                 | Self::MoreAgents
@@ -714,8 +725,8 @@ impl MenuAction {
             // Search runs its own rows: each goes to its place, opens its setting, or moves the list.
             Self::Key(_) | Self::Search(_) => return None,
             Self::WorkspaceProjects
-            | Self::WorkspaceCreation
-            | Self::WorkspaceWorktrees
+            | Self::WorkspaceFolders
+            | Self::WorkspaceAtHome
             // The menu's owner moves the Workspace its entry names, and opens Settings › Machines.
             | Self::ChangeMachine
             | Self::MoveToMachine(_)
@@ -726,7 +737,9 @@ impl MenuAction {
             | Self::CreateWorkspaceProject
             | Self::LeaveWorkspaceProject
             | Self::JoinWorkspaceProject(_)
-            | Self::OpenWorktreeAt(_)
+            | Self::OpenBranch(_)
+            | Self::BranchesNote(_)
+            | Self::AddRepository
             | Self::RemoveWorktree
             | Self::DeleteWorkspace
             | Self::DeleteProject

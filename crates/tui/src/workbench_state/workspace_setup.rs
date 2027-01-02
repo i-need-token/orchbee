@@ -361,17 +361,15 @@ impl WorkbenchClientState {
             }
             SetupStage::QuickName | SetupStage::QuickDirectory => {
                 let plan = draft.quick.as_ref()?.plan()?;
-                let placement = match &plan.project {
-                    quick::QuickProject::Ungrouped => {
-                        orchbee_workbench_protocol::WorkspacePlacement::Ungrouped {}
-                    }
-                    quick::QuickProject::Existing(_) | quick::QuickProject::Targeted(_) => {
-                        orchbee_workbench_protocol::WorkspacePlacement::Project {
-                            project_id: plan.project.existing_id()?.clone(),
-                        }
-                    }
-                    quick::QuickProject::Choose => return None,
-                };
+                if plan.project == quick::QuickProject::Choose {
+                    return None;
+                }
+                let placement = plan.project.existing_id().map_or(
+                    orchbee_workbench_protocol::WorkspacePlacement::Ungrouped {},
+                    |project_id| orchbee_workbench_protocol::WorkspacePlacement::Project {
+                        project_id: project_id.clone(),
+                    },
+                );
                 WorkbenchAction::WorkspaceLaunch {
                     automatic_label: plan.automatic_label,
                     placement,

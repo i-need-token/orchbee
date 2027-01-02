@@ -36,6 +36,7 @@ fn intent() -> WorktreeIntent {
         agent_start: None,
         agent_choices: None,
         agent_message: None,
+        repositories: vec![],
     }
 }
 fn start(project: &WorkbenchProjectId, id: u128) -> Action {
@@ -155,6 +156,7 @@ fn operations_run_side_by_side_except_past_the_bound_and_around_a_removal() {
             trust_repository: false,
             delete_branch: None,
             leave_confirmed: false,
+            members: vec![],
         },
     };
     let fail = |authority: &mut WorkbenchAuthority| {

@@ -35,8 +35,8 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         WorkbenchRequest::Usage(_) => true,
         // It reads evidence and changes nothing.
         WorkbenchRequest::WorkspaceIdle(_) => true,
-        // It reads Git and changes nothing.
-        WorkbenchRequest::WorktreeRemovalFacts(_) => true,
+        // They read Git and change nothing.
+        WorkbenchRequest::WorktreeRemovalFacts(_) | WorkbenchRequest::Repositories(_) => true,
         // The registry publishes its own revisions.
         WorkbenchRequest::Pages(_) => true,
         // An operation commits nothing; what it changes on a page arrives as the page host's

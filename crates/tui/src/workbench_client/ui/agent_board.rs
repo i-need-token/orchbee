@@ -297,10 +297,7 @@ impl WorkbenchClientUi {
             StartPlace::SplitRight => self.start_in_split(picked.provider, PanelDirection::Right),
             StartPlace::SplitDown => self.start_in_split(picked.provider, PanelDirection::Down),
             StartPlace::NewWorktree => {
-                let _disposition = self.request_worktree_starting(
-                    super::worktree_launch::WorktreeMode::Create,
-                    Some(picked.provider),
-                );
+                let _disposition = self.request_worktree(Some(picked.provider), None);
             }
         }
     }

@@ -136,12 +136,6 @@ impl Locale {
             Self::ZhCn => "选择",
         }
     }
-    pub(crate) const fn setup_choice_unavailable(self) -> &'static str {
-        match self {
-            Self::EnUs => "Unavailable",
-            Self::ZhCn => "不可用",
-        }
-    }
 }
 
 impl Locale {

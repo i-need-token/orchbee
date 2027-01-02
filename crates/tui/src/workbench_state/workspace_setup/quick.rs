@@ -3,11 +3,11 @@ use super::super::line_editor::{LengthLimit, LineEditor};
 use super::ClientContextTabs;
 use crate::client_actions::ProjectFolder;
 use crate::localization::Locale;
+use crate::typed_folder::TypedFolders;
 use orchbee_client_exchange::time::Instant;
-use orchbee_user_settings::user_path::UserPathGrammar;
 use orchbee_workbench_protocol::{
     Project, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchMachineId, WorkbenchPlacement,
-    WorkbenchProjectId, same_directory_spelling,
+    WorkbenchProjectId, WorkbenchWorkspaceId, same_directory_spelling,
 };
 
 /// One accepted launch's local return; neither status nor a later visit can rearm it.
@@ -64,53 +64,63 @@ impl WorkbenchClientState {
     }
 }
 
-/// A menu handoff to the existing quick-launch owner, with a fixed Project and source proof.
+/// A menu handoff to the existing quick-launch owner, with a fixed place and source proof.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct ProjectQuickWorkspaceRequest {
+pub(crate) struct QuickWorkspaceRequest {
     target: Box<QuickWorkspaceTarget>,
     deadline: Instant,
 }
 
+/// Where a new Workspace starts, in place of where the focused Panel stands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum QuickPlace {
+    /// In this folder, on its machine.
+    Folder(ProjectFolder),
+    /// Where this other Workspace stands, on its machine.
+    Beside(WorkbenchWorkspaceId),
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct QuickWorkspaceTarget {
-    project: Project,
-    /// A folder chosen in the menu replaces the focused Workspace's directory and machine as the
-    /// default.
-    folder: Option<ProjectFolder>,
+    /// The Project the new Workspace joins; none for one in no Project.
+    project: Option<Project>,
+    place: Option<QuickPlace>,
     source: ClientContextTabs,
     desired: Option<super::super::PaneKey>,
     focus: Option<super::super::PaneRef>,
 }
 
 impl QuickWorkspaceTarget {
-    pub(crate) fn directory(&self) -> Option<&WorkbenchDirectoryPath> {
-        self.folder.as_ref().map(|folder| &folder.path)
+    pub(crate) fn place(&self) -> Option<&QuickPlace> {
+        self.place.as_ref()
+    }
+
+    fn project_id(&self) -> Option<&WorkbenchProjectId> {
+        self.project.as_ref().map(|project| &project.project_id)
     }
 
     fn matches(&self, state: &WorkbenchClientState) -> bool {
         self.source == *state.cache()
             && self.desired.as_ref() == state.desired()
             && self.focus == state.focus_pane_ref()
-            && state
-                .cache()
-                .projects()
-                .iter()
-                .find(|p| p.project_id == self.project.project_id)
-                == Some(&self.project)
+            && self
+                .project
+                .as_ref()
+                .is_none_or(|project| state.cache().projects().contains(project))
     }
 }
 
-impl ProjectQuickWorkspaceRequest {
-    /// `folder` is one of the Project's folders chosen in the menu.
+impl QuickWorkspaceRequest {
+    /// A new Workspace of `project` at `place`; without a place, where the focused Panel stands.
     pub(crate) fn capture(
         state: &WorkbenchClientState,
-        project: &Project,
-        folder: Option<ProjectFolder>,
+        project: Option<&Project>,
+        place: Option<QuickPlace>,
         deadline: Instant,
     ) -> Option<Self> {
         let target = QuickWorkspaceTarget {
-            project: project.clone(),
-            folder,
+            project: project.cloned(),
+            place,
             source: state.cache().clone(),
             desired: state.desired().cloned(),
             focus: state.focus_pane_ref(),
@@ -138,7 +148,7 @@ impl QuickProject {
     pub(super) fn existing_id(&self) -> Option<&WorkbenchProjectId> {
         match self {
             Self::Existing(id) => Some(id),
-            Self::Targeted(target) => Some(&target.project.project_id),
+            Self::Targeted(target) => target.project_id(),
             _ => None,
         }
     }
@@ -146,14 +156,11 @@ impl QuickProject {
 
 #[derive(Clone, Debug)]
 pub(crate) struct QuickWorkspaceFields {
-    base: WorkbenchDirectoryPath,
     /// The machine the Workspace runs on, whose folders the directory names; none for this
     /// computer.
     machine: Option<WorkbenchMachineId>,
-    /// The grammar typed folders resolve in, which is the base's: a POSIX-rooted base resolves in
-    /// the POSIX grammar and a drive base in the Windows grammar.
-    grammar: UserPathGrammar,
-    environment: Vec<(String, std::ffi::OsString)>,
+    /// How the folders typed here resolve, from the one the draft opened with.
+    folders: TypedFolders,
     name: LineEditor,
     directory: LineEditor,
     project: QuickProject,
@@ -174,12 +181,17 @@ pub(crate) struct QuickLaunchPlan {
 }
 
 impl QuickWorkspaceFields {
+    /// A Workspace beside the one the person is in, which joins that one's Project.
     pub(crate) fn new(
         cache: &ClientContextTabs,
         cwd: WorkbenchDirectoryPath,
         locale: Locale,
     ) -> Self {
-        Self::with_project(cache, QuickProject::Ungrouped, cwd, locale)
+        let project = cache
+            .project_id()
+            .cloned()
+            .map_or(QuickProject::Ungrouped, QuickProject::Existing);
+        Self::with_project(cache, project, cwd, locale)
     }
     fn with_project(
         cache: &ClientContextTabs,
@@ -212,14 +224,8 @@ impl QuickWorkspaceFields {
             name: LineEditor::new(label, LengthLimit::Scalars(512)),
             directory: LineEditor::new(cwd.as_str().to_owned(), LengthLimit::Bytes(4096)),
             directories: vec![cwd.clone()],
-            grammar: if cwd.as_str().starts_with('/') {
-                UserPathGrammar::Posix
-            } else {
-                UserPathGrammar::Windows
-            },
-            base: cwd,
+            folders: TypedFolders::new(cwd, Vec::new()),
             machine: None,
-            environment: Vec::new(),
             project,
             automatic_name: true,
             locale,
@@ -241,7 +247,7 @@ impl QuickWorkspaceFields {
     }
     #[cfg(test)]
     pub(crate) fn set_environment(&mut self, environment: Vec<(String, std::ffi::OsString)>) {
-        self.environment = environment;
+        self.folders.set_environment(environment);
     }
     pub(crate) fn project(&self) -> &QuickProject {
         &self.project
@@ -328,46 +334,12 @@ impl QuickWorkspaceFields {
             _ => true,
         }
     }
-    /// The `~` spelling that this draft's own expansion resolves back to `path`, for a path inside
-    /// the captured home folder. In the Windows grammar ASCII case and either separator match; in
-    /// the POSIX grammar the bytes match exactly and only `/` separates. Trailing separators are
-    /// dropped.
+    /// The `~` spelling of `path`, for one inside the captured home folder.
     pub(crate) fn home_spelling(&self, path: &str) -> Option<String> {
-        let windows = self.grammar == UserPathGrammar::Windows;
-        let separators: &[char] = if windows { &['\\', '/'] } else { &['/'] };
-        let home = self.expand("~")?;
-        let home = home.trim_end_matches(separators);
-        let separator = |byte: u8| byte == b'/' || windows && byte == b'\\';
-        let rest = path.get(home.len()..).filter(|_| {
-            !home.is_empty()
-                && path.as_bytes()[..home.len()]
-                    .iter()
-                    .zip(home.as_bytes())
-                    .all(|(&a, &b)| {
-                        a == b
-                            || windows && a.eq_ignore_ascii_case(&b)
-                            || separator(a) && separator(b)
-                    })
-        })?;
-        (rest.is_empty() || rest.starts_with(separators))
-            .then(|| format!("~{}", rest.trim_end_matches(separators)))
+        self.folders.home_spelling(path)
     }
     fn normalized_path(&self) -> Option<String> {
-        self.expand(self.directory())
-    }
-    fn expand(&self, value: &str) -> Option<String> {
-        self.grammar
-            .normalize(
-                value,
-                |name| {
-                    self.environment
-                        .iter()
-                        .find(|(key, _)| key == name)
-                        .map(|(_, value)| value.clone())
-                },
-                || Ok(std::path::PathBuf::from(self.base.as_str())),
-            )
-            .ok()
+        self.folders.expand(self.directory())
     }
 }
 
@@ -381,12 +353,12 @@ pub(crate) struct QuickPreparation {
     pub(crate) generation: u64,
     pub(crate) token: SetupToken,
     pub(crate) baseline: ClientContextTabs,
-    /// The focused Panel's shown Presentation when no menu row chose the target and its terminal
-    /// runs on `machine`, so the default follows a `cd` in that Panel; otherwise the Workspace's
-    /// first terminal answers.
+    /// The focused Panel's shown Presentation when no menu row named another place and its
+    /// terminal runs on `machine`, so the default follows a `cd` in that Panel; otherwise the
+    /// first terminal of the Workspace that it starts beside answers.
     pub(crate) panel: Option<orchbee_workbench_protocol::CurrentDirectoryPanel>,
-    /// The machine the new Workspace runs on: the chosen folder's, else the focused Workspace's;
-    /// none for this computer.
+    /// The machine the new Workspace runs on: that of the named place, else the focused
+    /// Workspace's; none for this computer.
     pub(crate) machine: Option<WorkbenchMachineId>,
     pub(crate) deadlines: OperationDeadlines,
 }
@@ -465,7 +437,7 @@ impl WorkbenchClientState {
         &mut self,
         generation: u64,
         deadlines: OperationDeadlines,
-        request: Option<ProjectQuickWorkspaceRequest>,
+        request: Option<QuickWorkspaceRequest>,
     ) -> Option<QuickPreparation> {
         self.begin_quick_preparation_with_review(generation, deadlines, request, false)
     }
@@ -474,7 +446,7 @@ impl WorkbenchClientState {
         &mut self,
         generation: u64,
         deadlines: OperationDeadlines,
-        request: Option<ProjectQuickWorkspaceRequest>,
+        request: Option<QuickWorkspaceRequest>,
         review_directory: bool,
     ) -> Option<QuickPreparation> {
         if !self.quick_workspace_available()
@@ -485,19 +457,25 @@ impl WorkbenchClientState {
             return None;
         }
         let token = SetupToken(self.setup.last_token.checked_add(1)?);
-        // The new Workspace runs where its folder is: the chosen folder's machine, else the focused
+        // The new Workspace runs where its folder is: the named place's machine, else the focused
         // Workspace's, whose folders a directory the person reviews names too.
-        let machine = match request
+        let place = request
             .as_ref()
-            .and_then(|request| request.target.folder.as_ref())
-        {
-            Some(folder) => folder.machine.clone(),
+            .and_then(|request| request.target.place.as_ref());
+        let machine = match place {
+            Some(QuickPlace::Folder(folder)) => folder.machine.clone(),
+            Some(QuickPlace::Beside(workspace)) => self
+                .cache
+                .canonical_snapshot()
+                .navigation
+                .workspace_directory(workspace)
+                .and_then(|directory| directory.machine.clone()),
             None => self
                 .cache
                 .directory()
                 .and_then(|directory| directory.machine.clone()),
         };
-        let panel = request
+        let panel = place
             .is_none()
             .then(|| self.focused_member())
             .flatten()
@@ -537,7 +515,8 @@ impl WorkbenchClientState {
             project: preparation
                 .target
                 .as_ref()
-                .map(|target| target.project.project_id.clone()),
+                .map_or_else(|| self.cache.project_id(), |target| target.project_id())
+                .cloned(),
             editor: LineEditor::new(String::new(), LengthLimit::Scalars(512)),
             shown: false,
             complete: true,
@@ -599,7 +578,7 @@ impl WorkbenchClientState {
             ),
             None => QuickWorkspaceFields::new(&self.cache, cwd, locale),
         };
-        fields.environment = environment;
+        fields.folders.set_environment(environment);
         fields.machine = preparation.machine.clone();
         // Current directory first, then recent selections, then other known Workspaces.
         // Choices are frozen with the draft and bounded independently of navigation size.
@@ -645,11 +624,7 @@ impl WorkbenchClientState {
         } else {
             SetupStage::QuickName
         };
-        let project = match fields.project() {
-            QuickProject::Existing(id) => Some(id.clone()),
-            QuickProject::Targeted(target) => Some(target.project.project_id.clone()),
-            _ => None,
-        };
+        let project = fields.project().existing_id().cloned();
         self.setup.last_token = next;
         if matches!(self.setup.project_quick_entry, Some(ProjectQuickEntry::Preparing(token)) if token == preparation.token)
         {

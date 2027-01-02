@@ -311,8 +311,9 @@ pub use current_directory::{
 mod workspace_git;
 mod workspace_metadata;
 pub use workspace_git::{
-    GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, WorkspaceGitFailure,
-    WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
+    GitChanges, GitDivergence, MAXIMUM_WORKSPACE_GIT_BYTES, MAXIMUM_WORKSPACE_REPOSITORIES,
+    WorkspaceGitFailure, WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
+    WorkspaceRepository,
 };
 
 mod worktree_operation;
@@ -328,13 +329,20 @@ pub use workspace_metadata::{
 pub use worktree_operation::{
     MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES, MAXIMUM_WORKTREE_FILE_IN_USE_PATH_BYTES,
     MAXIMUM_WORKTREE_FILE_IN_USE_PROGRAM_BYTES, MAXIMUM_WORKTREE_OPERATION_ATTEMPTS,
-    WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
-    WorkbenchWorktreeResult, WorktreeAdmissionFailure, WorktreeBranchDeletion,
-    WorktreeBranchOutcome, WorktreeCheckoutFacts, WorktreeCommit, WorktreeFileCount,
-    WorktreeGitEffect, WorktreeGitError, WorktreeGitStage, WorktreeIntent,
-    WorktreeOperationFailure, WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress,
-    WorktreeReference, WorktreeSelector, WorktreeShellRestoration, WorktreeSource,
-    WorktreeWorkspaceDisposition,
+    MAXIMUM_WORKTREE_SET_MEMBERS, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
+    WorkbenchWorktreeRequest, WorkbenchWorktreeResult, WorktreeAdmissionFailure,
+    WorktreeBranchDeletion, WorktreeBranchOutcome, WorktreeCheckoutFacts, WorktreeCommit,
+    WorktreeFileCount, WorktreeGitEffect, WorktreeGitError, WorktreeGitStage, WorktreeIntent,
+    WorktreeMemberRemoval, WorktreeOperationFailure, WorktreeOperationPhase,
+    WorktreeOperationStatus, WorktreeProgress, WorktreeReference, WorktreeRemoval,
+    WorktreeSelector, WorktreeSetRemoval, WorktreeSetRepository, WorktreeShellRestoration,
+    WorktreeSource, WorktreeWorkspaceDisposition,
+};
+mod repositories;
+pub use repositories::{
+    MAXIMUM_ENCODED_REPOSITORIES_RESULT_BYTES, MAXIMUM_SURVEYED_REPOSITORIES, RepositoriesFailure,
+    RepositoriesOutcome, RepositoriesRequest, RepositoriesResult, RepositoriesScope,
+    SurveyedBranch, SurveyedCheckout, SurveyedRepository,
 };
 mod worktree_removal_facts;
 pub use worktree_removal_facts::{
@@ -1719,6 +1727,8 @@ pub enum WorkbenchRequest {
     WorkspaceGit(WorkspaceGitRequest),
     #[serde(rename = "workbench.worktree-removal-facts")]
     WorktreeRemovalFacts(WorktreeRemovalFactsRequest),
+    #[serde(rename = "workbench.repositories")]
+    Repositories(RepositoriesRequest),
     #[serde(rename = "workbench.current-directory")]
     CurrentDirectory(CurrentDirectoryRequest),
     #[serde(rename = "workbench.agent-catalog")]
@@ -2347,6 +2357,8 @@ pub enum WorkbenchResponse {
     WorkspaceGit(WorkspaceGitResult),
     #[serde(rename = "workbench.worktree-removal-facts.result")]
     WorktreeRemovalFacts(WorktreeRemovalFactsResult),
+    #[serde(rename = "workbench.repositories.result")]
+    Repositories(RepositoriesResult),
     #[serde(rename = "workbench.current-directory.result")]
     CurrentDirectory(CurrentDirectoryResult),
     #[serde(rename = "workbench.agent-catalog.result")]
@@ -2484,6 +2496,9 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
         return request.validate();
     }
     if let WorkbenchRequest::TabDuplicate(request) = request {
+        return request.validate();
+    }
+    if let WorkbenchRequest::WorktreeRemovalFacts(request) = request {
         return request.validate();
     }
     if let WorkbenchRequest::WorktreeOperation(request) = request {
@@ -2866,6 +2881,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::WorktreeRemovalFacts(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_WORKTREE_REMOVAL_FACTS_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::Repositories(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_REPOSITORIES_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::CurrentDirectory(_) => {

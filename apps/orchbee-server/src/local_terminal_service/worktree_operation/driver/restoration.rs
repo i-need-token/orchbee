@@ -2,18 +2,19 @@
 //! preserving the original Git failure and separate restoration facts. It does not rerun the
 //! failed Git mutation or overwrite its physical outcome.
 
-use super::{Driver, absolute};
+use super::{Driver, absolute, git::facts};
 use crate::local_terminal_service::{create_reference, lease_expiry, placement};
 use crate::terminal_coordinator::CreateInputs;
 use orchbee_capability_node_protocol::WorktreeMutation;
 use orchbee_workbench_protocol::{
-    WorkbenchRequestId, WorktreeOperationFailure as Failure, WorktreeOperationPhase,
-    WorktreeShellRestoration, WorktreeWorkspaceDisposition,
+    WorkbenchRequestId, WorktreeCheckoutFacts, WorktreeOperationFailure as Failure,
+    WorktreeOperationPhase, WorktreeShellRestoration, WorktreeWorkspaceDisposition,
 };
 
 impl Driver<'_> {
-    /// Original Git failure remains the operation failure even when recovery also fails.
-    pub(super) fn restore_failed_remove(&mut self) {
+    /// Opens the Workspace again for the worktree `original`, which could not be deleted. Original
+    /// Git failure remains the operation failure even when recovery also fails.
+    pub(super) fn restore_failed_remove(&mut self, original: &WorktreeCheckoutFacts) {
         let WorktreeWorkspaceDisposition::Closing {
             workspace_id,
             close_request_id,
@@ -22,7 +23,7 @@ impl Driver<'_> {
             return;
         };
         let mut verified = false;
-        let result = self.restore_shells(&close_request_id, &mut verified);
+        let result = self.restore_shells(&close_request_id, original, &mut verified);
         if let Err(reason) = result
             && let Some(receipt) = &mut self.plan.progress.restoration
         {
@@ -58,6 +59,7 @@ impl Driver<'_> {
     fn restore_shells(
         &mut self,
         close: &WorkbenchRequestId,
+        original: &WorktreeCheckoutFacts,
         verified: &mut bool,
     ) -> Result<(), Failure> {
         let members = self
@@ -78,17 +80,13 @@ impl Driver<'_> {
             failure: None,
         });
         self.advance(WorktreeOperationPhase::Removing)?;
-        let original = self
-            .plan
-            .progress
-            .checkout
-            .clone()
-            .ok_or(Failure::Internal {})?;
-        let observed = self.checkout_job(WorktreeMutation::InspectRemove {
-            path: absolute(&original.path)?,
-        })?;
-        if observed.path != original.path
-            || observed.common_directory != original.common_directory
+        let observed = facts(self.job_from(
+            &original.repository_root,
+            WorktreeMutation::InspectRemove {
+                path: absolute(&original.path)?,
+            },
+        )?)?;
+        if observed.common_directory != original.common_directory
             || observed.repository_root != original.repository_root
         {
             return Err(Failure::SourceChanged {});

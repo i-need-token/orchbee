@@ -190,6 +190,22 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::WorktreeReference) => {
                 "至多 1024 UTF-8 字节、无前导短横线或控制字符的非空 Git 引用"
             }
+            (Locale::EnUs, ExpectedValue::WorktreeRepository) => {
+                "a repository's name or a folder in it, with ':' and the base of its new branch where that differs"
+            }
+            (Locale::ZhCn, ExpectedValue::WorktreeRepository) => {
+                "仓库的名字或其中的文件夹；新分支的起点不同时，在后面加 ':' 和起点"
+            }
+            (Locale::EnUs, ExpectedValue::WorktreeRepositories) => {
+                "at most 16 repositories, each once"
+            }
+            (Locale::ZhCn, ExpectedValue::WorktreeRepositories) => "最多 16 个仓库，每个只写一次",
+            (Locale::EnUs, ExpectedValue::BranchText) => {
+                "part of a branch's name: at most 1024 UTF-8 bytes without a leading dash or control characters"
+            }
+            (Locale::ZhCn, ExpectedValue::BranchText) => {
+                "分支名中的一段：至多 1024 UTF-8 字节，无前导短横线或控制字符"
+            }
             (Locale::EnUs, ExpectedValue::OperationId) => {
                 "a nonzero 32-character lowercase hexadecimal operation ID"
             }

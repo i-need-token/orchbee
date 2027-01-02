@@ -400,7 +400,7 @@ impl Locale {
             N::NoWorkspace => self.no_current_workspace().to_owned(),
             N::WorkspaceNotReady => say(
                 "Couldn't start the worktree action.",
-                "没能开始工作树操作。",
+                "没能开始 worktree 操作。",
             ),
             N::RenameNotRenamed => say("Couldn't rename the Tab.", "没能重命名标签页。"),
             N::PanelNotApplied => say("Couldn't change the Panel.", "没能更改面板。"),

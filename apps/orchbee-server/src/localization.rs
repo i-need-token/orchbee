@@ -14,7 +14,7 @@ impl Locale {
     pub(crate) const fn worktree_setup(self) -> &'static str {
         match self {
             Self::EnUs => "Worktree setup",
-            Self::ZhCn => "工作树初始化",
+            Self::ZhCn => "worktree 初始化",
         }
     }
 

@@ -443,7 +443,16 @@ pub trait TerminalInputPort {
         None
     }
 
-    /// Where the sidebar row of the menu about to open stands, while it shows Git facts for it.
+    /// The Workspace that the work of the menu about to open starts from; none for a menu that
+    /// starts none. The default knows no Workspace.
+    fn menu_work_source(
+        &self,
+        _target: &crate::action_menu::MenuTarget,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchWorkspaceId> {
+        None
+    }
+
+    /// Where that Workspace stands, while its sidebar row shows a branch or repositories there.
     fn observe_sidebar_git(
         &mut self,
         _directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,

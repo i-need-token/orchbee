@@ -194,7 +194,7 @@ const ZH_CN_BOARD: AgentBoardText = AgentBoardText {
         new_tab: "新标签页",
         split_right: "向右拆分",
         split_down: "向下拆分",
-        new_worktree: "新工作树…",
+        new_worktree: "新 worktree…",
         recent: "最近使用",
         installed: "已安装",
         not_found: "未找到",

@@ -1,16 +1,16 @@
 //! Worktree source preparation shares the existing refresh fence and UI settlement.
 use super::MailboxClock;
 use super::{AdmissionError, CommandMailbox, RefreshPurpose};
-use crate::workbench_state::worktree_launch::{
-    Launcher, WorktreeMode, WorktreeNotice, WorktreeToken,
-};
+use crate::workbench_state::worktree_launch::{Launcher, Survey, WorktreeNotice, WorktreeToken};
 use crate::workbench_state::{OperationDeadlines, WorkbenchClientState};
 impl CommandMailbox {
+    /// Opens the form of a new branch and reads where the focused Panel stands. `survey` is what a
+    /// menu found around its Workspace; `agent` starts in the new Workspace's first shell.
     pub(in crate::workbench_client) fn try_enqueue_worktree_preparation_for(
         &self,
         canonical: &mut WorkbenchClientState,
         launcher: &mut Launcher,
-        mode: WorktreeMode,
+        survey: Option<Box<Survey>>,
         agent: Option<&'static str>,
         deadlines: OperationDeadlines,
         clock: &dyn MailboxClock,
@@ -29,10 +29,10 @@ impl CommandMailbox {
             Some(deadlines),
             |(canonical, launcher), generation| {
                 let preparation = canonical
-                    .worktree_preparation(mode, generation, WorktreeToken(0), deadlines)
+                    .worktree_preparation(generation, WorktreeToken(0), deadlines)
                     .ok_or(())?
                     .starting(agent);
-                if !launcher.open(preparation) {
+                if !launcher.open(preparation, survey) {
                     return Err(());
                 }
                 let preparation = launcher.preparation().cloned().ok_or(())?;

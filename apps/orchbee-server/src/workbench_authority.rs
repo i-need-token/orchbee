@@ -62,11 +62,13 @@ mod machine_stops;
 mod navigation_icons;
 mod panel_agent;
 mod report_membership;
+mod repositories;
 pub use panel_agent::{
     SessionAgent, TerminalAgentBinding, TerminalAgentClock, TerminalAgentExplainContext,
     TerminalAgentNameOwner, TerminalAgentProcessObservation, TerminalAgentProcessOutcome,
     TerminalAgentScreenObservation,
 };
+pub use repositories::RepositoryFolders;
 mod panel_machine;
 pub use panel_machine::{PanelMachineChange, PanelMachinePreflight, PreparedPanelMachine};
 mod panel_metadata;
@@ -105,7 +107,8 @@ pub use terminal_membership::{
     WorkbenchTerminalInvariantError, WorkbenchTerminalMembership, WorkbenchTerminalTab,
 };
 pub use worktree_operation::{
-    PreparedWorktreeRebind, WorktreeOperationPlan, WorktreeRebindError, WorktreeSourceTarget,
+    PreparedWorktreeRebind, WorktreeBegun, WorktreeOperationPlan, WorktreeRebindError,
+    WorktreeSourceTarget, WorktreeTogether, without_worktree_sets,
 };
 mod terminal_launch_failure;
 mod terminal_tab_create;
@@ -250,6 +253,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::ClientView(_)
             | WorkbenchRequest::WorkspaceGit(_)
             | WorkbenchRequest::WorktreeRemovalFacts(_)
+            | WorkbenchRequest::Repositories(_)
             | WorkbenchRequest::CurrentDirectory(_)
             | WorkbenchRequest::AgentCatalog(_)
             | WorkbenchRequest::AgentLookup(_)

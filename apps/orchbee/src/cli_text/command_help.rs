@@ -261,6 +261,7 @@ impl super::CliText {
             (Locale::ZhCn, CommandPath::TerminalRun) => super::terminal::HELP_TERMINAL_RUN_ZH,
             (Locale::EnUs, CommandPath::TerminalSend) => super::terminal::HELP_TERMINAL_SEND_EN,
             (Locale::ZhCn, CommandPath::TerminalSend) => super::terminal::HELP_TERMINAL_SEND_ZH,
+            (_, CommandPath::RepositoryList) => self.cli_repository_help(),
             (Locale::EnUs, CommandPath::WorktreeList) => super::worktree::HELP_WORKTREE_LIST_EN,
             (Locale::ZhCn, CommandPath::WorktreeList) => super::worktree::HELP_WORKTREE_LIST_ZH,
             (

@@ -1,29 +1,37 @@
 //! Worktree interaction drives one retained operation and reuses native source and membership owners.
+use super::held_intent::HeldIntent;
 use super::{
     ClientActionDisposition, CommandMailbox, ModalPresentation, OperationDeadlines,
     WorkbenchClientNotice, WorkbenchClientUi, WorkbenchClientView,
 };
+use crate::action_menu::MenuTarget;
 use crate::confirmation_control::ConfirmationControl;
+use crate::existing_branch::ExistingBranch;
+use crate::localization::WorktreeFiles;
+use crate::typed_folder::TypedFolders;
 use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::worktree_port::{Action, Exchange, Job, Reply, WorktreeLane};
 use crate::workbench_port::{ChangeWatch, PendingReply};
-use crate::workbench_state::worktree_launch::addressed::SidebarDiscovery;
-use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation};
+use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
+use crate::workbench_state::worktree_launch::{
+    Confirmed, Launcher, Origin, Plan, Preparation, Survey,
+};
 pub(crate) use crate::workbench_state::worktree_launch::{
-    WorktreeEdit, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
+    WorktreeEdit, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
 use orchbee_client_exchange::time::Instant;
 use orchbee_connection_handshake::WORKTREE_BRANCH_REMOVAL;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
-    WorkbenchWorktreeOutcome, WorktreeFileCount, WorktreeOperationStatus,
-    WorktreeRemovalFactsOutcome, WorktreeRemovalFactsRequest,
+    ProtocolVersion, Snapshot, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchWorktreeOutcome, WorktreeOperationStatus, WorktreeRemovalFactsOutcome,
+    WorktreeRemovalFactsRequest,
 };
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 mod entry;
+mod surveys;
 use entry::Entry;
 
 /// How long an accepted operation may go without an answer before its outcome counts as unknown.
@@ -33,21 +41,20 @@ const OBSERVATION_WINDOW: Duration = Duration::from_secs(120);
 /// Server publishes canonical changes only for Opened and Removed, so a pending status is
 /// re-read with this bounded backoff until it settles or its observation window ends.
 const FIRST_READ_DELAY: Duration = Duration::from_millis(250);
-const MAXIMUM_READ_DELAY: Duration = Duration::from_secs(2);
+const MAXIMUM_READ_DELAY: Duration = Duration::from_millis(500);
 /// How long a removal's facts read waits for its reply; the Server reads for up to six seconds.
 const FACTS_REPLY: Duration = Duration::from_secs(8);
 /// Facts that answer this soon after the removal dialog opened still place its keys, as the GUI
 /// holds its dialog this long for them; later facts never move the keys.
 const FACTS_PROMPT: Duration = Duration::from_millis(400);
-/// While a facts read waits, the UI checks for its reply at this pace.
-const FACTS_POLL: Duration = Duration::from_millis(16);
+/// While a read waits on the Workbench port, the UI checks for its reply at this pace.
+const READ_POLL: Duration = Duration::from_millis(16);
 
-/// The removal draft's read of what it would discard, while it waits for its reply. It goes over
-/// the Workbench port, so a removal confirmed meanwhile never waits for it.
+/// The removal question's read of what one worktree would lose, while it waits for its reply. It
+/// goes over the Workbench port, so a removal confirmed meanwhile never waits for it.
 struct FactsRead {
     sent: WorktreeRemovalFactsRequest,
     reply: Box<dyn PendingReply>,
-    at: Instant,
     deadline: Instant,
 }
 
@@ -63,7 +70,7 @@ pub(super) struct Coordinator {
     pub(super) launcher: Launcher,
     origin: Option<Rc<dyn LaneOrigin>>,
     lane: Option<Box<dyn WorktreeLane>>,
-    query: Option<WorktreeToken>,
+    survey: Option<surveys::Read>,
     read_at: Option<Instant>,
     changes: Option<Box<dyn ChangeWatch>>,
     changes_dirty: bool,
@@ -72,6 +79,8 @@ pub(super) struct Coordinator {
     read_delay: Duration,
     entry: Option<Entry>,
     facts: Option<FactsRead>,
+    /// When the removal question opened, which its facts answer promptly or late.
+    asked_at: Option<Instant>,
 }
 impl Coordinator {
     /// A hidden Opened result whose terminal entry has finished.
@@ -79,32 +88,42 @@ impl Coordinator {
         self.entry.is_none() && self.launcher.hidden_opened_result()
     }
 
-    pub(super) fn remove_sidebar(
+    /// Asks before the surveyed Workspace closes with its worktrees; an operation that still holds
+    /// the surface shows itself instead.
+    pub(super) fn ask_removal(
         &mut self,
-        origin: Origin,
-        discovery: SidebarDiscovery,
+        snapshot: &Snapshot,
+        survey: &Survey,
         now: Instant,
     ) -> bool {
-        if self.entry.is_some() {
+        if !self.follows_none(snapshot) {
             return false;
         }
-        self.launcher
-            .forget_stale_removal(origin.cache.canonical_snapshot());
         if !self.launcher.hidden_opened_result() && self.launcher.reopen() {
             return true;
         }
-        let opened = self
-            .launcher
-            .open_sidebar(origin, discovery, WorktreeMode::Remove, None);
+        let opened = self.launcher.ask_removal(snapshot, survey);
+        self.asked_at = Some(now);
         // The first frame already shows whether Git is being asked.
         self.ask_removal_facts(now);
         opened
     }
 
-    /// Asks the Session what the removal draft would discard. A Session without
-    /// `worktree-branch-removal` is not asked, and its decision stays as it always was.
+    /// Whether the surface can take something new: nobody is being taken into an opened Workspace.
+    /// A removal whose Workspace is gone holds it no longer.
+    fn follows_none(&mut self, snapshot: &Snapshot) -> bool {
+        if self.entry.is_some() {
+            return false;
+        }
+        self.launcher.forget_stale_removal(snapshot);
+        true
+    }
+
+    /// Asks the Session what the removal would discard, of one worktree after another. A Session
+    /// without `worktree-branch-removal` is not asked, and its question stays as it always was.
     fn ask_removal_facts(&mut self, now: Instant) {
-        let Some((session_id, workspace_id)) = self.launcher.removal_facts_wanted() else {
+        let Some((session_id, workspace_id, checkout)) = self.launcher.removal_facts_wanted()
+        else {
             return;
         };
         let read = self
@@ -120,7 +139,8 @@ impl Coordinator {
                     protocol_version: ProtocolVersion,
                     request_id: origin.request_id().ok()?,
                     session_id,
-                    workspace_id: workspace_id.clone(),
+                    workspace_id: Some(workspace_id.clone()),
+                    checkout: checkout.clone(),
                 };
                 let deadline = now + FACTS_REPLY;
                 let reply = origin
@@ -132,7 +152,6 @@ impl Coordinator {
                 Some(FactsRead {
                     sent,
                     reply,
-                    at: now,
                     deadline,
                 })
             });
@@ -141,21 +160,27 @@ impl Coordinator {
             self.launcher.reading_removal_facts();
         } else {
             self.launcher
-                .settle_removal_facts(&workspace_id, None, true);
+                .settle_removal_facts(&workspace_id, checkout.as_ref(), None, true);
         }
     }
 
-    /// When the UI next checks the facts read for its reply.
-    pub(super) fn facts_wake(&self, now: Instant) -> Option<Instant> {
-        let read = self.facts.as_ref()?;
+    /// When the UI next checks the reads on the Workbench port for their replies.
+    pub(super) fn reads_wake(&self, now: Instant) -> Option<Instant> {
+        let deadline = self
+            .facts
+            .as_ref()
+            .map(|read| read.deadline)
+            .into_iter()
+            .chain(self.survey_deadline())
+            .min()?;
         Some(
-            now.checked_add(FACTS_POLL)
-                .map_or(read.deadline, |at| at.min(read.deadline)),
+            now.checked_add(READ_POLL)
+                .map_or(deadline, |at| at.min(deadline)),
         )
     }
 
-    /// Settles the facts read once it answered or ran out of time, then asks for a removal draft
-    /// still waiting, such as one asked again after Git refused.
+    /// Settles the facts read once it answered or ran out of time, then asks for the next worktree
+    /// of the question, also of one asked again after Git refused.
     fn drive_removal_facts(&mut self, now: Instant) -> bool {
         let answered = self
             .facts
@@ -179,11 +204,16 @@ impl Coordinator {
         let mut changed = false;
         if let Some(facts) = answered
             && let Some(read) = self.facts.take()
+            && let Some(workspace) = &read.sent.workspace_id
         {
+            let promptly = self
+                .asked_at
+                .is_some_and(|at| now.saturating_duration_since(at) <= FACTS_PROMPT);
             changed |= self.launcher.settle_removal_facts(
-                &read.sent.workspace_id,
+                workspace,
+                read.sent.checkout.as_ref(),
                 facts,
-                now.saturating_duration_since(read.at) <= FACTS_PROMPT,
+                promptly,
             );
         }
         if self.launcher.removal_facts_wanted().is_some() {
@@ -193,28 +223,22 @@ impl Coordinator {
         changed
     }
 
-    pub(super) fn open_sidebar(
+    /// Opens the form of a new branch from `addressed`, another Workspace than the one the person is
+    /// in.
+    pub(super) fn open_new_branch(
         &mut self,
-        origin: Origin,
-        discovery: SidebarDiscovery,
-        checkout: Option<&orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+        snapshot: &Snapshot,
+        addressed: AddressedWorktreeSource,
+        survey: Option<Survey>,
     ) -> bool {
-        if self.entry.is_some() {
-            return false;
-        }
-        self.launcher
-            .forget_stale_removal(origin.cache.canonical_snapshot());
-        self.launcher.open_sidebar(
-            origin,
-            discovery,
-            if checkout.is_some() {
-                WorktreeMode::Open
-            } else {
-                WorktreeMode::Create
-            },
-            checkout,
-        )
+        self.follows_none(snapshot) && self.launcher.open_new_branch(snapshot, addressed, survey)
     }
+
+    /// Opens the form that gives the surveyed Workspace the worktree of one more repository.
+    pub(super) fn open_addition(&mut self, snapshot: &Snapshot, survey: Survey) -> bool {
+        self.follows_none(snapshot) && self.launcher.open_addition(snapshot, survey)
+    }
+
     pub(super) fn dismiss_focus(&mut self) {
         self.launcher.dismiss();
         self.entry = None;
@@ -281,9 +305,9 @@ impl<'a> WorkbenchClientView<'a> {
             || launcher.notice() == WorktreeNotice::PresentationUnavailable)
             .then_some(launcher.notice())
     }
-    /// The worktree notice worth stating; a drawn draft has nothing to report, and a worktree
-    /// that opened or was removed shows itself, unless the removal kept a branch it was asked to
-    /// delete or cannot say.
+    /// The worktree notice worth stating; a drawn form has nothing to report, and a worktree that
+    /// opened or was removed shows itself, unless the removal kept a folder, or a branch it was
+    /// asked to delete, or cannot say.
     pub(crate) fn worktree_stated_notice(&self) -> Option<WorktreeNotice> {
         let launcher = self.worktree?;
         let branch_kept = launcher.removed_branch().is_some_and(|(_, outcome)| {
@@ -296,7 +320,7 @@ impl<'a> WorkbenchClientView<'a> {
             .and(launcher.stated_notice())
             .filter(|notice| match notice {
                 WorktreeNotice::Opened => false,
-                WorktreeNotice::Removed => branch_kept,
+                WorktreeNotice::Removed => branch_kept || launcher.kept_folder().is_some(),
                 _ => true,
             })
     }
@@ -304,22 +328,24 @@ impl<'a> WorkbenchClientView<'a> {
     pub(crate) fn worktree_told_aside(&self) -> bool {
         self.worktree.is_some_and(Launcher::told_aside) && self.worktree_stated_notice().is_some()
     }
-    /// What became of the branch a finished removal was asked to delete, with its name.
-    pub(crate) fn worktree_removed_branch(
-        &self,
-    ) -> Option<(
-        &'a str,
-        &'a orchbee_workbench_protocol::WorktreeBranchOutcome,
-    )> {
-        self.worktree?.removed_branch()
+    /// What a finished removal says of what it left: the folder that holds something else, else the
+    /// branch it was asked to delete.
+    pub(crate) fn worktree_removed(&self, locale: crate::localization::Locale) -> Option<String> {
+        let launcher = self.worktree?;
+        if let Some(folder) = launcher.kept_folder() {
+            return Some(locale.worktree_folder_kept(folder).whole());
+        }
+        let (branch, outcome) = launcher.removed_branch()?;
+        let branch = crate::terminal_text::sanitize_terminal_text(branch);
+        Some(locale.worktree_removed(launcher.removes_several(), Some((&branch, outcome))))
     }
     pub(crate) fn worktree_failure(
         &self,
     ) -> Option<&'a orchbee_workbench_protocol::WorktreeOperationFailure> {
         self.worktree?.failure()
     }
-    /// How many of the checkout's files the running operation has written or deleted.
-    pub(crate) fn worktree_files(&self) -> Option<(WorktreeMode, WorktreeFileCount)> {
+    /// How many files of one worktree the running operation has written or deleted.
+    pub(crate) fn worktree_files(&self) -> Option<WorktreeFiles<'a>> {
         self.worktree?.files()
     }
 }
@@ -340,49 +366,19 @@ impl WorkbenchClientUi {
     ) {
         self.worktrees.launcher.observe_settings(settings);
     }
-    pub(in crate::workbench_client) fn choose_worktree(
-        &mut self,
-        token: WorktreeToken,
-        index: usize,
-    ) {
-        let Some(origin) = self
-            .state
-            .as_ref()
-            .and_then(|state| state.worktree_origin())
-        else {
-            return;
-        };
-        let Some(operation) = self.worktree_request() else {
-            return;
-        };
-        let Some(plan) = self.worktrees.launcher.choose_and_confirm(
-            token,
-            index,
-            operation,
-            &origin,
-            self.host.locale,
-        ) else {
-            return;
-        };
-        self.observe_worktree();
-        self.submit_worktree_start(plan);
-    }
-
+    /// The wheel over the repositories of the form or the worktrees of the removal question. None
+    /// at the end.
     pub(in crate::workbench_client) fn scroll_worktree(
         &mut self,
         token: WorktreeToken,
         up: bool,
         lines: usize,
     ) -> Option<WorktreeToken> {
-        self.worktrees
-            .launcher
-            .scroll_choices(token, up, lines)
-            .then(|| self.worktrees.launcher.token())
+        let launcher = &mut self.worktrees.launcher;
+        launcher
+            .scroll(token, up, lines)
+            .then(|| launcher.token())
             .flatten()
-    }
-
-    pub(super) fn request_worktree(&mut self, mode: WorktreeMode) -> ClientActionDisposition {
-        self.request_worktree_starting(mode, None)
     }
 
     /// Whether the Start Agent picker may offer New Worktree: the form would open a fresh create
@@ -404,14 +400,9 @@ impl WorkbenchClientUi {
             })
     }
 
-    /// `W` or `O`, or New Worktree from the Start Agent picker with the Agent its new Workspace's
-    /// first shell runs. The picker's form opens over the open picker, which returns when the form
-    /// is cancelled and closes once the form submits.
-    pub(super) fn request_worktree_starting(
-        &mut self,
-        mode: WorktreeMode,
-        agent: Option<&'static str>,
-    ) -> ClientActionDisposition {
+    /// Shows the operation that still holds the worktree surface to somebody who asks for another
+    /// one; none where the surface is free.
+    fn worktree_surface_held(&mut self) -> Option<ClientActionDisposition> {
         if self.retirement_failure.is_some()
             || (self.modal_owns_input() && !self.worktrees.launcher.visible())
             || self.copy_mode_active()
@@ -420,7 +411,7 @@ impl WorkbenchClientUi {
             if let Some(state) = self.state.as_mut() {
                 state.set_notice(WorkbenchClientNotice::ModalOwnsInput);
             }
-            return ClientActionDisposition::KeepNavigator;
+            return Some(ClientActionDisposition::KeepNavigator);
         }
         if self.worktrees.entry.is_none() && self.worktrees.launcher.hidden_opened_result() {
             self.worktrees.launcher.forget_terminal();
@@ -432,8 +423,39 @@ impl WorkbenchClientUi {
                 .launcher
                 .forget_stale_removal(state.cache().canonical_snapshot());
         }
-        if self.worktrees.launcher.reopen() {
+        self.worktrees
+            .launcher
+            .reopen()
+            .then_some(ClientActionDisposition::DismissNavigator)
+    }
+
+    /// `O`: the branches in reach that exist already, each with what choosing it does.
+    pub(super) fn request_branches(&mut self) -> ClientActionDisposition {
+        if let Some(held) = self.worktree_surface_held() {
+            return held;
+        }
+        // The list is about the Workspace that a landing switch ends in.
+        if self.switch_landing() {
+            self.hold_intent(HeldIntent::Branches);
             return ClientActionDisposition::DismissNavigator;
+        }
+        if !self.open_action_menu(MenuTarget::Branches(None), None, false) {
+            self.note_action_menu_unavailable();
+        }
+        ClientActionDisposition::KeepNavigator
+    }
+
+    /// The form of a new branch beside the focused Panel: `W`, a menu's row with what the menu
+    /// `found` in reach, or New Worktree from the Start Agent picker with the `agent` its new
+    /// Workspace's first shell runs. The picker's form opens over the open picker, which returns
+    /// when the form is cancelled and closes once the form submits.
+    pub(super) fn request_worktree(
+        &mut self,
+        agent: Option<&'static str>,
+        found: Option<Box<Survey>>,
+    ) -> ClientActionDisposition {
+        if let Some(held) = self.worktree_surface_held() {
+            return held;
         }
         let landing = self.switch_landing();
         let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
@@ -444,10 +466,10 @@ impl WorkbenchClientUi {
         };
         // A landing switch settles on its own: the key waits for it rather than being refused.
         if landing {
-            self.hold_intent(super::held_intent::HeldIntent::Worktree(mode, agent));
+            self.hold_intent(HeldIntent::Worktree(agent));
             return ClientActionDisposition::DismissNavigator;
         }
-        // A refused W or O starts nothing; say why instead of dropping the key.
+        // A refused W starts nothing; say why instead of dropping the key.
         if let Some(notice) = state.worktree_refusal() {
             state.set_notice(notice);
             return ClientActionDisposition::KeepNavigator;
@@ -456,7 +478,7 @@ impl WorkbenchClientUi {
             return ClientActionDisposition::KeepNavigator;
         }
         if state.background_refresh_only() {
-            self.hold_intent(super::held_intent::HeldIntent::Worktree(mode, agent));
+            self.hold_intent(HeldIntent::Worktree(agent));
             return ClientActionDisposition::DismissNavigator;
         }
         if agent.is_none() {
@@ -465,12 +487,11 @@ impl WorkbenchClientUi {
         if mailbox.try_enqueue_worktree_preparation_for(
             state,
             &mut self.worktrees.launcher,
-            mode,
+            found,
             agent,
             deadlines,
             &self.clock,
         ) {
-            self.worktrees.query = None;
             self.worktrees.entry = None;
             self.worktrees.read_at = None;
             ClientActionDisposition::DismissNavigator
@@ -538,7 +559,7 @@ impl WorkbenchClientUi {
         }
         self.worktrees.launcher.edit(token, edit)
     }
-    /// The removal decision's Enter: the action of the control that holds its keys.
+    /// `Enter`: the action of the control that holds the keys.
     pub(in crate::workbench_client) fn activate_worktree(&mut self, token: WorktreeToken) {
         if !self.worktrees.launcher.accepts_input(token) {
             return;
@@ -552,12 +573,25 @@ impl WorkbenchClientUi {
         match focus {
             Some(ConfirmationControl::Cancel) => self.dismiss_worktree(token),
             Some(ConfirmationControl::Choice) => {
-                self.worktrees.launcher.edit(token, WorktreeEdit::Toggle);
+                self.worktrees
+                    .launcher
+                    .edit(token, WorktreeEdit::Append(" "));
             }
-            Some(ConfirmationControl::Confirm) | None => self.submit_worktree(token),
+            Some(ConfirmationControl::Confirm) | None => self.commit_worktree(token, true),
         }
     }
+    /// A press on the surface's primary button.
+    pub(in crate::workbench_client) fn submit_worktree(&mut self, token: WorktreeToken) {
+        self.commit_worktree(token, false);
+    }
+    /// `Esc` and Cancel, which first leave a field that opened inside the form.
     pub(in crate::workbench_client) fn dismiss_worktree(&mut self, token: WorktreeToken) {
+        if !self.worktrees.launcher.leave_field(token) {
+            self.close_worktree(token);
+        }
+    }
+    /// The surface's close control, and a press outside it.
+    pub(in crate::workbench_client) fn close_worktree(&mut self, token: WorktreeToken) {
         if self.worktrees.launcher.token() != Some(token) {
             return;
         }
@@ -588,10 +622,11 @@ impl WorkbenchClientUi {
         match draw {
             Some(ModalPresentation::Presented(token)) => {
                 self.worktrees.launcher.draw(Some(token));
-                // A checkout chosen in a sidebar submenu is the menu's own decision. A create
-                // waits for the form's Create, whichever entry opened it.
-                if self.worktrees.launcher.sidebar_open_ready() {
-                    self.submit_worktree(token);
+                // A branch chosen in the list is decided; it goes out once its surface is on
+                // screen. A new one waits for the form's Create, whichever entry opened it.
+                if let Some(plan) = self.worktrees.launcher.take_unsent() {
+                    self.observe_worktree();
+                    self.submit_worktree_start(plan);
                 }
             }
             Some(ModalPresentation::NotPresented) => {
@@ -602,7 +637,9 @@ impl WorkbenchClientUi {
             None => self.worktrees.launcher.draw(None),
         }
     }
-    pub(in crate::workbench_client) fn submit_worktree(&mut self, token: WorktreeToken) {
+    /// What the primary button does, by a press on it or by `enter`, which a control of its own may
+    /// take instead.
+    fn commit_worktree(&mut self, token: WorktreeToken, enter: bool) {
         if self.worktrees.launcher.prepare_remove_resume(token) {
             return;
         }
@@ -626,17 +663,17 @@ impl WorkbenchClientUi {
             }
             return;
         }
-        // An invalid field blocks submission; Enter moves the caret to the first one instead.
-        if let Some(first) = self
-            .worktrees
-            .launcher
-            .view()
-            .and_then(|view| view.first_invalid_field())
-        {
-            self.worktrees
+        if let Some(folder) = self.worktrees.launcher.form_folder().cloned() {
+            let folders = TypedFolders::new(folder, self.host.home_environment.clone());
+            // The first value that keeps the form from being submitted takes the keys.
+            if self
+                .worktrees
                 .launcher
-                .edit(token, WorktreeEdit::Field(first));
-            return;
+                .activate_control(token, &folders, enter)
+                || self.worktrees.launcher.correct(token)
+            {
+                return;
+            }
         }
         let Some(origin) = self.state.as_ref().and_then(|s| s.worktree_origin()) else {
             return;
@@ -644,15 +681,25 @@ impl WorkbenchClientUi {
         let Some(operation) = self.worktree_request() else {
             return;
         };
+        if let Some(plan) =
+            self.worktrees
+                .launcher
+                .open_checked_out(token, operation.clone(), &origin)
+        {
+            self.observe_worktree();
+            self.submit_worktree_start(plan);
+            return;
+        }
         self.worktrees
             .launcher
             .set_client_directory(self.host.client_directory.clone());
-        let Some(plan) =
-            self.worktrees
-                .launcher
-                .confirm(token, operation, &origin, self.host.locale)
-        else {
-            return;
+        let plan = match self.worktrees.launcher.confirm(token, operation, &origin) {
+            Some(Confirmed::Start(plan)) => plan,
+            Some(Confirmed::Enter(workspace)) => {
+                self.enter_workspace(&workspace);
+                return;
+            }
+            None => return,
         };
         // The Start Agent picker under this form has done its part once the create is submitted.
         if matches!(
@@ -689,6 +736,24 @@ impl WorkbenchClientUi {
         self.worktrees.read_delay = delay;
         let at = self.clock.now() + delay;
         self.worktrees.read_at = Some(self.worktrees.read_at.map_or(at, |current| current.min(at)));
+    }
+    /// Opens `branch`, a row of the list that `survey` filled; its surface's first frame sends the
+    /// operation.
+    pub(super) fn open_branch(
+        &mut self,
+        origin: Origin,
+        survey: &Survey,
+        branch: &ExistingBranch,
+    ) -> bool {
+        let Some(operation) = self.worktree_request() else {
+            return false;
+        };
+        self.worktrees
+            .follows_none(origin.cache.canonical_snapshot())
+            && self
+                .worktrees
+                .launcher
+                .open_existing(origin, survey, branch, operation)
     }
     fn worktree_request(&self) -> Option<WorkbenchRequestId> {
         self.mailbox.as_ref()?.allocate_workbench_request_id().ok()
@@ -741,25 +806,8 @@ impl WorkbenchClientUi {
         if let Some(reply) = self.worktrees.lane.as_ref().and_then(|lane| lane.take()) {
             changed = true;
             match reply {
-                Reply::SidebarQuery { episode, result } => {
-                    self.settle_sidebar_worktrees(episode, result)
-                }
-                Reply::Query { token, result } => {
-                    self.worktrees.query = None;
-                    if let Some((p, _)) = self.worktrees.launcher.query_input()
-                        && p.token == token
-                    {
-                        if self
-                            .state
-                            .as_ref()
-                            .and_then(|s| s.worktree_origin())
-                            .is_none_or(|current| !p.origin.unchanged(&current))
-                        {
-                            self.worktrees.launcher.fail(WorktreeNotice::SourceChanged);
-                        } else {
-                            self.worktrees.launcher.discovered(token, result);
-                        }
-                    }
+                Reply::Listing(result) => {
+                    self.settle_listing(result);
                 }
                 Reply::Operation {
                     operation,
@@ -779,8 +827,9 @@ impl WorkbenchClientUi {
                         Exchange::Read => self.worktrees.launcher.observed(&operation, result),
                     };
                     if applied {
-                        if let Some(default) = self.worktrees.launcher.take_new_default() {
-                            let change = self.worktrees.launcher.default_change(&default);
+                        let defaults = self.worktrees.launcher.take_new_defaults();
+                        if !defaults.is_empty() {
+                            let change = self.worktrees.launcher.defaults_change(&defaults);
                             self.keep_worktree_default(change);
                         }
                         if runs {
@@ -811,35 +860,18 @@ impl WorkbenchClientUi {
                 }
             }
         }
-        changed |= self.drive_sidebar_worktrees();
         if self
             .worktrees
             .lane
             .as_ref()
             .is_some_and(|lane| lane.failed())
         {
+            changed |= self.lose_listing();
             changed |= self.worktrees.launcher.carrier_lost();
             self.worktrees.read_at = None;
         }
-        if let Some((p, source)) = self.worktrees.launcher.query_input()
-            && self.worktrees.query.is_none()
-            && self.worktrees.lane.as_ref().is_some_and(|lane| lane.idle())
-        {
-            let (token, origin, source) = (p.token, p.origin.clone(), source.clone());
-            if self.issue_worktree(Action::Query {
-                token,
-                source,
-                origin: Box::new(origin),
-            }) {
-                self.worktrees.query = Some(token);
-                changed = true;
-            } else {
-                self.worktrees
-                    .launcher
-                    .fail(WorktreeNotice::ListingUnavailable);
-                changed = true;
-            }
-        }
+        changed |= self.drive_sidebar_worktrees();
+        changed |= self.drive_surveys();
         if self.worktrees.launcher.pending()
             && self
                 .worktrees

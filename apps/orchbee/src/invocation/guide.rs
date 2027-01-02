@@ -37,6 +37,7 @@ const TOPICS: &[(&str, &[&str])] = &[
             "layout",
             "project",
             "worktree",
+            "repository",
             "client",
             "launch-profile",
         ],
