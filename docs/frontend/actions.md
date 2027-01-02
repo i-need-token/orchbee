@@ -171,16 +171,18 @@ the runtime's last check.
   wait on network or process work.
 
 The feature decides whether resolved input and target require confirmation and supplies localized
-title, explanation, confirmation label, and risk. A close or Worktree removal confirmation also
-sets `defaultAnswer: 'confirm'`, so the presenter focuses its primary action and Enter performs it,
-as in the TUI; without it the cancel answer holds the initial focus. A question that appears on its
-own, after the request that raised it left the person's hands, also sets `appearsOnItsOwn`, and the
+title, explanation, confirmation label, and risk. A close or Worktree removal confirmation also sets
+`defaultAnswer: 'confirm'`, so the presenter focuses its primary action and Enter performs it, as in
+the TUI; without it the cancel answer holds the initial focus. A question that appears on its own,
+after the request that raised it left the person's hands, also sets `appearsOnItsOwn`, and the
 presenter then takes its confirm answer only once the question has shown for a second with no other
-key pressed on it, so a key meant for the surface that had focus never answers it. The runtime presents the model consistently,
-revalidates after acceptance, and does not invoke the handler before acceptance. Confirmation never
-substitutes for authorization, target validation, or domain guards. When another party can change
-what an open question describes, the feature supplies `watch`, and the runtime withdraws the question
-as a cancellation once it reports a change.
+key pressed on it, so a key meant for the surface that had focus never answers it. A question that
+[admits an option](dialogs-and-forms.md) supplies `option`, its words and a `choose` that the
+presenter calls with an accepted answer whose box is checked, and never otherwise. The runtime
+presents the model consistently, revalidates after acceptance, and does not invoke the handler
+before acceptance. Confirmation never substitutes for authorization, target validation, or domain
+guards. When another party can change what an open question describes, the feature supplies `watch`,
+and the runtime withdraws the question as a cancellation once it reports a change.
 
 ## Results
 

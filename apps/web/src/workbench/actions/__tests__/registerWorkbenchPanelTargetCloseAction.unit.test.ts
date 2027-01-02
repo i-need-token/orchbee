@@ -50,6 +50,7 @@ function createHarness(close: WorkbenchAuthority['close']) {
 			close,
 			watchClose: () => () => undefined,
 		}),
+		closeQuestionOption: () => undefined,
 		projectWorkspaceRuntime,
 		scope,
 		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(runtime),

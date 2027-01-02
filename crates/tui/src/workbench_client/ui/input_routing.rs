@@ -201,12 +201,12 @@ impl WorkbenchClientUi {
                 self.agent_board_dismiss();
                 None
             }
-            SurfaceAction::Close(CloseDecision::Tab { token, confirm }) => {
-                self.click_tab_close(token, confirm);
+            SurfaceAction::Close(CloseDecision::Tab { token, control }) => {
+                self.click_tab_close(token, control);
                 None
             }
-            SurfaceAction::Close(CloseDecision::Panel { token, confirm }) => {
-                self.click_panel_close(token, confirm);
+            SurfaceAction::Close(CloseDecision::Panel { token, control }) => {
+                self.click_panel_close(token, control);
                 None
             }
             SurfaceAction::Close(CloseDecision::Workspace { token, confirm }) => {

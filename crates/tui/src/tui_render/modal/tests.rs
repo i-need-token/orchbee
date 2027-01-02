@@ -49,7 +49,7 @@ fn dialog<'a>(actions: &'a [ModalAction<'a>]) -> Dialog<'a> {
 fn close_target() -> HitTarget {
     HitTarget::PanelClose {
         token: PanelCloseConfirmationToken::for_test(1),
-        confirm: false,
+        control: crate::confirmation_control::ConfirmationControl::Cancel,
     }
 }
 

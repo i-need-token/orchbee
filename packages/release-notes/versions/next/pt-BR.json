@@ -53,7 +53,7 @@
 	},
 	"ask-before-closing": {
 		"title": "Feche abas e painéis sem perguntas",
-		"text": "Desative **Perguntar antes de fechar** em Configurações > Terminal, e eles fecham na hora, não importa o que esteja em execução neles. Arquivos e páginas web com alterações não salvas ainda perguntam."
+		"text": "Marque **Não perguntar novamente** quando o Orchbee perguntar antes de fechar, e as abas e os painéis passam a fechar na hora, não importa o que esteja em execução neles. **Perguntar antes de fechar**, em Configurações > Terminal, é a mesma opção. Arquivos e páginas web com alterações não salvas ainda perguntam."
 	},
 	"repository-worktrees": {
 		"title": "Configurações de árvore de trabalho por repositório",

@@ -72,6 +72,9 @@ export interface PanelWorkspaceMessages {
 	readonly close: string;
 	readonly closeLastPanel: string;
 	readonly closeTab: (tab: string) => string;
+	/** The box that has closing ask no more, and what it does. */
+	readonly closeStopAsking: string;
+	readonly closeStopAskingEffect: string;
 	readonly closeTitle: string;
 	/** A child item's close button in the bottom bar. */
 	readonly closeChildTerminal: (name: string) => string;
@@ -128,7 +131,11 @@ export interface PendingPanelClose {
 	/** The Panel is its Tab's last, so the Tab closes with it. */
 	readonly dissolvesTab: boolean;
 	readonly impact: TerminalCloseImpact;
+	/** Whether it offers the box that has closing ask no more. */
+	readonly offersStopAsking: boolean;
 	readonly panelId: string;
+	/** Tells one question from the next; the same while it follows what its Panel shows. */
+	readonly question: number;
 	readonly tabTitle: string;
 	/** What closes: the Panel's content, by its id and name. */
 	readonly target: { readonly id: string; readonly name: string };
@@ -264,7 +271,8 @@ export interface WorkbenchPanelWorkspaceView {
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly renamePanel: (panelId: string, source?: ActionInvocationSource) => void;
-	readonly confirmClose: () => void;
+	/** Closes what the question names; `stopAsking` has closing ask no more from then on. */
+	readonly confirmClose: (stopAsking: boolean) => void;
 	readonly createTerminalTab: (source?: ActionInvocationSource) => void;
 	/** Starts a held restore's terminal; absent where the authority holds no restore. */
 	readonly restoreHeldTerminal?:

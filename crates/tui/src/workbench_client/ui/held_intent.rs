@@ -21,15 +21,13 @@
 //! that Session, waits the same way until the Client the switch started may navigate.
 
 use super::WorkbenchClientUi;
+use super::close_question::CloseQuestion;
 use super::worktree_launch::WorktreeMode;
 use crate::client_view::{ClientAction, ClientActionDisposition, ClientKey, PanelDirection};
 use crate::localization::WorkbenchClientNotice;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use crate::workbench_state::workspace_close::{WorkspaceCloseToken, WorkspaceDeleteRequest};
-use crate::workbench_state::{
-    CloseConfirmationToken, MAXIMUM_CLOSE_RECORDS, PanelCloseConfirmationToken, PanelRequestKind,
-    WorkbenchClientState,
-};
+use crate::workbench_state::{MAXIMUM_CLOSE_RECORDS, PanelRequestKind, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     WorkbenchPanelId, WorkbenchTabId, WorkbenchTabMoveDirection, WorkbenchWorkspaceId,
@@ -69,7 +67,7 @@ pub(super) enum HeldIntent {
     /// Move Tab key presses, oldest first. Each runs once the change before it is installed.
     TabMoves(VecDeque<WorkbenchTabMoveDirection>),
     /// The drawn Tab or Panel close confirmation was confirmed.
-    Close(ConfirmedClose),
+    Close(CloseQuestion),
     /// Last Panel, whose target is chosen from the focus history once the projection settled.
     LastPanel,
     /// A notification's Agent target, revalidated in full when it replays. Terminal input waits
@@ -84,13 +82,6 @@ pub(super) enum HeldIntent {
         Box<orchbee_agent_observation_protocol::AgentLaunchBinding>,
         String,
     ),
-}
-
-/// The close confirmation whose `Enter` a held close replays.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum ConfirmedClose {
-    Tab(CloseConfirmationToken),
-    Panel(PanelCloseConfirmationToken),
 }
 
 /// A deferred Tab or Panel close initiation revalidated against the settled projection.
@@ -338,7 +329,7 @@ impl WorkbenchClientUi {
     /// the close waits.
     pub(super) fn confirm_close_decision(
         &mut self,
-        close: ConfirmedClose,
+        close: CloseQuestion,
     ) -> ClientActionDisposition {
         match self.submit_confirmed_close(close) {
             CloseSubmission::Submitted => ClientActionDisposition::DismissNavigator,
@@ -350,34 +341,23 @@ impl WorkbenchClientUi {
         }
     }
 
-    fn submit_confirmed_close(&mut self, close: ConfirmedClose) -> CloseSubmission {
+    fn submit_confirmed_close(&mut self, close: CloseQuestion) -> CloseSubmission {
         // A confirmation whose frozen target drifted while its close waited cancels with its
         // notice instead of closing.
         if let Some(state) = self.state.as_mut() {
             let _settled = state.settle_stale_close_confirmations();
         }
-        if !self.close_confirmation_armed(close) {
+        if self.close_question_interactive(close).is_none() {
             return CloseSubmission::Ended;
         }
-        match close {
-            ConfirmedClose::Tab(_) => self.submit_tab_close(),
-            ConfirmedClose::Panel(_) => self.submit_panel_close(),
-        }
-    }
-
-    /// Whether the confirmation `close` names is still the armed one.
-    fn close_confirmation_armed(&self, close: ConfirmedClose) -> bool {
-        let Some(view) = self.state.as_ref().map(WorkbenchClientState::view) else {
-            return false;
+        let submission = match close {
+            CloseQuestion::Tab(_) => self.submit_tab_close(),
+            CloseQuestion::Panel(_) => self.submit_panel_close(),
         };
-        match close {
-            ConfirmedClose::Tab(token) => view
-                .close_confirmation()
-                .is_some_and(|prompt| prompt.token() == token),
-            ConfirmedClose::Panel(token) => view
-                .panel_close_confirmation()
-                .is_some_and(|prompt| prompt.token() == token),
+        if submission == CloseSubmission::Submitted {
+            self.settle_close_question(close);
         }
+        submission
     }
 
     /// Cancelling a close confirmation also withdraws the confirmed close it holds; nothing was
@@ -610,7 +590,7 @@ impl WorkbenchClientUi {
                 if self.clock.now() >= until {
                     self.held_intents.held = None;
                     // A confirmation that already ended said why; the close it held goes with it.
-                    if close.is_none_or(|close| self.close_confirmation_armed(close))
+                    if close.is_none_or(|close| self.close_question_interactive(close).is_some())
                         && let Some(state) = self.state.as_mut()
                     {
                         state.set_notice(WorkbenchClientNotice::LocalBusy);

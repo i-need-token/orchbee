@@ -305,10 +305,11 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
   `Esc close  │  Enter choose  │  ↑↓ select`.
 - Unmodified `Enter` takes the focused button's action and `Esc` cancels. A confirmation interprets
   no other key, and its decision packet is captured as described in
-  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). Two confirmations may also hold one
-  box: a Worktree removal's deletes the checkout's branch, and a Workspace move's, ticked at first,
-  takes along its idle terminals and web pages. There `Tab` moves through the box and the buttons,
-  `←` and `→` between the buttons, and `Space` or `Enter` on the box or a click on it turns it over.
+  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). Three confirmations may also hold one
+  box: a Worktree removal's deletes the checkout's branch, a Workspace move's, ticked at first,
+  takes along its idle terminals and web pages, and that of a Tab, Panel or Tab set close turns
+  such questions off. There `Tab` moves through the box and the buttons, `←` and `→` between the
+  buttons, and `Space` or `Enter` on the box or a click on it turns it over.
 - A confirmed decision that must wait for work holding its resource keeps the confirmation open
   and armed, with no notice of its own, until the decision goes out. `Esc` withdraws it, a drifted
   target closes the confirmation with the changed-target notice, and a wait past its bound ends

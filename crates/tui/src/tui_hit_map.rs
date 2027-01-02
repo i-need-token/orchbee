@@ -149,13 +149,13 @@ pub enum HitTarget {
     FindContent(crate::terminal_find::FindToken),
     TabClose {
         token: crate::workbench_state::CloseConfirmationToken,
-        confirm: bool,
+        control: crate::confirmation_control::ConfirmationControl,
     },
     /// The Open Link box's close control, and the rest of the window around it: either closes it.
     LinkBox(crate::link_box::LinkBoxToken),
     PanelClose {
         token: crate::workbench_state::PanelCloseConfirmationToken,
-        confirm: bool,
+        control: crate::confirmation_control::ConfirmationControl,
     },
     /// An answer to the question before a program of a Ports & Processes page ends.
     EndQuestion {

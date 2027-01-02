@@ -53,7 +53,7 @@
 	},
 	"ask-before-closing": {
 		"title": "Cierra pestañas y paneles sin preguntas",
-		"text": "Desactiva **Preguntar antes de cerrar** en Configuración › Terminal y se cierran al momento, haya lo que haya en ejecución en ellos. Los archivos y las páginas web con cambios sin guardar siguen preguntando."
+		"text": "Marca **No volver a preguntar** cuando Orchbee pregunte antes de cerrar y las pestañas y los paneles se cerrarán al momento, haya lo que haya en ejecución en ellos. **Preguntar antes de cerrar**, en Configuración › Terminal, es el mismo interruptor. Los archivos y las páginas web con cambios sin guardar siguen preguntando."
 	},
 	"repository-worktrees": {
 		"title": "Configuración de árboles de trabajo para un solo repositorio",

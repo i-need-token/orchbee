@@ -15,6 +15,7 @@ import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchSharedPanelTerminalCreate } from '../../../actions/createSharedPanelTerminal';
+import type { WorkbenchCloseQuestionOption } from '../../../model/createWorkbenchCloseQuestionOption';
 import {
 	terminalCloseImpact,
 	terminalCloseWarningValues,
@@ -67,6 +68,8 @@ interface UseWorkbenchPanelActionsOptions {
 	readonly activeTab: TabPanelWorkspace | null;
 	/** Decides the shared Workbench structure. */
 	readonly authority: WorkbenchAuthority;
+	/** The box the question before closing offers; keep it stable across renders. */
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	/** Where the Session's terminals run, which a split's directory follows; null without marks. */
 	readonly machineMarks: WorkbenchMachineMarks | null;
@@ -89,6 +92,7 @@ interface WorkbenchPanelActions {
 export function useWorkbenchPanelActions({
 	activeTab,
 	authority,
+	closeQuestionOption,
 	createPanelTerminal,
 	machineMarks,
 	operations,
@@ -354,6 +358,7 @@ export function useWorkbenchPanelActions({
 								terminalCloseImpact(closedTerminals(input), authority.terminalStopped),
 							),
 						},
+						option: closeQuestionOption(),
 						risk: 'destructive',
 						title: workbenchMessages.panelCloseTitle,
 						watch: (withdraw) => authority.watchClose(closureFor(input, 'panel-close'), withdraw),
@@ -486,6 +491,7 @@ export function useWorkbenchPanelActions({
 	}, [
 		activeTab,
 		authority,
+		closeQuestionOption,
 		createPanelTerminal,
 		machineMarks,
 		operations,

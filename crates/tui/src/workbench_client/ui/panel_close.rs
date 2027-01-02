@@ -3,11 +3,13 @@
 //! intent. It does not paint the prompt or grant closure from an unpresented or stale
 //! confirmation.
 
-use super::held_intent::{CloseSubmission, ConfirmedClose};
+use super::close_question::{CloseAnswer, CloseQuestion};
+use super::held_intent::CloseSubmission;
 use super::{ActionBuildError, ModalPresentation, WorkbenchClientUi, WorkbenchClientView};
 use crate::workbench_state::{self, OPERATION_TOTAL};
 use crate::{
     client_view::{ClientActionDisposition, ClientKey},
+    confirmation_control::{CloseControls, ConfirmationControl},
     workbench_client::mailbox::MutationAdmissionError,
 };
 use std::sync::Arc;
@@ -17,6 +19,7 @@ pub(crate) use crate::workbench_state::PanelCloseConfirmationToken;
 #[derive(Clone)]
 pub struct PanelCloseConfirmationView<'a> {
     inner: workbench_state::PanelCloseConfirmationView<'a>,
+    controls: CloseControls,
     impact: crate::localization::CloseImpact,
     tab: Option<super::ClientTabView<'a>>,
     panel_name: Option<crate::terminal_title::ChromeName<'a>>,
@@ -56,6 +59,10 @@ impl<'a> PanelCloseConfirmationView<'a> {
     /// What closing ends, from the terminal facts this Client holds at this draw.
     pub(crate) const fn impact(&self) -> crate::localization::CloseImpact {
         self.impact
+    }
+    /// Its buttons and its box, as the person left them.
+    pub(crate) const fn controls(&self) -> CloseControls {
+        self.controls
     }
     pub(crate) const fn token(&self) -> PanelCloseConfirmationToken {
         self.inner.token()
@@ -188,6 +195,7 @@ impl<'a> WorkbenchClientView<'a> {
             _ => Vec::new(),
         };
         Some(PanelCloseConfirmationView {
+            controls: self.close_controls(CloseQuestion::Panel(inner.token())),
             inner,
             impact,
             tab,
@@ -203,23 +211,9 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn click_panel_close(
         &mut self,
         token: PanelCloseConfirmationToken,
-        confirm: bool,
+        control: ConfirmationControl,
     ) {
-        if self
-            .state
-            .as_ref()
-            .and_then(|state| state.view().panel_close_confirmation())
-            .is_some_and(|prompt| prompt.token() == token && prompt.interactive())
-        {
-            self.capture_panel_confirmation_key(
-                token,
-                if confirm {
-                    ClientKey::Enter
-                } else {
-                    ClientKey::Escape
-                },
-            );
-        }
+        self.answer_close_question(CloseQuestion::Panel(token), CloseAnswer::Press(control));
     }
     pub(super) fn panel_close_confirmation_armed(&self) -> bool {
         self.state
@@ -246,12 +240,6 @@ impl WorkbenchClientUi {
             state.cancel_panel_close_confirmation();
         }
         ClientActionDisposition::KeepNavigator
-    }
-
-    /// Confirms the drawn prompt `token`. Another close's status read or exchange, or a refresh,
-    /// can hold the slot the close needs; the close then waits for it with its prompt open.
-    fn confirm_panel_close(&mut self, token: PanelCloseConfirmationToken) {
-        let _disposition = self.confirm_close_decision(ConfirmedClose::Panel(token));
     }
 
     /// Submits the armed confirmation's close once. Any refusal but a closed mailbox is the slot
@@ -291,50 +279,12 @@ impl WorkbenchClientUi {
         }
     }
 
-    /// The armed panel-close confirmation owns input: only unmodified Enter
-    /// decides confirm and only `Esc` decides cancel; every other key is a
-    /// swallowed non-decision. Returns `false` while no panel-close is armed.
-    /// A confirmation whose frozen target drifted is settled as cancelled with
-    /// a notice before any key is decided.
     pub(in crate::workbench_client) fn capture_panel_confirmation_key(
         &mut self,
         expected: PanelCloseConfirmationToken,
         key: ClientKey,
     ) -> bool {
-        let Some((actual, interactive)) = self
-            .state
-            .as_ref()
-            .and_then(|state| state.view().panel_close_confirmation())
-            .map(|prompt| (prompt.token(), prompt.interactive()))
-        else {
-            return false;
-        };
-        if actual != expected {
-            return false;
-        }
-        if self
-            .state
-            .as_mut()
-            .is_some_and(|state| state.settle_stale_close_confirmations())
-        {
-            return true;
-        }
-        if !interactive {
-            if key == ClientKey::Escape {
-                self.cancel_panel_close();
-            }
-            return true;
-        }
-        match key {
-            ClientKey::Enter => {
-                self.confirm_panel_close(expected);
-            }
-            ClientKey::Escape => {
-                self.cancel_panel_close();
-            }
-            ClientKey::ControlB | ClientKey::Plain(_) | ClientKey::Other => {}
-        }
-        true
+        self.answer_close_question(CloseQuestion::Panel(expected), CloseAnswer::Key(key))
     }
 
     pub(in crate::workbench_client) fn after_panel_close_draw(

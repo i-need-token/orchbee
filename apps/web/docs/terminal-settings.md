@@ -114,7 +114,9 @@ issue page where the host wires an external browser; elsewhere it is text. The
 The Terminal category's Tabs and Panels group exposes “Ask before closing”, the
 `terminal.confirm_close` key, on by default, only while the Server publishes it. The window asks the
 Server before every close either way, and the
-[Server decides](../../orchbee-server/docs/terminal-tab-close.md#tab-and-panel) whether it asks.
+[Server decides](../../orchbee-server/docs/terminal-tab-close.md#tab-and-panel) whether it asks. The
+question it governs turns it off by its own “Don't ask again”, which is there while the settings
+file takes changes and counts only with an accepted close; a write that fails is said in a notice.
 
 ### Restore after restart preference
 

@@ -2,6 +2,7 @@ use super::super::tests::publication_hint::ready_split_ui;
 use super::super::tests::ready::ready_ui;
 use super::super::*;
 use crate::client_view::{ClientKey, ClientView};
+use crate::confirmation_control::ConfirmationControl;
 use crate::terminal_input::{
     DispatchOutcome, InputDispatcher, TerminalInputPort, TerminalInputUnavailable,
 };
@@ -196,9 +197,14 @@ fn painted_tab_and_panel_buttons_require_an_uninterrupted_release_and_capture_it
                         let (x, y) = (0..height)
                             .flat_map(|y| (0..width).map(move |x| (x, y)))
                             .find(|&(x, y)| match (kind, map.hit_target_at(x, y)) {
-                                (0, Some(HitTarget::TabClose { confirm, .. }))
-                                | (1, Some(HitTarget::PanelClose { confirm, .. })) => {
-                                    *confirm != cancel
+                                (0, Some(HitTarget::TabClose { control, .. }))
+                                | (1, Some(HitTarget::PanelClose { control, .. })) => {
+                                    *control
+                                        == if cancel {
+                                            ConfirmationControl::Cancel
+                                        } else {
+                                            ConfirmationControl::Confirm
+                                        }
                                 }
                                 _ => false,
                             })
@@ -722,7 +728,7 @@ fn presented_panel_close_suspends_hidden_input_and_resumes_with_the_same_token()
     let suspended = ui.view().panel_close_confirmation().unwrap();
     assert_eq!(suspended.token(), token);
     assert!(!suspended.interactive());
-    ui.click_panel_close(token, true);
+    ui.click_panel_close(token, ConfirmationControl::Confirm);
     dispatch(&mut dispatcher, &mut view, &mut ui, b"\r");
     assert!(mailbox.try_recv().unwrap().is_none());
 
@@ -820,7 +826,7 @@ fn presented_tab_close_suspends_hidden_input_and_resumes_with_the_same_token() {
     let suspended = ui.view().close_confirmation().unwrap();
     assert_eq!(suspended.token(), token);
     assert!(!suspended.interactive());
-    ui.click_tab_close(token, true);
+    ui.click_tab_close(token, ConfirmationControl::Confirm);
     dispatch(&mut dispatcher, &mut view, &mut ui, b"\r");
     assert!(mailbox.try_recv().unwrap().is_none());
 

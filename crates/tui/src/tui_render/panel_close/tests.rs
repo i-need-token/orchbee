@@ -1,4 +1,5 @@
 use super::{PanelCloseCopy, PanelModalDraw, render_prepared};
+use crate::confirmation_control::{CloseControls, ConfirmationControl};
 use crate::localization::{CloseImpact, Locale};
 use crate::tui_hit_map::{HitMapBuilder, HitTarget};
 use crate::tui_presentation::ModalPresentation;
@@ -35,7 +36,7 @@ fn render(width: u16, height: u16, locale: Locale) -> (PanelModalDraw, String, V
             result = Some(render_prepared(
                 frame,
                 locale,
-                TOKEN,
+                (TOKEN, CloseControls::default()),
                 &copy(locale),
                 &Theme::rgb_test_dark(),
                 &mut hits,
@@ -47,8 +48,8 @@ fn render(width: u16, height: u16, locale: Locale) -> (PanelModalDraw, String, V
     let footer = draw.area.bottom().saturating_sub(2);
     let actions = (0..width)
         .filter_map(|x| match map.hit_target_at(x, footer) {
-            Some(HitTarget::PanelClose { token, confirm }) if *token == TOKEN => {
-                Some((x, *confirm))
+            Some(HitTarget::PanelClose { token, control }) if *token == TOKEN => {
+                Some((x, *control == ConfirmationControl::Confirm))
             }
             _ => None,
         })

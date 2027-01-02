@@ -53,7 +53,7 @@
 	},
 	"ask-before-closing": {
 		"title": "Close Tabs and Panels without a question",
-		"text": "Turn off **Ask before closing** in Settings > Terminal, and they close at once, whatever runs in them. Files and web pages with unsaved changes still ask."
+		"text": "Tick **Don't ask again** when Orchbee asks before closing, and Tabs and Panels close at once from then on, whatever runs in them. **Ask before closing** in Settings > Terminal is the same switch. Files and web pages with unsaved changes still ask."
 	},
 	"repository-worktrees": {
 		"title": "Worktree settings for a single repository",

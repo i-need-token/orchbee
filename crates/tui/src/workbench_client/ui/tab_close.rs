@@ -2,9 +2,11 @@
 //! mailbox admission. It observes Server close truth without painting the
 //! prompt, executing physical closure, or acknowledging a merely prepared frame.
 
-use super::held_intent::{CloseRequestOutcome, CloseSubmission, ConfirmedClose};
+use super::close_question::{CloseAnswer, CloseQuestion};
+use super::held_intent::{CloseRequestOutcome, CloseSubmission};
 use super::{PanelCloseConfirmationToken, WorkbenchClientUi, WorkbenchClientView};
 use crate::client_view::{ClientActionDisposition, ClientKey};
+use crate::confirmation_control::{CloseControls, ConfirmationControl};
 use crate::localization::CloseImpact;
 use crate::workbench_client::mailbox::{
     CloseAdmissionError, CommandMailbox, MutationResult, UiReply, UiWaitKey,
@@ -31,6 +33,8 @@ pub struct DrawReceipt {
     setup: Option<ModalPresentation<super::SetupToken>>,
     worktree: Option<ModalPresentation<super::WorktreeToken>>,
     panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
+    /// Whether the close question the frame showed had its box.
+    close_box: bool,
     workspace_prompt: Option<ModalPresentation<super::WorkspaceCloseToken>>,
     link_box: Option<ModalPresentation<crate::link_box::LinkBoxToken>>,
     end_question: Option<ModalPresentation<crate::processes_page::QuestionToken>>,
@@ -165,6 +169,7 @@ impl DrawReceipt {
             menu: None,
             settings: None,
             panel_prompt: None,
+            close_box: false,
             workspace_prompt: None,
             link_box: None,
             end_question: None,
@@ -199,6 +204,10 @@ impl DrawReceipt {
         panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
     ) -> Self {
         self.panel_prompt = panel_prompt;
+        self
+    }
+    pub(crate) const fn with_close_box(mut self, shown: bool) -> Self {
+        self.close_box = shown;
         self
     }
     pub(crate) const fn with_workspace_close(
@@ -237,6 +246,7 @@ type SetEntry<'a> = (usize, &'a str, Option<super::ClientTabView<'a>>);
 
 pub struct CloseConfirmationView<'a> {
     inner: workbench_state::CloseConfirmationView<'a>,
+    controls: CloseControls,
     impact: CloseImpact,
     tab: Option<super::ClientTabView<'a>>,
     set: Vec<SetEntry<'a>>,
@@ -246,6 +256,10 @@ impl<'a> CloseConfirmationView<'a> {
     /// What closing ends, from the terminal facts this Client holds at this draw.
     pub(crate) const fn impact(&self) -> CloseImpact {
         self.impact
+    }
+    /// Its buttons and its box, as the person left them.
+    pub(crate) const fn controls(&self) -> CloseControls {
+        self.controls
     }
     pub(crate) fn set_count(&self) -> Option<usize> {
         self.inner.set().map(|set| set.count())
@@ -369,6 +383,7 @@ impl<'a> WorkbenchClientView<'a> {
                 .collect()
         });
         Some(CloseConfirmationView {
+            controls: self.close_controls(CloseQuestion::Tab(inner.token())),
             inner,
             impact,
             tab,
@@ -439,7 +454,7 @@ impl WorkbenchClientUi {
             .close_confirmation()
             .map(|confirmation| confirmation.token())
         {
-            self.begin_idle_close(super::idle_close::Target::Tab(token));
+            self.begin_close_question(CloseQuestion::Tab(token));
         }
         Some(())
     }
@@ -531,23 +546,9 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn click_tab_close(
         &mut self,
         token: CloseConfirmationToken,
-        confirm: bool,
+        control: ConfirmationControl,
     ) {
-        if self
-            .state
-            .as_ref()
-            .and_then(|state| state.view().close_confirmation())
-            .is_some_and(|prompt| prompt.token() == token && prompt.interactive())
-        {
-            self.capture_tab_confirmation_key(
-                token,
-                if confirm {
-                    ClientKey::Enter
-                } else {
-                    ClientKey::Escape
-                },
-            );
-        }
+        self.answer_close_question(CloseQuestion::Tab(token), CloseAnswer::Press(control));
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -586,40 +587,7 @@ impl WorkbenchClientUi {
         expected: CloseConfirmationToken,
         key: ClientKey,
     ) -> bool {
-        let Some((actual, interactive)) = self
-            .state
-            .as_ref()
-            .and_then(|state| state.view().close_confirmation())
-            .map(|prompt| (prompt.token(), prompt.interactive()))
-        else {
-            return false;
-        };
-        if actual != expected {
-            return false;
-        }
-        if self
-            .state
-            .as_mut()
-            .is_some_and(|state| state.settle_stale_close_confirmations())
-        {
-            return true;
-        }
-        if !interactive {
-            if key == ClientKey::Escape {
-                self.apply_client_action(crate::client_view::ClientAction::CancelClose);
-            }
-            return true;
-        }
-        match key {
-            ClientKey::Enter => {
-                self.apply_client_action(crate::client_view::ClientAction::ConfirmClose);
-            }
-            ClientKey::Escape => {
-                self.apply_client_action(crate::client_view::ClientAction::CancelClose);
-            }
-            ClientKey::ControlB | ClientKey::Plain(_) | ClientKey::Other => {}
-        }
-        true
+        self.answer_close_question(CloseQuestion::Tab(expected), CloseAnswer::Key(key))
     }
 
     pub(super) fn request_close_confirmation(&mut self) -> ClientActionDisposition {
@@ -680,35 +648,36 @@ impl WorkbenchClientUi {
         let (Some(mailbox), Some(state)) = (self.mailbox.as_ref(), self.state.as_mut()) else {
             return false;
         };
-        let target =
-            if panel {
-                mailbox
-                    .apply_local_for(state, |state| match (child, content) {
-                        (_, Some(content)) => state.open_content_close(content),
-                        (Some(_), None) => state.open_panel_close_for(child),
-                        (None, None) => state.open_panel_close_confirmation(),
-                    })
-                    .ok()
-                    .map(|()| {
-                        state.view().panel_close_confirmation().map(|confirmation| {
-                            super::idle_close::Target::Panel(confirmation.token())
-                        })
-                    })
-            } else {
-                mailbox
-                    .apply_local_for(state, WorkbenchClientState::open_close_confirmation)
-                    .ok()
-                    .map(|()| {
-                        state.view().close_confirmation().map(|confirmation| {
-                            super::idle_close::Target::Tab(confirmation.token())
-                        })
-                    })
-            };
-        let Some(target) = target else {
+        let question = if panel {
+            mailbox
+                .apply_local_for(state, |state| match (child, content) {
+                    (_, Some(content)) => state.open_content_close(content),
+                    (Some(_), None) => state.open_panel_close_for(child),
+                    (None, None) => state.open_panel_close_confirmation(),
+                })
+                .ok()
+                .map(|()| {
+                    state
+                        .view()
+                        .panel_close_confirmation()
+                        .map(|confirmation| CloseQuestion::Panel(confirmation.token()))
+                })
+        } else {
+            mailbox
+                .apply_local_for(state, WorkbenchClientState::open_close_confirmation)
+                .ok()
+                .map(|()| {
+                    state
+                        .view()
+                        .close_confirmation()
+                        .map(|confirmation| CloseQuestion::Tab(confirmation.token()))
+                })
+        };
+        let Some(question) = question else {
             return false;
         };
-        if let Some(target) = target {
-            self.begin_idle_close(target);
+        if let Some(question) = question {
+            self.begin_close_question(question);
         }
         true
     }
@@ -889,7 +858,7 @@ impl WorkbenchClientUi {
         else {
             return ClientActionDisposition::KeepNavigator;
         };
-        self.confirm_close_decision(ConfirmedClose::Tab(token))
+        self.confirm_close_decision(CloseQuestion::Tab(token))
     }
 
     /// Submits the armed confirmation's close, or the Start of its set, once. Any refusal but a
@@ -1077,6 +1046,7 @@ impl WorkbenchClientUi {
             }
         }
         self.after_panel_close_draw(receipt.panel_prompt);
+        self.close_question.set_box_shown(receipt.close_box);
         self.after_workspace_close_draw(receipt.workspace_prompt);
         self.after_rename_draw(receipt.rename);
         self.after_setup_draw(receipt.setup);

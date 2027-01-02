@@ -48,6 +48,17 @@ waiting after the held-intent bound (5 s) is dropped with `Couldn't run the acti
 confirmation stays armed for another `Enter`. The set confirmation and a Panel confirmation follow
 the same rule.
 
+## Don't ask again
+
+The confirmations of a Tab, a set and a Panel, the ones `terminal.confirm_close` governs, hold a box
+that turns that key off, while the Server publishes the key and the settings file takes changes as
+the question opens. It opens unticked, with `Enter` on Close as without it, and its
+[keys](../../../docs/tui/overlays-and-status.md#actions-and-keys) work once a frame showed it; a
+window too low for it shows the question alone. The tick counts when the confirmed close goes out,
+also one that waited for the command slot, and never with `Esc`, a withdrawn decision or a target
+that drifted. [`close_question.rs`](../../../crates/tui/src/workbench_client/ui/close_question.rs)
+owns the controls of both questions, and [Settings](native-settings.md#changes) the edit.
+
 ## Close impact
 
 Single and set confirmations name what the close ends from terminal facts this Client

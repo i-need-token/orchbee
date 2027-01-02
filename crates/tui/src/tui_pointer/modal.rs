@@ -594,16 +594,16 @@ impl PointerState {
                             confirm,
                         }));
                     }
-                    Some(ControlTarget::TabClose(token, confirm)) => {
+                    Some(ControlTarget::TabClose(token, control)) => {
                         port.surface_action(SurfaceAction::Close(CloseDecision::Tab {
                             token,
-                            confirm,
+                            control,
                         }));
                     }
-                    Some(ControlTarget::PanelClose(token, confirm)) => {
+                    Some(ControlTarget::PanelClose(token, control)) => {
                         port.surface_action(SurfaceAction::Close(CloseDecision::Panel {
                             token,
-                            confirm,
+                            control,
                         }));
                     }
                     Some(ControlTarget::EndQuestion(token, confirm)) => {

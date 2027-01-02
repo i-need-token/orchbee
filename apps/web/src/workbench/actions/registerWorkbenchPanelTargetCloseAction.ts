@@ -18,6 +18,7 @@ import {
 	panelTerminal,
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchCloseQuestionOption } from '../model/createWorkbenchCloseQuestionOption';
 import { terminalCloseImpact, terminalCloseWarningValues } from '../model/terminal-close-impact';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority, WorkbenchAuthorityClosure } from '../types/workbench-authority';
@@ -33,6 +34,7 @@ import {
 
 interface RegisterWorkbenchPanelTargetCloseActionOptions {
 	readonly authority: WorkbenchAuthority;
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
@@ -78,6 +80,7 @@ function contentClosureFor(
  */
 export function registerWorkbenchPanelTargetCloseAction({
 	authority,
+	closeQuestionOption,
 	projectWorkspaceRuntime,
 	scope,
 	typedRuntime,
@@ -137,6 +140,7 @@ export function registerWorkbenchPanelTargetCloseAction({
 					terminalCloseImpact(closedTerminals(input), authority.terminalStopped),
 				),
 			},
+			option: closeQuestionOption(),
 			risk: 'destructive',
 			title: title(input),
 			watch: (withdraw: () => void) =>
@@ -287,6 +291,7 @@ export function registerWorkbenchPanelTargetCloseAction({
 								terminalCloseImpact(contentTerminals(input), authority.terminalStopped),
 							),
 						},
+						option: closeQuestionOption(),
 						risk: 'destructive',
 						title: {
 							...workbenchMessages.panelContentCloseTitle,

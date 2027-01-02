@@ -4,6 +4,7 @@ export type {
 	ActionAvailability,
 	ActionAvailabilityContext,
 	ActionConfirmation,
+	ActionConfirmationOption,
 	ActionDiscoveryResult,
 	ActionDisposable,
 	ActionExecution,

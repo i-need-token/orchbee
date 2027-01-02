@@ -53,7 +53,7 @@
 	},
 	"ask-before-closing": {
 		"title": "Fechar separadores e painéis sem perguntas",
-		"text": "Com **Perguntar antes de fechar** desativado em Definições > Terminal, os separadores e painéis fecham de imediato, seja o que for que lá esteja em execução. Os ficheiros e as páginas Web com alterações não guardadas continuam a perguntar."
+		"text": "Marque **Não perguntar novamente** quando o Orchbee perguntar antes de fechar, e os separadores e painéis passam a fechar de imediato, seja o que for que lá esteja em execução. **Perguntar antes de fechar**, em Definições > Terminal, é a mesma opção. Os ficheiros e as páginas Web com alterações não guardadas continuam a perguntar."
 	},
 	"repository-worktrees": {
 		"title": "Árvores de trabalho configuradas por repositório",

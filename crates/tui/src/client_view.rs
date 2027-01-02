@@ -108,6 +108,10 @@ pub enum ClientKey {
     ControlB,
     Escape,
     Enter,
+    Tab,
+    Left,
+    Right,
+    /// An unmodified character, Space among them.
     Plain(char),
     Other,
 }

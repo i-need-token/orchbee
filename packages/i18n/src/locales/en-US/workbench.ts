@@ -465,6 +465,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.close.failed': "Couldn't close {label}.",
 	'workbench.close.warning':
 		'{impact, select, running {Ends {running, plural, one {# terminal} other {# terminals}}.} ended {Discards the output of {ended, plural, one {# ended terminal} other {# ended terminals}}.} mixed {Ends {running, plural, one {# terminal} other {# terminals}} and discards the output of {ended, plural, one {# ended one} other {# ended ones}}.} other {Ends its terminals.}}',
+	'workbench.close.stopAsking': "Don't ask again",
+	'workbench.close.stopAsking.effect':
+		'Tabs and Panels will close right away. You can change this in Settings.',
+	'workbench.close.stopAsking.notSaved': "Couldn't save the setting. Closing will ask again.",
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} =1 { … and 1 more Tab} other { … and # more Tabs}}\n{warning}',
 	'workbench.tabs.close.notApplied': "Couldn't close the Tabs.",

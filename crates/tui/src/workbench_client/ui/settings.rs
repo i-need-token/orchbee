@@ -88,6 +88,9 @@ impl Coordinator {
     }
     pub(super) fn close(&mut self) {
         self.editor.edit(Edit::Cancel);
+        self.editor.forget_outside();
+        // No answer comes from a closed lane.
+        self.started = None;
         if let Some(mut lane) = self.lane.take() {
             lane.close();
         }
@@ -371,9 +374,20 @@ impl WorkbenchClientUi {
         self.send_waiting_settings();
         true
     }
-    /// Sends the changes waiting their turn, one at a time: the next only after the one before
+    /// "Don't ask again" in a close question: turns Ask before closing off without the page. A
+    /// refusal shows on the status line, as a page's does, and the next close asks again.
+    pub(super) fn stop_asking_before_closing(&mut self) {
+        self.settings.clear_notice();
+        self.settings.editor.stop_asking();
+        self.ensure_settings_lane();
+        self.send_waiting_settings();
+    }
+    /// Sends the changes waiting their turn, one at a time: the next only after the request before
     /// it is answered. A send that fails at once settles it and lets the next one go.
     fn send_waiting_settings(&mut self) {
+        if self.settings.started.is_some() {
+            return;
+        }
         while let Some(submission) = self.settings.editor.next_submission() {
             self.send_settings(submission);
             if self.settings.editor.in_flight() {

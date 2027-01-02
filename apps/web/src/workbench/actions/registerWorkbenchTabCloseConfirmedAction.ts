@@ -6,6 +6,7 @@ import {
 } from '@orchbee/actions';
 import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
 
+import type { WorkbenchCloseQuestionOption } from '../model/createWorkbenchCloseQuestionOption';
 import type { TerminalCloseImpact } from '../model/terminal-close-impact';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -22,6 +23,7 @@ import type { WorkbenchFocusAfterTabClose } from './workbench-tab-close-focus';
 interface RegisterWorkbenchTabCloseConfirmedActionOptions {
 	readonly authority: WorkbenchAuthority;
 	readonly beginTerminalHandover: WorkbenchFocusRouting['beginTerminalHandover'];
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	readonly focusAfterTabClose: WorkbenchFocusAfterTabClose;
 	/** The localized sentence naming what a close ends; keep it stable across renders. */
 	readonly formatCloseWarning: (impact: TerminalCloseImpact) => string;
@@ -65,6 +67,7 @@ function closeTitle(input: WorkbenchTabSetTargetInput, tabs: ShownTabs) {
 export function registerWorkbenchTabCloseConfirmedAction({
 	authority,
 	beginTerminalHandover,
+	closeQuestionOption,
 	focusAfterTabClose,
 	formatCloseWarning,
 	projectWorkspaceRuntime,
@@ -159,6 +162,7 @@ export function registerWorkbenchTabCloseConfirmedAction({
 								),
 							},
 						},
+						option: closeQuestionOption(),
 						risk: 'destructive',
 						title: closeTitle(input, tabs),
 						watch: (withdraw) => authority.watchClose(closureFor(tabs), withdraw),

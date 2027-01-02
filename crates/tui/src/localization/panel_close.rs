@@ -1,20 +1,6 @@
 use super::Locale;
 
 impl Locale {
-    pub(crate) const fn panel_close_cancel_label(self) -> &'static str {
-        match self {
-            Self::EnUs => "Cancel",
-            Self::ZhCn => "取消",
-        }
-    }
-
-    pub(crate) const fn panel_close_confirm_label(self) -> &'static str {
-        match self {
-            Self::EnUs => "Close",
-            Self::ZhCn => "关闭",
-        }
-    }
-
     /// The Panel the close targets, as its frame names it.
     pub(crate) fn panel_close_target(self, panel_position: usize, panel_label: &str) -> String {
         let panel = crate::terminal_text::sanitize_terminal_text(panel_label);

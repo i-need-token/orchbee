@@ -126,6 +126,7 @@ function WorkbenchActionsHarness({
 		agentPanelViews,
 		agentStartMachine: startsHere,
 		authority,
+		closeQuestionOption: () => undefined,
 		configuredCommandCatalog: [],
 		contentMoveMenu,
 		floatedAreas,

@@ -53,7 +53,7 @@
 	},
 	"ask-before-closing": {
 		"title": "Tabs und Panels ohne Rückfrage schließen",
-		"text": "Schalten Sie **Vor dem Schließen fragen** unter Einstellungen › Terminal aus, dann werden Tabs und Panels sofort geschlossen, egal, was darin läuft. Bei Dateien und Webseiten mit nicht gespeicherten Änderungen wird weiterhin gefragt."
+		"text": "Setzen Sie bei der Rückfrage vor dem Schließen ein Häkchen bei **Nicht mehr fragen**, dann werden Tabs und Panels künftig sofort geschlossen, egal, was darin läuft. **Vor dem Schließen fragen** unter Einstellungen › Terminal ist derselbe Schalter. Bei Dateien und Webseiten mit nicht gespeicherten Änderungen wird weiterhin gefragt."
 	},
 	"repository-worktrees": {
 		"title": "Worktree-Einstellungen für ein einzelnes Repository",

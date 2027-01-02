@@ -175,7 +175,7 @@ fn person_acts(item: &DecodedItem) -> bool {
 
 /// Adapts one decoded item to the confirmation port's decision vocabulary. Only
 /// legal single keys convert; every other complete item (modified keys,
-/// navigation keys, paste runs, non-decision sequences) maps to `Other` so an
+/// other navigation keys, paste runs, non-decision sequences) maps to `Other` so an
 /// open confirmation swallows it without a decision — never a tail leak.
 fn client_key(item: &DecodedItem) -> ClientKey {
     match item.kind {
@@ -187,9 +187,16 @@ fn client_key(item: &DecodedItem) -> ClientKey {
                 || (code == KeyCode::Char('m') && mods == Modifiers::CTRL)
             {
                 ClientKey::Enter
+            } else if (code == KeyCode::Tab && mods == Modifiers::NONE)
+                || (code == KeyCode::Char('i') && mods == Modifiers::CTRL)
+            {
+                ClientKey::Tab
             } else if mods == Modifiers::NONE {
                 match code {
                     KeyCode::Char(c) => ClientKey::Plain(c),
+                    KeyCode::Space => ClientKey::Plain(' '),
+                    KeyCode::Left => ClientKey::Left,
+                    KeyCode::Right => ClientKey::Right,
                     KeyCode::Esc => ClientKey::Escape,
                     _ => ClientKey::Other,
                 }
@@ -1535,24 +1542,24 @@ impl InputDispatcher {
                 if let DecodedKind::Mouse(event) = &item.kind {
                     self.capture_confirmation_mouse(port, *event);
                 } else {
+                    let key = client_key(&item);
                     let _consumed = port.surface_input(SurfaceInput::PanelClose {
                         token: expected.token,
-                        key: client_key(&item),
+                        key,
                     });
-                    self.confirm_packet = true;
-                    self.keys.capture_pending();
+                    self.fence_close_question(view, port, WorkbenchCaptureOwner::PanelClose, key);
                 }
             }
             (WorkbenchCaptureOwner::TabClose, Some(CaptureContext::TabClose(expected))) => {
                 if let DecodedKind::Mouse(event) = &item.kind {
                     self.capture_confirmation_mouse(port, *event);
                 } else {
+                    let key = client_key(&item);
                     let _consumed = port.surface_input(SurfaceInput::TabClose {
                         token: expected.token,
-                        key: client_key(&item),
+                        key,
                     });
-                    self.confirm_packet = true;
-                    self.keys.capture_pending();
+                    self.fence_close_question(view, port, WorkbenchCaptureOwner::TabClose, key);
                 }
             }
             (
@@ -3571,6 +3578,26 @@ impl InputDispatcher {
             self.modal_release = None;
         }
         false
+    }
+
+    /// A key that may decide the close question `owner` keeps the rest of its packet from every
+    /// other owner. One that only moves among the question's controls or turns its box over leaves
+    /// the rest to the question, while that still has the keys.
+    fn fence_close_question<Port: TerminalInputPort + ?Sized>(
+        &mut self,
+        view: &ClientView,
+        port: &Port,
+        owner: WorkbenchCaptureOwner,
+        key: ClientKey,
+    ) {
+        let decides = !matches!(
+            key,
+            ClientKey::Tab | ClientKey::Left | ClientKey::Right | ClientKey::Plain(' ')
+        );
+        if decides || Self::projected_capture(view, port) != Some(CaptureOwner::Native(owner)) {
+            self.confirm_packet = true;
+            self.keys.capture_pending();
+        }
     }
 
     fn capture_confirmation_mouse<Port: TerminalInputPort + ?Sized>(

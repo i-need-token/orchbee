@@ -12,6 +12,7 @@ import {
 import * as React from 'react';
 
 import { useArmedChoice } from '../../../armed-choice';
+import { WorkbenchConfirmationOption } from '../workbench-confirmation-option/WorkbenchConfirmationOption';
 import styles from './WorkbenchConfirmationDialog.module.css';
 
 interface WorkbenchConfirmationDialogProps {
@@ -26,7 +27,10 @@ interface WorkbenchConfirmationDialogProps {
 	readonly defaultAnswer: 'cancel' | 'confirm';
 	readonly description: string;
 	readonly onCancel: () => void;
-	readonly onConfirm: () => void;
+	/** Told whether the option's box was ticked. */
+	readonly onConfirm: (optionChosen: boolean) => void;
+	/** The box the question offers, empty at first; absent where it offers none. */
+	readonly option?: { readonly description: string; readonly label: string } | undefined;
 	readonly title: string;
 }
 
@@ -44,16 +48,18 @@ export function WorkbenchConfirmationDialog({
 	description,
 	onCancel,
 	onConfirm,
+	option,
 	title,
 }: WorkbenchConfirmationDialogProps): React.ReactNode {
 	const focused = React.useRef<HTMLButtonElement>(null);
+	const [optionChosen, setOptionChosen] = React.useState(false);
 	const armed = useArmedChoice('open');
 	const confirm = (): void => {
 		if (appearsOnItsOwn && !armed.now) {
 			armed.restart();
 			return;
 		}
-		onConfirm();
+		onConfirm(option !== undefined && optionChosen);
 	};
 	return (
 		<AlertDialog
@@ -76,6 +82,14 @@ export function WorkbenchConfirmationDialog({
 						{description}
 					</AlertDialogDescription>
 				</AlertDialogHeader>
+				{option === undefined ? null : (
+					<WorkbenchConfirmationOption
+						checked={optionChosen}
+						description={option.description}
+						label={option.label}
+						onCheckedChange={setOptionChosen}
+					/>
+				)}
 				<AlertDialogFooter className={styles['footer']}>
 					<AlertDialogCancel
 						ref={defaultAnswer === 'cancel' ? focused : undefined}

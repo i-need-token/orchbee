@@ -82,6 +82,7 @@ mod agent_board;
 mod agent_card;
 mod agent_sidebar;
 mod child_drawer;
+mod close_question;
 mod content_drag;
 pub use content_drag::render_content_drag_preview;
 mod content_card;
@@ -425,6 +426,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let mut status_draw: Option<(CloseStatusToken, Rect)> = None;
     let mut prompt = None;
     let mut panel_prompt = None;
+    let mut close_box = false;
     let mut workspace_prompt = None;
     let mut link_box = None;
     let mut end_prompt = None;
@@ -926,6 +928,7 @@ pub fn render_terminal_shell_with_resize<'a>(
             let modal = tab_close::render(frame, locale, &confirmation, theme, hits);
             status_draw = status_draw.filter(|(_, area)| !area.intersects(modal.area));
             prompt = Some(modal.prompt);
+            close_box = modal.boxed;
         }
         if native_top(WorkbenchCaptureOwner::PanelClose)
             && let Some(native) = workbench_client.as_ref()
@@ -935,6 +938,7 @@ pub fn render_terminal_shell_with_resize<'a>(
             status_draw = status_draw.filter(|(_, area)| !area.intersects(modal.area));
             prompt = None;
             panel_prompt = Some(modal.prompt);
+            close_box = modal.boxed;
         }
         if native_top(WorkbenchCaptureOwner::Rename)
             && let Some(native) = workbench_client.as_ref()
@@ -1327,6 +1331,7 @@ pub fn render_terminal_shell_with_resize<'a>(
 
     let receipt = DrawReceipt::new(prompt, status_draw.map(|(token, _)| token))
         .with_panel_close(panel_prompt)
+        .with_close_box(close_box)
         .with_workspace_close(workspace_prompt)
         .with_link_box(link_box)
         .with_end_question(end_prompt)

@@ -16,9 +16,15 @@ pub(crate) enum ControlTarget {
         crate::terminal_find::FindToken,
         crate::terminal_find::FindControl,
     ),
-    TabClose(crate::workbench_state::CloseConfirmationToken, bool),
+    TabClose(
+        crate::workbench_state::CloseConfirmationToken,
+        crate::confirmation_control::ConfirmationControl,
+    ),
     LinkBox(crate::link_box::LinkBoxToken),
-    PanelClose(crate::workbench_state::PanelCloseConfirmationToken, bool),
+    PanelClose(
+        crate::workbench_state::PanelCloseConfirmationToken,
+        crate::confirmation_control::ConfirmationControl,
+    ),
     EndQuestion(crate::processes_page::QuestionToken, bool),
     Rename(crate::workbench_state::rename_draft::RenameDraftToken, bool),
     Setup(
@@ -53,9 +59,9 @@ impl ControlTarget {
         Some(match target {
             HitTarget::CopyControl { token, control } => Self::Copy(*token, *control),
             HitTarget::FindControl { token, control } => Self::Find(*token, *control),
-            HitTarget::TabClose { token, confirm } => Self::TabClose(*token, *confirm),
+            HitTarget::TabClose { token, control } => Self::TabClose(*token, *control),
             HitTarget::LinkBox(token) => Self::LinkBox(*token),
-            HitTarget::PanelClose { token, confirm } => Self::PanelClose(*token, *confirm),
+            HitTarget::PanelClose { token, control } => Self::PanelClose(*token, *control),
             HitTarget::EndQuestion { token, confirm } => Self::EndQuestion(*token, *confirm),
             HitTarget::Rename { token, submit } => Self::Rename(*token, *submit),
             HitTarget::Setup { token, control } => Self::Setup(*token, *control),

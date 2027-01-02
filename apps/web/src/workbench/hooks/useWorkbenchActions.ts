@@ -69,6 +69,7 @@ import {
 	createWorkbenchFocusAfterTabClose,
 	type WorkbenchFocusAfterTabClose,
 } from '../actions/workbench-tab-close-focus';
+import type { WorkbenchCloseQuestionOption } from '../model/createWorkbenchCloseQuestionOption';
 import type { TerminalCloseImpact } from '../model/terminal-close-impact';
 import { readDockedOwnViewInFront } from '../model/readDockedOwnViewInFront';
 import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
@@ -107,6 +108,8 @@ interface UseWorkbenchActionsOptions {
 	/** Keep it stable across renders. */
 	readonly agentStartMachine: WorkbenchAgentStartMachine;
 	readonly authority: WorkbenchAuthority;
+	/** The box the questions before closing offer; keep it stable across renders. */
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	/** Which content's Move to menu the keyboard opened. */
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
 	/** Where the docked Areas this window floated whole stood. */
@@ -203,6 +206,7 @@ export function useWorkbenchActions({
 	agentPanelViews,
 	agentStartMachine,
 	authority,
+	closeQuestionOption,
 	contentMoveMenu,
 	floatedAreas,
 	floatingWindows,
@@ -366,6 +370,7 @@ export function useWorkbenchActions({
 			}),
 			...registerWorkbenchPanelTargetCloseAction({
 				authority,
+				closeQuestionOption,
 				projectWorkspaceRuntime,
 				scope,
 				typedRuntime,
@@ -408,6 +413,7 @@ export function useWorkbenchActions({
 			...registerWorkbenchTabCloseConfirmedAction({
 				authority,
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
+				closeQuestionOption,
 				focusAfterTabClose,
 				formatCloseWarning,
 				projectWorkspaceRuntime,
@@ -691,6 +697,7 @@ export function useWorkbenchActions({
 		agentStartMachine,
 		authority,
 		childTerminalTrail,
+		closeQuestionOption,
 		contentMoveMenu,
 		floatedAreas,
 		floatingWindows,

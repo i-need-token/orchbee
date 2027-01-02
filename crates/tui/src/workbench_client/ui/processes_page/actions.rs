@@ -334,7 +334,7 @@ impl WorkbenchClientUi {
             match key {
                 ClientKey::Escape => self.answer_end_question(expected, false),
                 ClientKey::Enter => self.answer_end_question(expected, true),
-                ClientKey::ControlB | ClientKey::Plain(_) | ClientKey::Other => {}
+                _ => {}
             }
         }
         open

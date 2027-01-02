@@ -74,7 +74,7 @@ pub(super) fn render(
     let confirm = modal_key_label(theme, &Binding::new(KeyCode::Enter, Modifiers::NONE));
     let actions = [
         ModalAction::new(
-            locale.panel_close_cancel_label(),
+            locale.close_cancel_label(),
             super::controls::ActionKind::Secondary,
             true,
         )

@@ -129,6 +129,8 @@ function renderPanel(
 			rename: 'Rename',
 			closeLastPanel: "This is the Tab's last Panel, so the Tab closes too.",
 			closeTab: (title) => `Tab: ${title}`,
+			closeStopAsking: "Don't ask again",
+			closeStopAskingEffect: 'Tabs and Panels will close right away.',
 			closeTitle: 'Close Panel?',
 			closeChildTerminal: (name: string) => `Close ${name}`,
 			collapseChildTerminal: 'Collapse',

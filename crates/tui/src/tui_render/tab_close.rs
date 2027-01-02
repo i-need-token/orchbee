@@ -2,12 +2,8 @@
 //! presentation evidence. It does not accept a close decision or perform terminal lifecycle
 //! effects.
 
-use super::modal::{
-    Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, ModalAction, dialog_layout,
-    modal_key_label, paint_dialog,
-};
-use crate::action_projection::ActionTone;
-use crate::client_view::{Binding, KeyCode, Modifiers};
+use super::close_question::{self, CloseQuestion};
+use super::modal::DialogRow;
 use crate::localization::Locale;
 use crate::tui_hit_map::{HitMapBuilder, HitTarget};
 use crate::tui_presentation::ModalPresentation;
@@ -19,6 +15,8 @@ use ratatui::{Frame, layout::Rect};
 pub(super) struct ModalDraw {
     pub(super) area: Rect,
     pub(super) prompt: ModalPresentation<CloseConfirmationToken>,
+    /// Whether it showed the question's box.
+    pub(super) boxed: bool,
 }
 
 pub(super) fn render(
@@ -35,6 +33,31 @@ pub(super) fn render(
         (_, Some(count)) => locale.close_set_title(count),
         (_, None) => locale.close_title().to_owned(),
     };
+    let question = CloseQuestion {
+        title: &title,
+        rows: &|| rows(confirmation, locale),
+        controls: confirmation.controls(),
+        target: &|control| HitTarget::TabClose {
+            token: confirmation.token(),
+            control,
+        },
+    };
+    close_question::paint(frame, &question, locale, theme, hits).map_or(
+        ModalDraw {
+            area: Rect::default(),
+            prompt: ModalPresentation::NotPresented,
+            boxed: false,
+        },
+        |draw| ModalDraw {
+            area: draw.area,
+            prompt: ModalPresentation::Presented(confirmation.token()),
+            boxed: draw.boxed,
+        },
+    )
+}
+
+/// The Tabs that close, then what closing them ends.
+fn rows<'a>(confirmation: &CloseConfirmationView<'a>, locale: Locale) -> Vec<DialogRow<'a>> {
     let mut rows = Vec::new();
     if let Some(count) = confirmation.set_count() {
         // Names are previews, not target identities; each truncates to the dialog width.
@@ -62,56 +85,5 @@ pub(super) fn render(
     rows.push(DialogRow::Prose(
         locale.close_warning(confirmation.impact()).into(),
     ));
-    let escape = modal_key_label(theme, &Binding::new(KeyCode::Esc, Modifiers::NONE));
-    let confirm = modal_key_label(theme, &Binding::new(KeyCode::Enter, Modifiers::NONE));
-    let actions = [
-        ModalAction::new(
-            locale.tab_close_cancel_label(),
-            super::controls::ActionKind::Secondary,
-            true,
-        )
-        .with_shortcut(&escape),
-        // A confirmation opens with focus on its primary; Enter takes it.
-        ModalAction::new(
-            locale.tab_close_confirm_label(),
-            super::controls::ActionKind::Primary,
-            true,
-        )
-        .with_shortcut(&confirm)
-        .with_tone(ActionTone::Destructive)
-        .focused(true),
-    ];
-    let dialog = Dialog {
-        title: &title,
-        class: DialogClass::Narrow,
-        rows,
-        footer: DialogFooter::Actions(&actions),
-    };
-    let Some(layout) = dialog_layout(frame.area(), &dialog, theme) else {
-        return ModalDraw {
-            area: Rect::default(),
-            prompt: ModalPresentation::NotPresented,
-        };
-    };
-    let target = |confirm| HitTarget::TabClose {
-        token: confirmation.token(),
-        confirm,
-    };
-    paint_dialog(
-        frame,
-        &dialog,
-        &layout,
-        &DialogTargets {
-            close: target(false),
-            actions: &[target(false), target(true)],
-            dismiss_outside: false,
-            scroll: None,
-        },
-        theme,
-        hits,
-    );
-    ModalDraw {
-        area: layout.area,
-        prompt: ModalPresentation::Presented(confirmation.token()),
-    }
+    rows
 }

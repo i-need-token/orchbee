@@ -141,12 +141,14 @@ machine with what is open in it, give initial focus to their primary action so E
 in the TUI. A removal confirmation that would discard uncommitted changes, or opens before it knows
 whether it would, gives it to Cancel instead, and its focus never moves once it is open.
 
-Two Alert Dialogs admit one option each, a checkbox with lines that say what it does. A Worktree
+Three Alert Dialogs admit one option each, a checkbox with lines that say what it does. A Worktree
 removal confirmation may hold one that also deletes the checkout's branch, with what that loses. A
 Workspace move confirmation holds one, checked at first, that takes along its idle terminals and web
-pages, with what becomes of them, by name, and what stays where it is. Any other Alert Dialog admits
-none, and gives initial focus to its least destructive action when accidental confirmation would be
-costly.
+pages, with what becomes of them, by name, and what stays where it is. The close confirmation of a
+Panel, Tab, or Tab set, which a setting turns off, holds one, unchecked at first, that turns it off
+with the close it is accepted with, and says where to turn it on again. Any other Alert Dialog
+admits none, and gives initial focus to its least destructive action when accidental confirmation
+would be costly.
 
 ## Compact Desktop Dialog shell
 

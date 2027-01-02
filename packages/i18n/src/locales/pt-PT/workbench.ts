@@ -481,6 +481,11 @@ export const ptPTWorkbenchMessages = {
 	'workbench.tabs.close.failed': 'Não foi possível fechar {label}.',
 	'workbench.close.warning':
 		'{impact, select, running {Termina {running, plural, one {# terminal} other {# terminais}}.} ended {Descarta a saída de {ended, plural, one {# terminal já encerrado} other {# terminais já encerrados}}.} mixed {Termina {running, plural, one {# terminal} other {# terminais}} e descarta a saída de {ended, plural, one {# terminal já encerrado} other {# terminais já encerrados}}.} other {Termina os respetivos terminais.}}',
+	'workbench.close.stopAsking': 'Não perguntar novamente',
+	'workbench.close.stopAsking.effect':
+		'Os separadores e os painéis fecham de imediato. Pode alterar isto nas Definições.',
+	'workbench.close.stopAsking.notSaved':
+		'Não foi possível guardar a definição. A pergunta volta a aparecer ao fechar.',
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} =1 { … e mais 1 separador} other { … e mais # separadores}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'Não foi possível fechar os separadores.',

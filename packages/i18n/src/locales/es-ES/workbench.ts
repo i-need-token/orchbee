@@ -479,6 +479,11 @@ export const esESWorkbenchMessages = {
 	'workbench.tabs.close.failed': 'No se pudo cerrar {label}.',
 	'workbench.close.warning':
 		'{impact, select, running {Termina {running, plural, one {# terminal} other {# terminales}}.} ended {Descarta la salida de {ended, plural, one {# terminal terminado} other {# terminales terminados}}.} mixed {Termina {running, plural, one {# terminal} other {# terminales}} y descarta la salida de {ended, plural, one {# terminado} other {# terminados}}.} other {Termina sus terminales.}}',
+	'workbench.close.stopAsking': 'No volver a preguntar',
+	'workbench.close.stopAsking.effect':
+		'Las pestañas y los paneles se cerrarán al momento. Puedes cambiarlo en Configuración.',
+	'workbench.close.stopAsking.notSaved':
+		'No se pudo guardar el ajuste. Se volverá a preguntar la próxima vez que cierres.',
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} =1 { … y 1 pestaña más} other { … y # pestañas más}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'No se pudieron cerrar las pestañas.',

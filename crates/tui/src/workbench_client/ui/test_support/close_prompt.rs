@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     client_view::ClientView,
+    confirmation_control::ConfirmationControl,
     localization::{Locale, TerminalStatus, WorkbenchClientNotice},
     terminal_input::InputDispatcher,
     tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget},
@@ -241,7 +242,7 @@ fn assert_complete_close_frame(
         }
     }
     let close: Vec<_> = (left..right)
-        .filter(|x| matches!(hits.hit_target_at(*x, top), Some(HitTarget::TabClose { token: actual, confirm: false }) if *actual == token))
+        .filter(|x| matches!(hits.hit_target_at(*x, top), Some(HitTarget::TabClose { token: actual, control: ConfirmationControl::Cancel }) if *actual == token))
         .collect();
     assert_eq!(close.len(), 3);
     assert_eq!(
@@ -270,8 +271,8 @@ fn assert_complete_close_frame(
         // one more blank cell separates the actions.
         format!(
             "{}  Esc   {}  Enter",
-            locale.tab_close_cancel_label(),
-            locale.tab_close_confirm_label()
+            locale.close_cancel_label(),
+            locale.close_confirm_label()
         ),
     ]);
     assert_eq!(
@@ -279,10 +280,10 @@ fn assert_complete_close_frame(
         expected,
         "{locale:?}: exact complete content rows"
     );
-    for confirm in [false, true] {
+    for control in [ConfirmationControl::Cancel, ConfirmationControl::Confirm] {
         assert!((inner.x..inner.right()).any(|x| matches!(
             hits.hit_target_at(x, inner.bottom() - 1),
-            Some(HitTarget::TabClose { token: actual, confirm: choice }) if *actual == token && *choice == confirm
+            Some(HitTarget::TabClose { token: actual, control: painted }) if *actual == token && *painted == control
         )), "both painted decision buttons keep their exact token");
     }
 }

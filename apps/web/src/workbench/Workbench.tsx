@@ -465,6 +465,7 @@ export function Workbench({
 		storage: layoutStorage,
 		suppressClientUpdateFailureNotice,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
+		userSettings,
 		webPages,
 		webPagesShown: webPagesSandboxed !== null,
 	});
@@ -1678,6 +1679,7 @@ export function Workbench({
 				description={view.projectWorkspaceConfirmation.description}
 				onCancel={view.cancelProjectWorkspaceConfirmation}
 				onConfirm={view.confirmProjectWorkspaceAction}
+				option={view.projectWorkspaceConfirmation.option}
 				title={view.projectWorkspaceConfirmation.title}
 			/>
 		);
@@ -1871,6 +1873,7 @@ export function Workbench({
 			terminalAgentStart={view.terminalAgentStart}
 			childTerminalDrawerStart={view.childTerminalDrawerStart}
 			closeChildTerminal={view.closeAgentPanel}
+			closeQuestionOption={view.closeQuestionOption}
 			createPanelTerminal={view.createPanelTerminal}
 			fileTitles={fileOverlay?.panelFileTitles}
 			fileViews={fileBarView?.fileOverlay.panelFiles}

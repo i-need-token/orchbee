@@ -13,6 +13,7 @@ import type { WorkbenchSharedPanelTerminalCreate } from '../../../actions/create
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../../../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
+import type { WorkbenchCloseQuestionOption } from '../../../model/createWorkbenchCloseQuestionOption';
 import { terminalCloseWarningValues } from '../../../model/terminal-close-impact';
 import {
 	WorkbenchTerminalBellEffectCoordinator,
@@ -97,6 +98,8 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
+	/** The box its question before closing offers; keep it stable across renders. */
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	readonly requestTerminalFocus: () => void;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly fileTitles?: WorkbenchPanelWorkspaceView['fileTitles'];
@@ -213,6 +216,7 @@ export function useWorkbenchPanelWorkspace({
 	terminalAgentStart,
 	childTerminalDrawerStart,
 	closeChildTerminal,
+	closeQuestionOption,
 	requestTerminalFocus,
 	createPanelTerminal,
 	fileTitles,
@@ -257,7 +261,11 @@ export function useWorkbenchPanelWorkspace({
 	const [panelVisualSelection, setPanelVisualSelection] =
 		React.useState<PanelVisualSelectionSession | null>(null);
 	const pendingPanelFocusRestoreIdRef = React.useRef<string | null>(null);
-	const pendingConfirmationRef = React.useRef<((accepted: boolean) => void) | null>(null);
+	const pendingConfirmationRef = React.useRef<
+		((accepted: boolean, optionChosen?: boolean) => void) | null
+	>(null);
+	// Tells each close question from the one before it.
+	const closeQuestionCount = React.useRef(0);
 	const [panelDragSession, setPanelDragSession] = React.useState<PanelDragSession | null>(null);
 	const [panelDrag, setPanelDrag] =
 		React.useState<WorkbenchPanelWorkspaceView['panelDrag']>(EMPTY_PANEL_DRAG);
@@ -306,6 +314,8 @@ export function useWorkbenchPanelWorkspace({
 			rename: intl.formatMessage(workbenchMessages.panelRenameMenu),
 			closeLastPanel: intl.formatMessage(workbenchMessages.panelCloseLastPanel),
 			closeTab: (tab) => intl.formatMessage(workbenchMessages.panelCloseTab, { tab }),
+			closeStopAsking: intl.formatMessage(workbenchMessages.closeStopAsking),
+			closeStopAskingEffect: intl.formatMessage(workbenchMessages.closeStopAskingEffect),
 			closeTitle: intl.formatMessage(workbenchMessages.panelCloseTitle),
 			closeChildTerminal: (name) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalClose, { name }),
@@ -384,6 +394,7 @@ export function useWorkbenchPanelWorkspace({
 	const panelActions = useWorkbenchPanelActions({
 		activeTab,
 		authority,
+		closeQuestionOption,
 		createPanelTerminal,
 		machineMarks,
 		operations,
@@ -626,6 +637,9 @@ export function useWorkbenchPanelWorkspace({
 					return false;
 				}
 				const panelId = invocation.target.id;
+				const { option } = confirmation;
+				closeQuestionCount.current += 1;
+				const question = closeQuestionCount.current;
 				// The question keeps its Panel, and names what closing it closes as the layout stands.
 				const read = (): PendingPanelClose | null => {
 					const tab = store.getSnapshot().tabs.find((candidate) => candidate.tabId === tabId);
@@ -635,7 +649,9 @@ export function useWorkbenchPanelWorkspace({
 					return {
 						dissolvesTab: collectPanelLeaves(tab.root).length === 1,
 						impact: { ended, running },
+						offersStopAsking: option !== undefined,
 						panelId,
+						question,
 						tabTitle,
 						target: { id: panelContentId(panel.content), name: panelContentTitle(panel.content) },
 					};
@@ -652,11 +668,12 @@ export function useWorkbenchPanelWorkspace({
 						shown = next;
 						setPendingClose(next);
 					});
-					const finish = (accepted: boolean) => {
+					const finish = (accepted: boolean, optionChosen = false) => {
 						if (settled) {
 							return;
 						}
 						settled = true;
+						if (accepted && optionChosen) option?.choose();
 						unsubscribe();
 						signal.removeEventListener('abort', onAbort);
 						if (pendingConfirmationRef.current === finish) {
@@ -1278,8 +1295,8 @@ export function useWorkbenchPanelWorkspace({
 				),
 			);
 		},
-		confirmClose: () => {
-			pendingConfirmationRef.current?.(true);
+		confirmClose: (stopAsking) => {
+			pendingConfirmationRef.current?.(true, stopAsking);
 		},
 		restoreHeldTerminal:
 			heldRestores === undefined

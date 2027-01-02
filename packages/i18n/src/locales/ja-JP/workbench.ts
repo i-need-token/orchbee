@@ -471,6 +471,9 @@ export const jaJPWorkbenchMessages = {
 	'workbench.tabs.close.failed': '{label}を閉じられませんでした。',
 	'workbench.close.warning':
 		'{impact, select, running {{running}個のターミナルを終了します。} ended {終了した{ended}個のターミナルの出力を破棄します。} mixed {{running}個のターミナルを終了し、終了した{ended}個のターミナルの出力を破棄します。} other {その中のターミナルを終了します。}}',
+	'workbench.close.stopAsking': '今後は確認しない',
+	'workbench.close.stopAsking.effect': 'タブやパネルはすぐに閉じます。設定で元に戻せます。',
+	'workbench.close.stopAsking.notSaved': '設定を保存できませんでした。次に閉じるときも確認します。',
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} =1 { … ほか1個のタブ} other { … ほか#個のタブ}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'タブを閉じられませんでした。',

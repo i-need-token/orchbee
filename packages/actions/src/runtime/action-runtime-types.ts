@@ -99,6 +99,15 @@ interface ActionFailure {
 	readonly details?: unknown;
 }
 
+/** A box a question offers beside its answers, empty at first. */
+export interface ActionConfirmationOption {
+	/** Runs once the confirm answer is given with the box ticked; no other answer runs it. */
+	readonly choose: () => void;
+	/** What a ticked box does. */
+	readonly description: ActionMessageDescriptor;
+	readonly label: ActionMessageDescriptor;
+}
+
 export interface ActionConfirmation {
 	/**
 	 * Whether the question appears on its own, after the request that raised it left the person's
@@ -115,6 +124,8 @@ export interface ActionConfirmation {
 	 */
 	readonly defaultAnswer?: 'cancel' | 'confirm' | undefined;
 	readonly description: ActionMessageDescriptor;
+	/** The presenter shows its box and runs its choice; absent where the question offers none. */
+	readonly option?: ActionConfirmationOption | undefined;
 	readonly risk: 'destructive' | 'elevated' | 'routine';
 	readonly title: ActionMessageDescriptor;
 	/**

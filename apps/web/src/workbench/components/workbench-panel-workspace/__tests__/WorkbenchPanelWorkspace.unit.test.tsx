@@ -112,6 +112,7 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					childTerminalCreation={() => undefined}
 					childTerminalDrawerStart={null}
 					closeChildTerminal={() => undefined}
+					closeQuestionOption={() => undefined}
 					requestTerminalFocus={() => true}
 					resizeChildTerminalDrawer={() => undefined}
 					createPanelTerminal={unexpected}

@@ -12,6 +12,7 @@ use crate::workbench_state::worktree_launch::{WorktreeEdit, WorktreeToken};
 use super::{DrawnPresentationTarget, RenameDraftToken, RenameEdit};
 use crate::action_menu::{DrawnTabCreate, MenuTarget, MenuToken};
 use crate::client_view::{ClientKey, KeyEvent};
+use crate::confirmation_control::ConfirmationControl;
 use orchbee_workbench_protocol::WorkbenchTabId;
 
 /// One text entry for a capturing editor: a key, or a bracketed paste. `Paste(None)` reports a
@@ -262,11 +263,11 @@ pub enum BoardAction<'a> {
 pub enum CloseDecision {
     Tab {
         token: crate::workbench_state::CloseConfirmationToken,
-        confirm: bool,
+        control: ConfirmationControl,
     },
     Panel {
         token: crate::workbench_state::PanelCloseConfirmationToken,
-        confirm: bool,
+        control: ConfirmationControl,
     },
     Workspace {
         token: crate::workbench_state::workspace_close::WorkspaceCloseToken,

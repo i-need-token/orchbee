@@ -510,6 +510,22 @@ export const workbenchMessages = defineMessages({
 		description:
 			'What a close does: ends the terminals still running, and discards the output of the ended ones.',
 	},
+	closeStopAsking: {
+		id: 'workbench.close.stopAsking',
+		defaultMessage: enUSWorkbenchMessages['workbench.close.stopAsking'],
+		description:
+			'Box in the confirmation before closing a Tab, a Panel, or a terminal; it turns off the setting "Ask before closing".',
+	},
+	closeStopAskingEffect: {
+		id: 'workbench.close.stopAsking.effect',
+		defaultMessage: enUSWorkbenchMessages['workbench.close.stopAsking.effect'],
+		description: 'What that box does once it is ticked, and where to undo it.',
+	},
+	closeStopAskingNotSaved: {
+		id: 'workbench.close.stopAsking.notSaved',
+		defaultMessage: enUSWorkbenchMessages['workbench.close.stopAsking.notSaved'],
+		description: 'Notice after a close with that box ticked whose setting could not be saved.',
+	},
 	panelsNotApplied: {
 		id: 'workbench.panels.update.notApplied',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.update.notApplied'],

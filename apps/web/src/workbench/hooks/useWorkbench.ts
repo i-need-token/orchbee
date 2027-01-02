@@ -51,6 +51,11 @@ import {
 	type WorkbenchActiveLocation,
 	type WorkbenchSidebarScope,
 } from '../../project-workspace';
+import type { UserSettingsControl } from '../../user-settings';
+import {
+	createWorkbenchCloseQuestionOption,
+	type WorkbenchCloseQuestionOption,
+} from '../model/createWorkbenchCloseQuestionOption';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchWorktreeSettingId } from '../types/workbench-worktree-form';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
@@ -328,6 +333,8 @@ interface WorkbenchActionConfirmationView {
 	readonly description: string;
 	/** Tells one question from the next, so each one shows its own second. */
 	readonly id: number;
+	/** The box it offers, empty at first; absent where it offers none. */
+	readonly option?: { readonly description: string; readonly label: string } | undefined;
 	readonly title: string;
 }
 
@@ -400,7 +407,10 @@ export interface WorkbenchView {
 	readonly activeWorkspaceMachineDeleted: boolean;
 	readonly actionScope: ActionScope;
 	readonly cancelProjectWorkspaceConfirmation: () => void;
-	readonly confirmProjectWorkspaceAction: () => void;
+	/** The box a question before closing offers, for the questions the Panels ask themselves. */
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
+	/** Gives the confirm answer, with whether the box the question offers was ticked. */
+	readonly confirmProjectWorkspaceAction: (optionChosen: boolean) => void;
 	/** Present when an authority decides the Panels, whose new terminals then show as it answers. */
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly createWorkspace: (input?: WorkbenchSidebarWorkspaceCreation) => void;
@@ -706,6 +716,8 @@ interface UseWorkbenchOptions {
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalSurfaceAvailable: boolean;
+	/** The Session's settings, which the question before closing can change; absent where it has none. */
+	readonly userSettings?: UserSettingsControl | undefined;
 	readonly webPages?: WorkbenchWebPages | undefined;
 	/** Whether Desktop shows pages in this window, where a Session that serves them opens new ones. */
 	readonly webPagesShown: boolean;
@@ -739,6 +751,7 @@ export function useWorkbench({
 	storage,
 	suppressClientUpdateFailureNotice = false,
 	terminalSurfaceAvailable,
+	userSettings,
 	webPages,
 	webPagesShown,
 }: UseWorkbenchOptions): WorkbenchView {
@@ -764,9 +777,14 @@ export function useWorkbench({
 		otherMachines,
 		webPages,
 	);
-	const pendingProjectWorkspaceConfirmation = React.useRef<((accepted: boolean) => void) | null>(
-		null,
+	const { reportCloseStopAskingNotSaved } = authorityNotice;
+	const closeQuestionOption = React.useMemo(
+		() => createWorkbenchCloseQuestionOption(userSettings, reportCloseStopAskingNotSaved),
+		[reportCloseStopAskingNotSaved, userSettings],
 	);
+	const pendingProjectWorkspaceConfirmation = React.useRef<
+		((accepted: boolean, optionChosen?: boolean) => void) | null
+	>(null);
 	// Tells each question from the one before it.
 	const confirmationCount = React.useRef(0);
 	const [projectWorkspaceConfirmation, setProjectWorkspaceConfirmation] =
@@ -1364,6 +1382,7 @@ export function useWorkbench({
 		agentPanelViews,
 		agentStartMachine,
 		authority: authorityNotice.authority,
+		closeQuestionOption,
 		contentMoveMenu,
 		floatedAreas,
 		floatingWindows,
@@ -1853,9 +1872,11 @@ export function useWorkbench({
 				new Promise<boolean>((resolve) => {
 					pendingProjectWorkspaceConfirmation.current?.(false);
 					let settled = false;
-					const finish = (accepted: boolean) => {
+					const { option } = confirmation;
+					const finish = (accepted: boolean, optionChosen = false) => {
 						if (settled) return;
 						settled = true;
+						if (accepted && optionChosen) option?.choose();
 						signal.removeEventListener('abort', onAbort);
 						if (pendingProjectWorkspaceConfirmation.current === finish) {
 							pendingProjectWorkspaceConfirmation.current = null;
@@ -1876,6 +1897,13 @@ export function useWorkbench({
 						defaultAnswer: confirmation.defaultAnswer ?? 'cancel',
 						description: formatActionMessage(confirmation.description),
 						id: confirmationCount.current,
+						option:
+							option === undefined
+								? undefined
+								: {
+										description: formatActionMessage(option.description),
+										label: formatActionMessage(option.label),
+									},
 						title: formatActionMessage(confirmation.title),
 					});
 					signal.addEventListener('abort', onAbort, { once: true });
@@ -2229,7 +2257,9 @@ export function useWorkbench({
 		actionScope: actions.scope,
 		activateWorkspace: activateWorkspaceClosingOverlay,
 		cancelProjectWorkspaceConfirmation: () => pendingProjectWorkspaceConfirmation.current?.(false),
-		confirmProjectWorkspaceAction: () => pendingProjectWorkspaceConfirmation.current?.(true),
+		closeQuestionOption,
+		confirmProjectWorkspaceAction: (optionChosen) =>
+			pendingProjectWorkspaceConfirmation.current?.(true, optionChosen),
 		chooseAgentConfirmation,
 		changeMachine,
 		activeWorkspaceElsewhere,

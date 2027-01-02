@@ -439,6 +439,9 @@ export const zhTWWorkbenchMessages = {
 	'workbench.tabs.close.failed': '無法關閉 {label}。',
 	'workbench.close.warning':
 		'{impact, select, running {將結束 {running, plural, other {# 個終端機}}。} ended {將捨棄 {ended, plural, other {# 個已結束終端機}}的輸出。} mixed {將結束 {running, plural, other {# 個終端機}}，並捨棄 {ended, plural, other {# 個已結束終端機}}的輸出。} other {將結束其中的終端機。}}',
+	'workbench.close.stopAsking': '以後不再詢問',
+	'workbench.close.stopAsking.effect': '分頁和面板會直接關閉，可在設定中改回來。',
+	'workbench.close.stopAsking.notSaved': '無法儲存設定，下次關閉時仍會詢問。',
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} =1 { …以及另外 1 個分頁} other { …以及另外 # 個分頁}}\n{warning}',
 	'workbench.tabs.close.notApplied': '無法關閉這些分頁。',

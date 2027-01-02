@@ -45,14 +45,14 @@ pub(crate) struct CloseStatusText<'a> {
 }
 
 impl Locale {
-    pub(crate) const fn tab_close_cancel_label(self) -> &'static str {
+    pub(crate) const fn close_cancel_label(self) -> &'static str {
         match self {
             Self::EnUs => "Cancel",
             Self::ZhCn => "取消",
         }
     }
 
-    pub(crate) const fn tab_close_confirm_label(self) -> &'static str {
+    pub(crate) const fn close_confirm_label(self) -> &'static str {
         match self {
             Self::EnUs => "Close",
             Self::ZhCn => "关闭",
@@ -113,6 +113,22 @@ impl Locale {
         match self {
             Self::EnUs => "Close Floating Window?",
             Self::ZhCn => "关闭浮窗？",
+        }
+    }
+
+    /// The box of a close question: ticked, closing asks no more.
+    pub(crate) const fn close_stop_asking(self) -> &'static str {
+        match self {
+            Self::EnUs => "Don't ask again",
+            Self::ZhCn => "以后不再询问",
+        }
+    }
+
+    /// What that box does, and where to undo it.
+    pub(crate) const fn close_stop_asking_effect(self) -> &'static str {
+        match self {
+            Self::EnUs => "Tabs and Panels will close right away. You can change this in Settings.",
+            Self::ZhCn => "标签页和面板会直接关闭，可在设置中改回。",
         }
     }
 

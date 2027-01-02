@@ -11,6 +11,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { WorkbenchConfirmationOption } from '../../../workbench-confirmation-option/WorkbenchConfirmationOption';
 import type { WorkbenchPanelWorkspaceView } from '../../types/panel-workspace-view';
 import styles from './WorkbenchPanelCloseDialog.module.css';
 
@@ -24,9 +25,12 @@ export function WorkbenchPanelCloseDialog({
 }: WorkbenchPanelCloseDialogProps): React.ReactNode {
 	// The question keeps its words while the dialog fades out after the person answered it.
 	const [close, setClose] = React.useState(view.pendingClose);
+	const [stopAsking, setStopAsking] = React.useState(false);
 	const closeButton = React.useRef<HTMLButtonElement>(null);
 	if (view.pendingClose !== null && view.pendingClose !== close) {
 		setClose(view.pendingClose);
+		// A question that only follows its Panel's new name keeps the box as the person left it.
+		if (view.pendingClose.question !== close?.question) setStopAsking(false);
 	}
 	return (
 		<AlertDialog
@@ -55,6 +59,14 @@ export function WorkbenchPanelCloseDialog({
 						</AlertDialogDescription>
 					)}
 				</AlertDialogHeader>
+				{close?.offersStopAsking === true ? (
+					<WorkbenchConfirmationOption
+						checked={stopAsking}
+						description={view.messages.closeStopAskingEffect}
+						label={view.messages.closeStopAsking}
+						onCheckedChange={setStopAsking}
+					/>
+				) : null}
 				<AlertDialogFooter className={styles['footer']}>
 					{/* Escape cancels; Close holds the focus, so Enter closes as in the TUI. */}
 					<AlertDialogCancel>
@@ -63,7 +75,11 @@ export function WorkbenchPanelCloseDialog({
 							Esc
 						</Kbd>
 					</AlertDialogCancel>
-					<AlertDialogAction onClick={view.confirmClose} ref={closeButton} variant='destructive'>
+					<AlertDialogAction
+						onClick={() => view.confirmClose(stopAsking)}
+						ref={closeButton}
+						variant='destructive'
+					>
 						{view.messages.close}
 						<Kbd aria-hidden='true' className={styles['shortcut']}>
 							Enter

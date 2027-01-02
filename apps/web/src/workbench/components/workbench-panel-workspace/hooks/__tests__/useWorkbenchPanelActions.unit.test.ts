@@ -103,6 +103,7 @@ function Harness({
 	const actions = useWorkbenchPanelActions({
 		activeTab: activeTabOverride,
 		authority,
+		closeQuestionOption: () => undefined,
 		createPanelTerminal,
 		machineMarks: null,
 		operations: {

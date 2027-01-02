@@ -356,6 +356,9 @@ pub(crate) struct Editor {
     file: FileState,
     next: u64,
     state: State,
+    /// Changes asked for outside the page, such as "Don't ask again" in a close question. They
+    /// share the page's order: one in flight at a time.
+    outside: changes::Changes,
     presentation: PresentationPhase,
     surface_presented: bool,
     /// Why a change the person asked for was not kept, for the Settings notice.
@@ -601,6 +604,9 @@ impl Editor {
         self.settle(token, true)
     }
     fn settle(&mut self, token: Token, refused: bool) -> bool {
+        if self.outside.settle(token, refused) {
+            return true;
+        }
         let State::Open(page) = &mut self.state else {
             return false;
         };
@@ -637,22 +643,59 @@ impl Editor {
     }
     /// An edit the Server has not answered.
     pub(crate) fn in_flight(&self) -> bool {
-        matches!(&self.state, State::Open(page) if page.changes.in_flight())
+        self.outside.in_flight()
+            || matches!(&self.state, State::Open(page) if page.changes.in_flight())
     }
     /// The oldest waiting change, once the one before it is answered: one edit for its row.
     pub(crate) fn next_submission(&mut self) -> Option<Submission> {
-        if !matches!(&self.state, State::Open(page) if page.changes.ready()) {
+        let waits = self.outside.ready()
+            || matches!(&self.state, State::Open(page) if page.changes.ready());
+        if !waits || self.in_flight() {
             return None;
         }
         let token = self.allocate()?;
-        let State::Open(page) = &mut self.state else {
-            return None;
+        let changes = match &mut self.state {
+            _ if self.outside.ready() => &mut self.outside,
+            State::Open(page) => &mut page.changes,
+            _ => return None,
         };
-        let changes = page.changes.send(token)?.changes().to_vec();
+        let changes = changes.send(token)?.changes().to_vec();
         Some(Submission {
             token,
             operation: SettingsOperation::Edit { changes },
         })
+    }
+    /// Whether "Don't ask again" in a close question could keep its word: the Session has Ask
+    /// before closing, that is on, and its settings file can take the change.
+    pub(crate) fn can_stop_asking(&self) -> bool {
+        self.file == FileState::Usable
+            && !self.outside.waits(Row::ConfirmClose)
+            && self.latest.as_ref().is_some_and(|latest| {
+                latest.published.contains(&"terminal.confirm_close") && latest.values.confirm_close
+            })
+    }
+    /// Asks for Ask before closing to be off, without the page.
+    pub(crate) fn stop_asking(&mut self) {
+        let Some(latest) = &self.latest else {
+            return;
+        };
+        let mut requested = latest.values.clone();
+        requested.confirm_close = false;
+        let changes = orchbee_user_settings::values::value_changes(&latest.values, &requested, &[]);
+        // Another Client may have turned it off since the question opened.
+        if !changes.is_empty() {
+            self.outside.push(changes::Change::new(
+                Row::ConfirmClose,
+                changes,
+                None,
+                &latest.values,
+                &requested,
+            ));
+        }
+    }
+    /// Drops the changes asked for outside the page, whose answers can no longer arrive.
+    pub(crate) fn forget_outside(&mut self) {
+        self.outside = changes::Changes::default();
     }
     /// Why the last change was not kept, once.
     pub(crate) fn take_notice(&mut self) -> Option<crate::localization::SettingsNotice> {
@@ -662,6 +705,7 @@ impl Editor {
         self.state = State::Closed;
         self.surface_presented = false;
         self.latest = None;
+        self.forget_outside();
     }
     /// Keeps `confirmed` as the newest settings where nothing newer was seen.
     fn follow_latest(&mut self, confirmed: &Confirmed) {

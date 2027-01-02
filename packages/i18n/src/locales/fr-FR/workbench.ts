@@ -483,6 +483,11 @@ export const frFRWorkbenchMessages = {
 	'workbench.tabs.close.failed': 'Impossible de fermer {label}.',
 	'workbench.close.warning':
 		'{impact, select, running {Met fin à {running, plural, one {# terminal} other {# terminaux}}.} ended {Supprime la sortie de {ended, plural, one {# terminal terminé} other {# terminaux terminés}}.} mixed {Met fin à {running, plural, one {# terminal} other {# terminaux}} et supprime la sortie de {ended, plural, one {# terminal terminé} other {# terminaux terminés}}.} other {Met fin à ses terminaux.}}',
+	'workbench.close.stopAsking': 'Ne plus demander',
+	'workbench.close.stopAsking.effect':
+		'Les onglets et les panneaux se fermeront aussitôt. Vous pouvez changer cela dans les Paramètres.',
+	'workbench.close.stopAsking.notSaved':
+		'Impossible d’enregistrer le réglage. La confirmation sera encore demandée à la prochaine fermeture.',
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} =1 { … et 1 autre onglet} other { … et # autres onglets}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'Impossible de fermer les onglets.',

@@ -80,6 +80,7 @@ const UNHINTED_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_mi
 const FALLBACK_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(250);
 
 mod agent_board;
+mod close_question;
 mod close_reconciliation;
 mod control_takeover;
 mod history_positions;
@@ -374,6 +375,8 @@ pub struct WorkbenchClientView<'a> {
     completion_reminder: Option<&'a super::completion_reminders::Reminder>,
     menu: Option<&'a action_menus::MenuEpisode>,
     state: Option<ClientStateView<'a>>,
+    /// The controls of the close question that opened last.
+    close_question: Option<&'a close_question::OpenCloseQuestion>,
     panes: &'a [KeyedProjection],
     retained_frames: Option<retained_frames::RetainedView<'a>>,
     titles: Option<&'a presentation_titles::PresentationTitles>,
@@ -1747,6 +1750,7 @@ impl<'a> WorkbenchClientView<'a> {
             quota_resume: None,
             completion_reminder: None,
             state: None,
+            close_question: None,
             resize: None,
             panes: &[],
             retained_frames: None,
@@ -1807,6 +1811,7 @@ impl<'a> WorkbenchClientView<'a> {
             quota_resume: None,
             completion_reminder: None,
             state: Some(state.view()),
+            close_question: None,
             resize: None,
             panes,
             retained_frames: None,
@@ -2072,6 +2077,7 @@ pub struct WorkbenchClientUi {
     next_fallback_poll: Option<orchbee_client_exchange::time::Instant>,
     publications: Option<Box<dyn crate::workbench_port::ChangeWatch>>,
     held_intents: held_intent::HeldIntents,
+    close_question: close_question::OpenCloseQuestion,
     /// The Panel focus history Last Panel steps back through.
     panel_focus_history: last_panel::PanelFocusHistory,
     viewer_recovery: viewer_recovery::ViewerRecovery,
@@ -2325,6 +2331,7 @@ impl WorkbenchClientUi {
             next_fallback_poll: None,
             publications: None,
             held_intents: held_intent::HeldIntents::default(),
+            close_question: close_question::OpenCloseQuestion::default(),
             panel_focus_history: last_panel::PanelFocusHistory::default(),
             viewer_recovery: viewer_recovery::ViewerRecovery::default(),
             retirement_failure: None,
@@ -2382,6 +2389,7 @@ impl WorkbenchClientUi {
             resize: None,
             child_drawer_start: self.child_drawer_start,
             state: state.map(WorkbenchClientState::view),
+            close_question: Some(&self.close_question),
             panes: &self.projections,
             retained_frames: state.map(|state| self.retained_frames.view(state)),
             titles: Some(&self.presentation_titles),

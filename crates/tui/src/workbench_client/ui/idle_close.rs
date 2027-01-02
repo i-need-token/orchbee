@@ -12,24 +12,18 @@
 //! which cannot tell who controls that terminal. While `terminal.confirm_close` is off the Server
 //! asks nobody, so every Client sends its close there.
 
+use super::close_question::CloseQuestion;
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::workbench_client::mailbox::{CloseAdmissionError, MutationAdmissionError};
 use crate::workbench_state::{
-    ClientPhaseKind, CloseConfirmationToken, ControllerMode, OPERATION_TOTAL,
-    PanelCloseConfirmationToken, WorkbenchClientState,
+    ClientPhaseKind, ControllerMode, OPERATION_TOTAL, WorkbenchClientState,
 };
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Target {
-    Tab(CloseConfirmationToken),
-    Panel(PanelCloseConfirmationToken),
-}
-
 impl WorkbenchClientUi {
-    /// Asks the Server whether the just-opened confirmation of `target` may close unasked, keeping
-    /// it hidden until the answer. A close the Client cannot send presents the confirmation.
-    pub(super) fn begin_idle_close(&mut self, target: Target) {
+    /// Asks the Server whether what the just-opened `question` names may close unasked, keeping the
+    /// question hidden until the answer. A close the Client cannot send presents it.
+    pub(super) fn begin_idle_close(&mut self, question: CloseQuestion) {
         let server_decides = !self.preferences.confirm_close
             || self.state.as_ref().is_some_and(|state| {
                 matches!(
@@ -48,8 +42,8 @@ impl WorkbenchClientUi {
         else {
             return;
         };
-        let closed = match target {
-            Target::Tab(token) => match mailbox.try_enqueue_close_for(
+        let closed = match question {
+            CloseQuestion::Tab(token) => match mailbox.try_enqueue_close_for(
                 state,
                 deadline,
                 &self.clock,
@@ -61,7 +55,7 @@ impl WorkbenchClientUi {
                 Err(CloseAdmissionError::Closed(closed)) => Some(closed),
                 _ => None,
             },
-            Target::Panel(token) => match mailbox.try_enqueue_panel_for(
+            CloseQuestion::Panel(token) => match mailbox.try_enqueue_panel_for(
                 state,
                 deadline,
                 &self.clock,

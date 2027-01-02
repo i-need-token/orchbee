@@ -97,6 +97,9 @@ was refused, the file has a syntax error, cannot be read or is not a regular fil
 would be too large, its location cannot be used, or the write failed. A syntax error points to
 `orchbee config check` for the position. A snapshot that finds the file unparsable or unreadable
 drops every waiting change and names that reason once. No request is replayed automatically.
+“Don't ask again” in a [close question](native-tab-close-sets.md#dont-ask-again) asks for
+`terminal.confirm_close` to be off in the same way and order, without the page; what the page would
+say of a refusal stands on the window's status line.
 
 A row whose key the file sets carries a changed marker after its title, effect included. Del on a
 changed row, or its painted Restore

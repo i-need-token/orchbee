@@ -110,6 +110,8 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportMachineMove: (machine: string, left: WorkbenchMachineMoveLeft) => void;
 	/** An Agent destination failed revalidation, so nothing moved; the TUI says the same. */
 	readonly reportAgentNavigationUnavailable: () => void;
+	/** "Don't ask again" in a close question was not saved; it stays until a press. */
+	readonly reportCloseStopAskingNotSaved: () => void;
 	readonly reportDuplicationStopped: (stop: WorkbenchTabDuplicationStop) => void;
 	/**
 	 * A move of the Session onto this window's version runs, or waits for the reason its offer names;
@@ -711,6 +713,9 @@ export function useWorkbenchAuthorityNotice(
 			lifetime: 'timed',
 		});
 	});
+	const reportCloseStopAskingNotSaved = useMemoizedFn(() => {
+		setNotice({ descriptor: workbenchMessages.closeStopAskingNotSaved, lifetime: 'until-press' });
+	});
 	const reportUpdateUnavailable = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateUnavailable, lifetime: 'until-press' });
 	});
@@ -893,6 +898,7 @@ export function useWorkbenchAuthorityNotice(
 		machineName,
 		reportActionOutcome,
 		reportAgentNavigationUnavailable,
+		reportCloseStopAskingNotSaved,
 		reportDuplicationStopped,
 		reportMachineMove,
 		reportSessionSwitcherFailure,

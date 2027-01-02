@@ -53,7 +53,7 @@
 	},
 	"ask-before-closing": {
 		"title": "Fermez onglets et panneaux sans confirmation",
-		"text": "Désactivez **Demander avant de fermer** dans Paramètres › Terminal, et ils se ferment aussitôt, quoi qu’ils exécutent. La confirmation reste demandée pour les fichiers et les pages web aux modifications non enregistrées."
+		"text": "Cochez **Ne plus demander** quand Orchbee demande confirmation avant de fermer, et les onglets et panneaux se fermeront ensuite aussitôt, quoi qu’ils exécutent. **Demander avant de fermer**, dans Paramètres › Terminal, est le même réglage. La confirmation reste demandée pour les fichiers et les pages web aux modifications non enregistrées."
 	},
 	"repository-worktrees": {
 		"title": "Des paramètres d’arbres de travail propres à un dépôt",

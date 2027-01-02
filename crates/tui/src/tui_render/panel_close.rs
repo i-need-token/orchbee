@@ -2,11 +2,9 @@
 //! to its exact confirmation token. It does not submit closure or infer physical disposal from
 //! the displayed state.
 
-use super::modal::{
-    Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, ModalAction, dialog_layout,
-    modal_key_label, paint_dialog,
-};
-use crate::client_view::{Binding, KeyCode, Modifiers};
+use super::close_question::{self, CloseQuestion};
+use super::modal::DialogRow;
+use crate::confirmation_control::CloseControls;
 use crate::localization::Locale;
 use crate::tui_hit_map::{HitMapBuilder, HitTarget};
 use crate::tui_presentation::ModalPresentation;
@@ -18,6 +16,8 @@ use ratatui::{Frame, layout::Rect};
 pub(super) struct PanelModalDraw {
     pub(super) area: Rect,
     pub(super) prompt: ModalPresentation<PanelCloseConfirmationToken>,
+    /// Whether it showed the question's box.
+    pub(super) boxed: bool,
 }
 
 /// The localized decision a Panel close presents, resolved before geometry.
@@ -70,18 +70,47 @@ pub(super) fn render(
         dissolves_tab: confirmation.dissolves_tab(),
         consequence: locale.close_warning(confirmation.impact()),
     };
-    render_prepared(frame, locale, confirmation.token(), &copy, theme, hits)
+    render_prepared(
+        frame,
+        locale,
+        (confirmation.token(), confirmation.controls()),
+        &copy,
+        theme,
+        hits,
+    )
 }
 
 /// The same atomic admission and paint the production compositor uses, from resolved copy.
 fn render_prepared(
     frame: &mut Frame<'_>,
     locale: Locale,
-    token: PanelCloseConfirmationToken,
+    (token, controls): (PanelCloseConfirmationToken, CloseControls),
     copy: &PanelCloseCopy,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> PanelModalDraw {
+    let question = CloseQuestion {
+        title: &copy.title,
+        rows: &|| rows(copy, locale),
+        controls,
+        target: &|control| HitTarget::PanelClose { token, control },
+    };
+    close_question::paint(frame, &question, locale, theme, hits).map_or(
+        PanelModalDraw {
+            area: Rect::default(),
+            prompt: ModalPresentation::NotPresented,
+            boxed: false,
+        },
+        |draw| PanelModalDraw {
+            area: draw.area,
+            prompt: ModalPresentation::Presented(token),
+            boxed: draw.boxed,
+        },
+    )
+}
+
+/// What closes and where, then what closing it ends.
+fn rows(copy: &PanelCloseCopy, locale: Locale) -> Vec<DialogRow<'_>> {
     let mut rows = Vec::new();
     if let Some((target, tab)) = &copy.target {
         rows.extend([
@@ -115,55 +144,7 @@ fn render_prepared(
         rows.push(DialogRow::Prose(locale.panel_close_last_panel().into()));
     }
     rows.push(DialogRow::Prose(copy.consequence.as_str().into()));
-    let escape = modal_key_label(theme, &Binding::new(KeyCode::Esc, Modifiers::NONE));
-    let confirm = modal_key_label(theme, &Binding::new(KeyCode::Enter, Modifiers::NONE));
-    let actions = [
-        ModalAction::new(
-            locale.panel_close_cancel_label(),
-            super::controls::ActionKind::Secondary,
-            true,
-        )
-        .with_shortcut(&escape),
-        // Closing a Panel ends or discards its terminals, as closing a Tab does.
-        ModalAction::new(
-            locale.panel_close_confirm_label(),
-            super::controls::ActionKind::Primary,
-            true,
-        )
-        .with_shortcut(&confirm)
-        .with_tone(crate::action_projection::ActionTone::Destructive)
-        .focused(true),
-    ];
-    let dialog = Dialog {
-        title: &copy.title,
-        class: DialogClass::Narrow,
-        rows,
-        footer: DialogFooter::Actions(&actions),
-    };
-    let Some(layout) = dialog_layout(frame.area(), &dialog, theme) else {
-        return PanelModalDraw {
-            area: Rect::default(),
-            prompt: ModalPresentation::NotPresented,
-        };
-    };
-    let target = |confirm| HitTarget::PanelClose { token, confirm };
-    paint_dialog(
-        frame,
-        &dialog,
-        &layout,
-        &DialogTargets {
-            close: target(false),
-            actions: &[target(false), target(true)],
-            dismiss_outside: false,
-            scroll: None,
-        },
-        theme,
-        hits,
-    );
-    PanelModalDraw {
-        area: layout.area,
-        prompt: ModalPresentation::Presented(token),
-    }
+    rows
 }
 
 #[cfg(test)]

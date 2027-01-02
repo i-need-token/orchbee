@@ -438,6 +438,9 @@ export const zhCNWorkbenchMessages = {
 	'workbench.tabs.close.failed': '没能关闭 {label}。',
 	'workbench.close.warning':
 		'{impact, select, running {将结束 {running} 个终端。} ended {将丢弃 {ended} 个已结束终端的输出。} mixed {将结束 {running} 个终端，并丢弃 {ended} 个已结束终端的输出。} other {将结束其中的终端。}}',
+	'workbench.close.stopAsking': '以后不再询问',
+	'workbench.close.stopAsking.effect': '标签页和面板会直接关闭，可在设置中改回。',
+	'workbench.close.stopAsking.notSaved': '没能保存设置，下次关闭时还会询问。',
 	'workbench.tabs.close.description':
 		'{names}{more, plural, =0 {} other {……以及另外 # 个标签页}}\n{warning}',
 	'workbench.tabs.close.notApplied': '没能关闭这些标签页。',

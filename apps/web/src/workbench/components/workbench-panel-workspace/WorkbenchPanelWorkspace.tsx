@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { PointerDragLabel, runningPointerDrags } from '../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../actions/createSharedPanelTerminal';
+import type { WorkbenchCloseQuestionOption } from '../../model/createWorkbenchCloseQuestionOption';
 import type { PanelWorkspaceStore } from './model/PanelWorkspaceStore';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
@@ -43,6 +44,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly terminalAgentStart?: WorkbenchPanelWorkspaceView['terminalAgentStart'];
 	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
+	/** The box its question before closing offers; keep it stable across renders. */
+	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly fileTitles?: WorkbenchPanelWorkspaceView['fileTitles'];
 	readonly fileViews?: WorkbenchPanelWorkspaceView['fileViews'];
@@ -96,6 +99,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	terminalAgentStart,
 	childTerminalDrawerStart,
 	closeChildTerminal,
+	closeQuestionOption,
 	createPanelTerminal,
 	fileTitles,
 	fileViews,
@@ -135,6 +139,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		terminalAgentStart,
 		childTerminalDrawerStart,
 		closeChildTerminal,
+		closeQuestionOption,
 		createPanelTerminal,
 		fileTitles,
 		fileViews,

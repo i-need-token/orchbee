@@ -2,6 +2,7 @@ use super::*;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::{
     client_view::{ClientKey, ClientView},
+    confirmation_control::ConfirmationControl,
     localization::Locale,
     terminal_input::{InputDispatcher, PointerProbe, TerminalInputPort, TerminalInputUnavailable},
     tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget},
@@ -428,7 +429,13 @@ fn tab_close_confirm_uses_shared_destructive_intent_without_changing_cancel_or_a
                         .unwrap();
                     let map = hits.finish();
                     let (x, y) = cell(&map, width, height, |target| {
-                        matches!(target, HitTarget::TabClose { confirm: true, .. })
+                        matches!(
+                            target,
+                            HitTarget::TabClose {
+                                control: ConfirmationControl::Confirm,
+                                ..
+                            }
+                        )
                     });
                     let label_x = if theme.filled_actions() { x + 1 } else { x + 2 };
                     assert_eq!(
@@ -440,7 +447,10 @@ fn tab_close_confirm_uses_shared_destructive_intent_without_changing_cancel_or_a
                         .find(|candidate| {
                             matches!(
                                 map.hit_target_at(*candidate, y),
-                                Some(HitTarget::TabClose { confirm: false, .. })
+                                Some(HitTarget::TabClose {
+                                    control: ConfirmationControl::Cancel,
+                                    ..
+                                })
                             )
                         })
                         .unwrap();
