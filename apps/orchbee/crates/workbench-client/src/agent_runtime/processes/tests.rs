@@ -181,7 +181,8 @@ fn input_needs_the_servers_current_agent_and_its_anchor_alone_in_this_sample() {
         let server = ServerIdentity { identity, anchor };
         assert_eq!(input_provider(&facts, server, false), expected, "{case}");
     }
-    // An option no grammar lists leaves both answers open until the Agent's interface shows.
+    // An option no grammar lists leaves this sample open, which the Server's word or a state read
+    // off the Agent's interface settles.
     let unlisted = process(
         20,
         Some(10),
@@ -192,6 +193,12 @@ fn input_needs_the_servers_current_agent_and_its_anchor_alone_in_this_sample() {
         identity: unknown(Reason::UnclassifiedArguments),
         anchor: run(20),
     };
+    let named = ServerIdentity {
+        identity: agent,
+        ..server
+    };
+    let facts = sample(vec![shell.clone(), unlisted.clone()]);
+    assert_eq!(input_provider(&facts, named, false), Ok("claude-code"));
     for (rows, shown, expected) in [
         (vec![&shell, &unlisted], false, Err(Unidentified)),
         (vec![&shell, &unlisted], true, Ok("claude-code")),
@@ -289,7 +296,7 @@ fn runtime_entrypoints_exclude_eval_flags_prompt_mentions_and_forged_argv0() {
     for (image, command, expected) in [
         (
             "node.exe",
-            r#"node.exe "C:\工具\codex.js" "task""#,
+            r#"node.exe "C:\工具\codex.js" "fix it""#,
             Some("codex"),
         ),
         (

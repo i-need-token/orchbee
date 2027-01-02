@@ -158,7 +158,10 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
             &["--resume", "-r", "--session-id"],
             &["-c", "--continue", "--fork-session", "--worktree"],
         ),
-        P::Antigravity => options(&["--conversation"], &["-c", "--continue", "--new-project"]),
+        P::Antigravity => options(
+            &["--conversation", "--resume", "-r"],
+            &["-c", "--continue", "--new-project"],
+        ),
         P::Kimi => options(
             &["--session", "-S", "--resume", "-r"],
             &["-C", "--continue"],

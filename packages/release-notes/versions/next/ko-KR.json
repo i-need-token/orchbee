@@ -163,7 +163,7 @@
 		"text": "mise처럼 릴리스 압축 파일을 풀어 설치한 Pi, 그리고 npm으로 설치한 GitHub Copilot이나 Grok이 인식됩니다."
 	},
 	"agy-commands": {
-		"text": "`agy --hub`, `agy login`처럼 인터페이스가 없는 Antigravity CLI 명령은 더 이상 열린 대화로 간주되지 않습니다."
+		"text": "`agy --hub`, `agy login`처럼 인터페이스가 없는 에이전트 명령은 더 이상 열린 에이전트나 대화로 간주되지 않습니다. 에이전트의 새 버전에 추가되는 명령도 마찬가지입니다."
 	},
 	"codex-resume-clock": {
 		"text": "그사이에 터미널을 클릭하거나 스크롤하거나 입력해도 Codex는 한도가 풀리면 계속 진행하며, 시간대가 다른 머신에서도 제시간에 재개합니다."

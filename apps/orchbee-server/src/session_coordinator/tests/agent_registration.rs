@@ -413,7 +413,7 @@ mod process_samples {
         assert!(session.observe_host_screen_with_directory(
             target,
             &sample,
-            None,
+            Default::default(),
             Some(first.clone()),
             now,
             now
@@ -422,7 +422,7 @@ mod process_samples {
         assert!(session.observe_host_screen_with_directory(
             target,
             &sample,
-            None,
+            Default::default(),
             Some(second.clone()),
             later,
             later
@@ -430,7 +430,7 @@ mod process_samples {
         assert!(!session.observe_host_screen_with_directory(
             target,
             &sample,
-            None,
+            Default::default(),
             Some(first),
             now,
             later
@@ -441,9 +441,14 @@ mod process_samples {
         );
         // A new observation without a directory retains the last known directory for this physical owner.
         let last = later + Duration::from_millis(1);
-        assert!(
-            session.observe_host_screen_with_directory(target, &sample, None, None, last, last)
-        );
+        assert!(session.observe_host_screen_with_directory(
+            target,
+            &sample,
+            Default::default(),
+            None,
+            last,
+            last
+        ));
         assert_eq!(session.cached_checkpoint_directories(&targets)[0].1, second);
         let mut stale = targets.clone();
         stale[0].target.worker = worker(2);
@@ -1167,7 +1172,7 @@ mod process_samples {
             assert!(session.observe_host_screen_with_directory(
                 target,
                 &sample,
-                None,
+                Default::default(),
                 Some(directory),
                 at,
                 at

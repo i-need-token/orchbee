@@ -325,11 +325,17 @@ anchor can be named. The state turns verdicts into one result: `agent` with grad
   every process from its anchor up to the sample's Job root was created after the Host read that
   command's start marker; any missing evidence keeps `recognized`. The rule and its reasons are
   in the CLI's [typed-run boundaries](../../orchbee/docs/native-terminal-run.md#typed-run-boundaries).
+- Interface: arguments that no grammar lists, and a command line that cannot be read, leave open
+  whether the Agent runs with its interface or does one thing and ends, as `login` or a server does.
+  No list of commands can settle that, since each release of an Agent may bring more. The result
+  therefore stays `unknown`, with `unclassified-arguments` or `command-line-unreadable`, until the
+  Agent's interface shows in the terminal, and is `agent` from then on until the run ends. It shows
+  once the program has [taken the terminal over](agent-screen-model.md#inputs-and-rule-ownership), a
+  screen rule sees its state, or the program reports one, each read between two samples that name
+  the same run.
 - Consumption: Panel process reports and screen fallback attribute only the published run. A run is
-  published when its result is `agent`, or `unknown` with `unclassified-arguments` or
-  `command-line-unreadable`, so Agents started with unlisted arguments stay visible; a run that stays
-  `detached-console` is never published. A published run stays published until it ends, and only
-  then is an exit reported.
+  published once its result is `agent`. It then stays published until it ends, under `unknown`
+  results too, and only then is an exit reported.
 
 The invariants and deterministic traces live in
 `src/session_coordinator/process_observation/identity.rs` and its adjacent tests. `identify` answers the

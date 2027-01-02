@@ -177,7 +177,10 @@ reuse it rather than keeping their own tables.
   argument unless written `--name=value`, and interactive list options every one up to the next
   option; interactive optional options are written bare or as
   `--name=value` and never consume the next argument, so `--resume <word>` still leaves `<word>` to
-  the positional rule. Each grammar lists the resume option the Server types for its provider and
+  the positional rule. Under that rule a first word that could be a command no grammar lists yet is
+  unclassified even where other words are a prompt, since a newer release brings commands: one of
+  ASCII letters, digits, `-`, `_` and `:` that starts with a letter, not after `--` and not directly
+  behind a bare optional option. Each grammar lists the resume option the Server types for its provider and
   that option's documented short alias, and the launch-time `--session-id` an Agent start passes
   Grok, Gemini, Qwen Code, Copilot and Pi, with Grok's `-s` alias. MiMo Code and DevEco Code share
   OpenCode's grammar, and Kilo all of it but the commands. An option that hands the work to another
@@ -188,7 +191,7 @@ reuse it rather than keeping their own tables.
 - Runtime entries: the runtime skips its own listed options before the script, including the
   value-less `--expose-gc` that Qwen's `cli-entry.js` passes when it re-executes `cli.js`. Both Qwen
   files are package entries, so the outer `cli-entry.js` run anchors a Qwen sample.
-- `AGENT_PROVIDER_REGISTRY_VERSION` is 22. It changes whenever an entry's recognition meaning
+- `AGENT_PROVIDER_REGISTRY_VERSION` is 23. It changes whenever an entry's recognition meaning
   changes: a provider, alias, install root, version root, renamed image root or form, package entry,
   title or grammar option joining or leaving the registry.
 - Results: `AgentProcessIdentity` is `agent` with grade `confirmed` or `recognized`, `none`,

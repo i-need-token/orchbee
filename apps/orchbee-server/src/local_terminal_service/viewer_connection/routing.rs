@@ -740,7 +740,7 @@ pub(super) fn valid_process_record(
         &viewer.handle,
         viewer.target,
         &sample,
-        None,
+        crate::agent_screen::ScreenEvidence::default(),
         None,
         started,
     );

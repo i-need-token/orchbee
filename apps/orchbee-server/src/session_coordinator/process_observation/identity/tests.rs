@@ -1,5 +1,5 @@
 //! Deterministic traces for the identity state: settle, identifier reuse, restart, hand-off,
-//! ambiguity, failure runs, detached consoles, and the published-run compatibility rule.
+//! ambiguity, failure runs, detached consoles, and when a run shows.
 use super::*;
 use AgentReportProvider as P;
 use orchbee_agent_observation_protocol::{
@@ -33,6 +33,8 @@ struct Trace {
     state: IdentityState,
     origin: Instant,
     open: Option<Open>,
+    /// Whether the samples to come show an interface in the terminal.
+    interface: bool,
 }
 
 /// A command the shell echoed and whose start marker the Host read at `started`, if it reported
@@ -51,6 +53,7 @@ impl Trace {
             state: IdentityState::default(),
             origin: Instant::now(),
             open: None,
+            interface: false,
         }
     }
     fn at(&self, ms: u64) -> Instant {
@@ -60,7 +63,7 @@ impl Trace {
     fn sample(&mut self, ms: u64, rows: &[AgentProcessRow]) -> Option<u32> {
         let verdict = evaluate_agent_sample(rows, false);
         self.state
-            .observe(self.at(ms), rows, verdict, self.open)
+            .observe(self.at(ms), rows, verdict, self.open, self.interface)
             .map(|run| run.sequence)
     }
     fn fail(&mut self, ms: u64) {
@@ -310,7 +313,7 @@ fn failures_keep_the_result_briefly_and_never_end_a_run() {
 }
 
 #[test]
-fn detached_and_unresolved_anchors_keep_reasons_and_compatible_publication() {
+fn a_run_shows_once_it_is_known_to_have_an_interface_in_the_terminal() {
     // A program that has not attached yet settles once it attaches.
     let mut t = Trace::new();
     let attached = agent(20, 10, 200, P::Claude);
@@ -322,23 +325,46 @@ fn detached_and_unresolved_anchors_keep_reasons_and_compatible_publication() {
     t.sample(500, &[SHELL, attached]);
     assert_eq!(t.result(), recognized(P::Claude));
     assert_eq!(t.published(), Some((1, 20)));
-    // One that stays detached is visible as unknown and never published.
+    // One that stays detached is visible as unknown and never published, whatever the terminal
+    // shows.
     let mut t = Trace::new();
+    t.interface = true;
     t.sample(0, &[SHELL, detached]);
     t.sample(500, &[SHELL, detached]);
     assert_eq!(t.result(), Identity::Unknown(Reason::DetachedConsole));
     assert_eq!(t.published(), None);
-    // Unlisted arguments stay unknown but keep their shipped Panel visibility.
-    let mut t = Trace::new();
-    let unlisted = AgentProcessRow {
-        recognition: AgentProcessRecognition::Unresolved {
-            provider: Some(P::Claude),
-            reason: AgentUnresolvedProcess::UnclassifiedArguments,
-        },
-        ..attached
-    };
-    t.sample(0, &[SHELL, unlisted]);
-    t.sample(500, &[SHELL, unlisted]);
-    assert_eq!(t.result(), Identity::Unknown(Reason::UnclassifiedArguments));
-    assert_eq!(t.published(), Some((1, 20)));
+    // Arguments that no grammar lists, and a command line nobody can read, are an Agent's from when
+    // its interface shows until it ends, also while it shows none for a while.
+    for (doubt, reason) in [
+        (
+            AgentUnresolvedProcess::UnclassifiedArguments,
+            Reason::UnclassifiedArguments,
+        ),
+        (
+            AgentUnresolvedProcess::CommandLineUnreadable,
+            Reason::CommandLineUnreadable,
+        ),
+    ] {
+        let mut t = Trace::new();
+        let doubtful = AgentProcessRow {
+            recognition: AgentProcessRecognition::Unresolved {
+                provider: Some(P::Claude),
+                reason: doubt,
+            },
+            ..attached
+        };
+        for ms in [0, 500, 5000] {
+            t.sample(ms, &[SHELL, doubtful]);
+        }
+        assert_eq!(t.result(), Identity::Unknown(reason));
+        assert_eq!(t.published(), None);
+        t.interface = true;
+        t.sample(6000, &[SHELL, doubtful]);
+        t.interface = false;
+        t.sample(7000, &[SHELL, doubtful]);
+        assert_eq!(t.result(), recognized(P::Claude));
+        assert_eq!(t.published(), Some((1, 20)));
+        assert_eq!(t.sample(8000, &[SHELL]), Some(1));
+        assert_eq!(t.published(), None);
+    }
 }

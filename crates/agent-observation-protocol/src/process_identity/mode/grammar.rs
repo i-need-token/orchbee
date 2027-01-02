@@ -1387,12 +1387,15 @@ pub const ANTIGRAVITY: AgentModeGrammar = AgentModeGrammar {
         "--continue",
         "--dangerously-skip-permissions",
         "--new-project",
+        "--no-server",
         "--remote-agent",
         "--remote-control",
         "--sandbox",
+        "--server",
     ],
     interactive_optional_options: &["-i", "--prompt-interactive"],
     interactive_options: &[
+        "-r",
         "--add-dir",
         "--agent",
         "--conversation",
@@ -1401,6 +1404,7 @@ pub const ANTIGRAVITY: AgentModeGrammar = AgentModeGrammar {
         "--mode",
         "--model",
         "--project",
+        "--resume",
         "--settings",
     ],
     ..base(M::Interactive)

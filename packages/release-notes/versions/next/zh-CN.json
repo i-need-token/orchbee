@@ -163,7 +163,7 @@
 		"text": "从发布压缩包解压的 Pi（例如用 mise 安装的），以及用 npm 安装的 GitHub Copilot 和 Grok，现在能被认出来。"
 	},
 	"agy-commands": {
-		"text": "`agy --hub`、`agy login` 等没有界面的 Antigravity CLI 命令，不再被当成打开的对话。"
+		"text": "没有界面的 Agent 命令，如 `agy --hub`、`agy login`，不再被当成打开的 Agent 或对话；Agent 新版本增加的命令也一样。"
 	},
 	"codex-resume-clock": {
 		"text": "等待额度恢复期间，在 Codex 的终端里点击、滚动或打过字，它到时仍会继续；在另一个时区的机器上，时间也不会再算错。"

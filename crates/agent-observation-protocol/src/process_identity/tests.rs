@@ -405,7 +405,7 @@ fn recognition_matrix_rows_and_counterexamples() {
             Some(vec![
                 "node",
                 r"C:\npm\node_modules\@openai\codex\bin\codex.js",
-                "task",
+                "fix it",
             ]),
             interactive(P::Codex, S::PackageEntry),
         ),
@@ -816,7 +816,7 @@ fn recognition_matrix_rows_and_counterexamples() {
         (
             "interactive form",
             "gemini.exe",
-            Some(vec!["gemini", "summarize"]),
+            Some(vec!["gemini", "summarize this"]),
             interactive(P::Gemini, S::NativeImage),
         ),
         (
@@ -848,6 +848,38 @@ fn recognition_matrix_rows_and_counterexamples() {
             "kimi.exe",
             Some(vec!["kimi", "task"]),
             unresolved(Some(P::Kimi), U::UnclassifiedArguments),
+        ),
+        // A first word that no grammar lists may name a command of a newer release, which may have
+        // no interface. A prompt that names none, and a word an option may take, tell of one.
+        (
+            "may name a command",
+            "agy.exe",
+            Some(vec!["agy", "serve-page", "explain this"]),
+            unresolved(Some(P::Antigravity), U::UnclassifiedArguments),
+        ),
+        (
+            "may name a command",
+            "claude.exe",
+            Some(vec!["claude", "--continue", "hello"]),
+            unresolved(Some(P::Claude), U::UnclassifiedArguments),
+        ),
+        (
+            "names no command",
+            "claude.exe",
+            Some(vec!["claude", "--resume", "login-page"]),
+            interactive(P::Claude, S::NativeImage),
+        ),
+        (
+            "names no command",
+            "agy.exe",
+            Some(vec!["agy", "你好"]),
+            interactive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "names no command",
+            "agy.exe",
+            Some(vec!["agy", "--", "hello"]),
+            interactive(P::Antigravity, S::NativeImage),
         ),
         // Runtime decoys never borrow names from arguments, including a forged argv[0].
         (

@@ -163,7 +163,7 @@
 		"text": "Orchbee erkennt jetzt auch Pi, wenn es wie bei mise aus seinem Release-Archiv entpackt wurde, sowie GitHub Copilot und Grok, wenn sie mit npm installiert wurden."
 	},
 	"agy-commands": {
-		"text": "`agy --hub`, `agy login` und die anderen Befehle von Antigravity CLI ohne Oberfläche zählen nicht mehr als geöffnete Unterhaltung."
+		"text": "Agentenbefehle ohne Oberfläche wie `agy --hub` und `agy login` zählen nicht mehr als geöffneter Agent oder geöffnete Unterhaltung, auch solche nicht, die neuere Versionen eines Agenten mitbringen."
 	},
 	"codex-resume-clock": {
 		"text": "Codex macht nach seinem Limit auch dann weiter, wenn Sie inzwischen in seinem Terminal geklickt, gescrollt oder getippt haben, und auf einer Maschine in einer anderen Zeitzone zur richtigen Zeit."

@@ -98,7 +98,7 @@ impl Remote {
     }
 
     /// Commits a sample of the terminal, `after` the one before, that finds its shell in [`FOLDER`]
-    /// and there the Pi that is the process `agent`, if any.
+    /// and there the Pi that is the process `agent`, if any, with its interface.
     fn sample(&mut self, after: Duration, agent: Option<u32>) {
         self.now += after;
         let target = self.target();
@@ -125,11 +125,12 @@ impl Remote {
                 .collect(),
         };
         let folder = WorkbenchDirectoryPath::parse(FOLDER).unwrap();
+        let screen = crate::agent_screen::ScreenEvidence::new(None, agent.is_some());
         let mut coordinator = self.service.coordinator.lock().unwrap();
         assert!(coordinator.observe_host_screen_with_directory(
             target,
             &sample,
-            None,
+            screen,
             Some(folder),
             self.now,
             self.now

@@ -177,10 +177,11 @@ impl Fixture {
             processes,
             launch_kind: None,
         };
+        let screen = crate::agent_screen::ScreenEvidence::new(None, agent.is_some());
         let folder = WorkbenchDirectoryPath::parse(FOLDER).ok();
         assert!(
             (self.session)
-                .observe_host_screen_with_directory(target, &sample, None, folder, now, now)
+                .observe_host_screen_with_directory(target, &sample, screen, folder, now, now)
         );
     }
 

@@ -777,7 +777,7 @@ fn found_in(service: &LocalTerminalService, folder: &str) {
                 root_pid: 1,
                 processes: Vec::new(),
             },
-            None,
+            Default::default(),
             Some(orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(folder).unwrap()),
             now,
             now,

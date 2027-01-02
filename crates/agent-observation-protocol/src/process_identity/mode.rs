@@ -38,7 +38,8 @@ pub struct AgentModeGrammar {
     pub interactive_list_options: &'static [&'static str],
     /// Those of the options above whose value is the folder the Agent works in.
     pub folder_options: &'static [&'static str],
-    /// The mode of other positional arguments, such as an initial prompt or a project path.
+    /// The mode of other positional arguments, such as an initial prompt or a project path. A first
+    /// one that may name a command of a newer release never counts as interactive.
     pub positional: AgentInvocationMode,
 }
 
@@ -90,9 +91,11 @@ impl AgentModeGrammar {
         let mut mode = AgentInvocationMode::Interactive;
         let mut first_positional = true;
         let mut command = false;
+        let mut may_have_value = false;
         let mut index = 0;
         while let Some(arg) = args.get(index) {
             index += 1;
+            let may_be_value = std::mem::take(&mut may_have_value);
             if arg == "--" {
                 if index < args.len() {
                     mode = worse(mode, self.positional);
@@ -110,6 +113,7 @@ impl AgentModeGrammar {
                     return AgentInvocationMode::Noninteractive;
                 }
                 if self.interactive_optional_options.contains(&name) {
+                    may_have_value = !inline_value;
                     continue;
                 }
                 if self.interactive_flags.contains(&name) && !inline_value {
@@ -128,6 +132,7 @@ impl AgentModeGrammar {
                 mode = AgentInvocationMode::Unclassified;
                 continue;
             }
+            let mut word = self.positional;
             if std::mem::take(&mut first_positional) {
                 if self.noninteractive_commands.contains(&arg.as_str()) {
                     return AgentInvocationMode::Noninteractive;
@@ -136,14 +141,29 @@ impl AgentModeGrammar {
                     command = true;
                     continue;
                 }
+                if word == AgentInvocationMode::Interactive
+                    && !may_be_value
+                    && may_name_command(arg)
+                {
+                    word = AgentInvocationMode::Unclassified;
+                }
             }
-            mode = worse(mode, self.positional);
+            mode = worse(mode, word);
         }
         if self.requires_command && !command {
             return AgentInvocationMode::Unclassified;
         }
         mode
     }
+}
+
+/// Whether `word` may name a command that the grammar does not list, as one a newer release
+/// brought. Several words, a path and text in another script never do.
+fn may_name_command(word: &str) -> bool {
+    word.starts_with(|first: char| first.is_ascii_alphabetic())
+        && word
+            .chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || "-_:".contains(letter))
 }
 
 fn worse(current: AgentInvocationMode, next: AgentInvocationMode) -> AgentInvocationMode {

@@ -12,7 +12,10 @@
 //!   `unknown` with `sample-failed`.
 //! - Ambiguity is timed from the first sample of an unbroken ambiguous stretch, so a published run
 //!   whose screen no sample can attribute stops standing for its last state after [`STALE`].
-//! - A run is published to Panel reports at most once and stays published until it ends.
+//! - Arguments that no grammar lists, and a command line that cannot be read, leave open whether
+//!   the Agent runs with its interface or without one. Such a run is an `agent` once its interface
+//!   showed in the terminal, and from then on until it ends.
+//! - A run is published to Panel reports once it is an `agent`, and stays published until it ends.
 //! - A run is `confirmed` only while the shell-echoed command it started in is still open, and
 //!   only when its anchor descends from the shell through processes all created after the Host
 //!   read that command's start marker. Samples cannot place a start between two of them, and an
@@ -20,7 +23,7 @@
 //!   `recognized`.
 
 use orchbee_agent_observation_protocol::{
-    AgentAnchor, AgentIdentityGrade, AgentIdentityUnknownReason as Reason,
+    AgentAnchor, AgentAnchorEvidence, AgentIdentityGrade, AgentIdentityUnknownReason as Reason,
     AgentIdentityUnsupportedReason, AgentProcessIdentity as Identity, AgentProcessRow,
     AgentReportProvider, AgentSampleVerdict,
 };
@@ -114,15 +117,17 @@ impl IdentityState {
         self.run.is_some() || self.pending.is_some()
     }
 
-    /// Applies one successful sample and returns the run it ended, if any.
+    /// Applies one successful sample and returns the run it ended, if any. `interface` is whether
+    /// the Agent this sample names showed its interface in the terminal.
     pub(crate) fn observe(
         &mut self,
         at: Instant,
         rows: &[AgentProcessRow],
         verdict: AgentSampleVerdict,
         open: Option<Open>,
+        interface: bool,
     ) -> Option<Run> {
-        let ended = self.apply(at, rows, verdict, open);
+        let ended = self.apply(at, rows, verdict, open, interface);
         self.ambiguous_since = (self.result == Identity::Unknown(Reason::AmbiguousCandidates))
             .then(|| self.ambiguous_since.unwrap_or(at));
         ended
@@ -134,6 +139,7 @@ impl IdentityState {
         rows: &[AgentProcessRow],
         verdict: AgentSampleVerdict,
         open: Option<Open>,
+        interface: bool,
     ) -> Option<Run> {
         self.last_success = Some(at);
         let command = open.map(|open| open.command);
@@ -145,7 +151,7 @@ impl IdentityState {
             {
                 self.result = match verdict {
                     AgentSampleVerdict::Anchor(anchor) if anchor_of(anchor, run) => {
-                        graded(anchor.result(), run, command)
+                        proven(anchor, run, interface, command)
                     }
                     AgentSampleVerdict::Unresolved { reason, .. } => Identity::Unknown(reason),
                     _ => Identity::Unknown(Reason::AmbiguousCandidates),
@@ -157,7 +163,7 @@ impl IdentityState {
                 run.pid = anchor.pid;
                 run.created = anchor.creation_time;
                 self.run = Some(run);
-                self.result = graded(anchor.result(), run, command);
+                self.result = proven(anchor, run, interface, command);
                 self.publish();
                 return None;
             }
@@ -187,7 +193,7 @@ impl IdentityState {
                             .map(|open| open.command),
                     };
                     self.run = Some(run);
-                    graded(anchor.result(), run, command)
+                    proven(anchor, run, interface, command)
                 }
                 Some(pending) if same_anchor(pending.anchor, anchor) => {
                     Identity::Unknown(Reason::Settling)
@@ -230,33 +236,37 @@ impl IdentityState {
         true
     }
 
-    /// Panel reports show interactive runs, and keep showing runs whose arguments are not yet
-    /// classified or readable so shipped Agents with unlisted arguments stay visible.
+    /// Panel reports show a run from when it is an `agent`.
     fn publish(&mut self) {
         if let Some(run) = self.run.as_mut()
-            && matches!(
-                self.result,
-                Identity::Agent { .. }
-                    | Identity::Unknown(
-                        Reason::UnclassifiedArguments | Reason::CommandLineUnreadable
-                    )
-            )
+            && matches!(self.result, Identity::Agent { .. })
         {
             run.published = true;
         }
     }
 }
 
-/// Raises a recognized run to `confirmed` while the command it appeared in is still open.
-fn graded(result: Identity, run: Run, open: Option<[u8; 16]>) -> Identity {
-    match result {
-        Identity::Agent { provider, .. } if run.command.is_some() && run.command == open => {
-            Identity::Agent {
-                provider,
-                grade: AgentIdentityGrade::Confirmed,
-            }
+/// The result of the settled `run`, whose row in this sample `anchor` is. What its arguments leave
+/// open, its `interface` decides once it showed, and a published run is known to have one. An
+/// `agent` is `confirmed` while the command its run appeared in is still `open`.
+fn proven(anchor: AgentAnchor, run: Run, interface: bool, open: Option<[u8; 16]>) -> Identity {
+    let interactive = match anchor.evidence {
+        AgentAnchorEvidence::Interactive => true,
+        AgentAnchorEvidence::UnclassifiedArguments | AgentAnchorEvidence::CommandLineUnreadable => {
+            interface || run.published
         }
-        other => other,
+        AgentAnchorEvidence::DetachedConsole => false,
+    };
+    if !interactive {
+        return anchor.result();
+    }
+    Identity::Agent {
+        provider: anchor.provider,
+        grade: if run.command.is_some() && run.command == open {
+            AgentIdentityGrade::Confirmed
+        } else {
+            AgentIdentityGrade::Recognized
+        },
     }
 }
 

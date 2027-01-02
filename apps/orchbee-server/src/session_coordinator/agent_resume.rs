@@ -124,10 +124,9 @@ fn recorded(provider: AgentResumeProvider) -> Option<AgentConversationProvider> 
 }
 
 /// The provider whose Agent a generation holds for certain under its latest sample's `identity`:
-/// that of an `Agent`, and of its run `published` as one while only its arguments are unknown, as
-/// those of a newer release, or its command line cannot be read, as once the Agent wrote a title
-/// over it, or while samples fail, as once its machine is out of reach: none of these says anything
-/// against the run.
+/// that of an `Agent`, and of its run `published` as one while the arguments or the command line of
+/// a process beside it tell nothing, or while samples fail, as once its machine is out of reach:
+/// none of these says anything against the run.
 fn held_provider(
     identity: &AgentProcessIdentity,
     published: Option<AgentReportProvider>,

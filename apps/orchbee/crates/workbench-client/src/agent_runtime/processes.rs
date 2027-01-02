@@ -109,8 +109,10 @@ fn row(facts: &TerminalProcess, argv: Option<&[String]>) -> AgentProcessRow {
 ///
 /// Arguments that no grammar lists, such as an option a newer Agent brought, prove neither an
 /// interactive run nor another one, and neither does the title some Agents write over their own
-/// command line on macOS and Linux. Such a run may receive input where `interface_shown`: its state
-/// was read off the Agent's own interface, or the Agent reported it.
+/// command line on macOS and Linux. The Server names such a run as an Agent once its interface
+/// showed in the terminal, which answers for this sample too. One of an older release leaves it
+/// open; the run may then receive input where `interface_shown`: its state was read off the Agent's
+/// own interface, or the Agent reported it.
 ///
 /// # Errors
 /// Refuses without a run, without its anchor in this sample, or when either answer is unknown
@@ -121,15 +123,14 @@ pub fn input_provider(
     interface_shown: bool,
 ) -> Result<&'static str, InputRefusal> {
     let ambiguous = AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::AmbiguousCandidates);
-    let shown = |identity| {
-        interface_shown
-            && matches!(
-                identity,
-                AgentProcessIdentity::Unknown(
-                    AgentIdentityUnknownReason::UnclassifiedArguments
-                        | AgentIdentityUnknownReason::CommandLineUnreadable
-                )
+    let open = |identity| {
+        matches!(
+            identity,
+            AgentProcessIdentity::Unknown(
+                AgentIdentityUnknownReason::UnclassifiedArguments
+                    | AgentIdentityUnknownReason::CommandLineUnreadable
             )
+        )
     };
     let Some(anchor) = server.anchor else {
         return Err(if server.identity == ambiguous {
@@ -153,14 +154,14 @@ pub fn input_provider(
         AgentProcessIdentity::Agent { provider, .. } if provider == anchor.provider => {}
         AgentProcessIdentity::Agent { .. } => return Err(InputRefusal::Ambiguous),
         identity if identity == ambiguous => return Err(InputRefusal::Ambiguous),
-        identity if shown(identity) => {}
+        identity if open(identity) && interface_shown => {}
         _ => return Err(InputRefusal::Unidentified),
     }
     let at_limit = sample.processes.len() >= MAXIMUM_PROCESS_SAMPLE_ROWS;
     match evaluate_agent_sample_for_run(&rows, at_limit, Some(anchor.pid)) {
         AgentSampleVerdict::Anchor(found) if found.pid == anchor.pid => match found.result() {
             AgentProcessIdentity::Agent { .. } => Ok(anchor.provider.native_provider_id()),
-            identity if shown(identity) => Ok(anchor.provider.native_provider_id()),
+            identity if open(identity) => Ok(anchor.provider.native_provider_id()),
             _ => Err(InputRefusal::Unidentified),
         },
         AgentSampleVerdict::Unresolved { reason, .. }

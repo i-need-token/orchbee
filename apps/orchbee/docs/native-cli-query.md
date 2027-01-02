@@ -539,25 +539,26 @@ ends it, and keeps it under `unknown` results, so input requires current evidenc
    `ambiguous-candidates` refuses as `agent-runtime-ambiguous`; any other `unknown` refuses as
    `agent-identity-unknown`.
 3. The shared sample verdict over that sample, placed against the Server's anchor as the Server
-   places its own samples, must name the same anchor as an interactive Agent.
+   places its own samples, must name the same anchor as an interactive Agent, or leave open whether
+   it is one by `unclassified-arguments` or `command-line-unreadable`.
    Another outermost candidate or several candidates refuse as `agent-runtime-ambiguous`; any
    other unresolved verdict refuses as `agent-identity-unknown`.
 4. The expected canonical provider must match the admitted one.
 
-Steps 2 and 3 also admit `unclassified-arguments`, and a `command-line-unreadable` of the anchor's
-own process, for an Agent addressed by its terminal whose state is known. Neither an option that no
-grammar lists, such as one a newer Agent brought, nor the title Pi and others write over their
-command line on macOS and Linux tells whether the run is interactive, but only the Agent's own
-interface, read by a [screen rule](../../orchbee-server/docs/agent-screen-model.md), or its own
-report gives it a state. Without this, such an Agent would show in every list and never take a
-message.
+Neither an option or a word that no grammar lists, such as one a newer Agent brought, nor the title
+Pi and others write over their command line on macOS and Linux tells whether the run is interactive.
+The Server answers that from the
+[interface](../../orchbee-server/docs/agent-canonical-model.md#process-identity-state) the Agent
+showed in its terminal, so what step 3 leaves open step 2 has settled. A Server of an earlier
+release leaves it open there too; step 2 then admits these two reasons for an Agent addressed by its
+terminal whose state is known, which only the Agent's own interface or report gives it.
 
 `agent get` reports `promptReady` only when this preflight admits its sample.
 
 The anchor is the run Panel reports attribute to the Terminal, so `foreground`, Panel reports and
 the TUI Agent display name the same run. An `agent` identity always has that anchor; a published
-run can also continue under `unknown` (for example `unclassified-arguments` or an opaque row
-outside the anchor), and the identity row explains why. A sample that names an Agent selects
+run can also continue under `unknown` (for example with an opaque row outside the anchor), and the
+identity row explains why. A sample that names an Agent selects
 nothing while the Server is still settling. The anchor can name a process the earlier sample no
 longer holds; the process rows stay the sample's. Ancestor rules, cycle and reused-parent
 handling, and the retained-Job boundary belong to the shared sample verdict the Server consumes.

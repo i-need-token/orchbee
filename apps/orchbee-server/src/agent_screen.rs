@@ -65,6 +65,26 @@ impl Detection {
         }
     }
 }
+/// What the terminal showed of the one Agent run that the process samples on both sides of it name.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ScreenEvidence {
+    /// The run's state, as a screen rule or the program's own status tells it.
+    pub(crate) detection: Option<Detection>,
+    /// Whether the run has an interface of its own there.
+    pub(crate) interface: bool,
+}
+impl ScreenEvidence {
+    /// A program that only prints neither takes the terminal over nor shows a state.
+    pub(crate) fn new(detection: Option<Detection>, taken_over: bool) -> Self {
+        let state = detection.is_some_and(|detection| {
+            detection.visible_idle || detection.visible_blocker || detection.visible_working
+        });
+        Self {
+            detection,
+            interface: taken_over || state,
+        }
+    }
+}
 /// Fully validated compiled rules; callers retain the engine instead of recompiling per sample.
 pub(crate) struct ScreenDetector(Vec<manifest::Manifest>);
 fn bounded(input: ScreenInput<'_>) -> Result<(), &'static str> {

@@ -5,7 +5,7 @@ use super::{
     agent_starts::Sampled,
     conversation_ids::{Reported, reported_session},
 };
-use crate::agent_screen::{Detection, Stability};
+use crate::agent_screen::{Detection, ScreenEvidence, Stability};
 use crate::binding_record::RecordedAgent;
 use crate::terminal_coordinator::{
     BindingViewerTarget, RetainedBindingResolution, TerminalCoordinator,
@@ -453,14 +453,18 @@ impl SessionCoordinator {
         started: Instant,
         now: Instant,
     ) -> bool {
-        self.observe_host_screen_with_directory(target, sample, detection, None, started, now)
+        let screen = ScreenEvidence::new(detection, false);
+        self.observe_host_screen_with_directory(target, sample, screen, None, started, now)
     }
 
     pub(crate) fn observe_host_screen_with_directory(
         &mut self,
         target: BindingViewerTarget,
         sample: &TerminalProcessInfo,
-        detection: Option<Detection>,
+        ScreenEvidence {
+            detection,
+            interface,
+        }: ScreenEvidence,
         directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         started: Instant,
         now: Instant,
@@ -532,7 +536,7 @@ impl SessionCoordinator {
         let (rows, verdict) = evaluate(sample, settled, kept.as_ref());
         let old = prior.and_then(Sample::published);
         let departed = identity
-            .observe(started, &rows, verdict, open)
+            .observe(started, &rows, verdict, open, interface)
             .filter(|run| run.published)
             .map(Selected::from);
         let left = departed.and_then(|_| prior?.run_processes.as_ref()?.directory.clone());

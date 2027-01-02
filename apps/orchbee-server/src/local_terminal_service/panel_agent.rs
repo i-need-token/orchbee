@@ -191,7 +191,7 @@ impl LocalTerminalService {
         handle: &crate::worker_obcn_carrier::WorkerRequestHandle,
         target: crate::terminal_coordinator::BindingViewerTarget,
         sample: &orchbee_terminal_protocol::TerminalProcessInfo,
-        screen: Option<crate::agent_screen::Detection>,
+        screen: crate::agent_screen::ScreenEvidence,
         directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         started: std::time::Instant,
     ) {

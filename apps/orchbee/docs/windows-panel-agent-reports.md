@@ -85,5 +85,5 @@ TUI Agent sidebar, show it; `panel process-info` reads its anchor through `ident
 it as the `agent-chain` foreground, and Agent input preflight and Agent start check the same run.
 No Client selects an Agent from its own sample, so a CLI sample that already names an Agent stays
 `root` while the Server is settling, and the sidebar and `foreground` never name different runs.
-A published run can continue under an `unknown` identity, such as unclassified arguments; the
-identity explains the grade and reason while the attribution stays.
+A published run can continue under an `unknown` identity, such as several candidates; the identity
+explains the grade and reason while the attribution stays.

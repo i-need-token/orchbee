@@ -163,7 +163,7 @@
 		"text": "Un Pi extrait de son archive de publication, comme le fait mise, et un GitHub Copilot ou un Grok installé avec npm sont reconnus."
 	},
 	"agy-commands": {
-		"text": "`agy --hub`, `agy login` et les autres commandes sans interface d’Antigravity CLI ne comptent plus comme une conversation ouverte."
+		"text": "Les commandes d’agent sans interface, comme `agy --hub` et `agy login`, ne comptent plus comme un agent ou une conversation ouverts, y compris celles qu’ajoutent les nouvelles versions d’un agent."
 	},
 	"codex-resume-clock": {
 		"text": "Codex reprend après sa limite même si vous avez entre-temps cliqué, fait défiler ou écrit dans son terminal, et à la bonne heure sur une machine d’un autre fuseau horaire."

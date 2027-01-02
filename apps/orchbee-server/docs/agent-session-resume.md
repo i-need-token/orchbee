@@ -678,8 +678,9 @@ process may hold another conversation than any bound id.
   process tree and command line are a typed start's, so every source reads it the same way. Claude
   Code starts without one, because its run table follows the conversation it holds.
 - **Unlisted options.** An option outside the provider's mode grammar, as a newer release may have,
-  leaves the run unclassified and its identity `Unknown`, as a word the grammar cannot place does.
-  The Panel shows such a run all the same, and every source of this section tells its session too.
+  leaves the run unclassified, as a word the grammar cannot place does, until the Agent's
+  [interface shows](agent-canonical-model.md#process-identity-state). The Panel shows the run from
+  then on, and every source of this section tells its session too.
   What the option takes is not known, so a resume does not repeat it, and a word after it counts as
   a positional argument.
 - **Stale ids.** The command line names the conversation the process started in. When the person

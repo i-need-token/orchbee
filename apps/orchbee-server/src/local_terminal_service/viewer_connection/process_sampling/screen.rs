@@ -5,7 +5,7 @@ use super::super::{
 };
 use crate::{
     agent_confirmation::StyledRow,
-    agent_screen::{Detection, ScreenDetector, ScreenInput},
+    agent_screen::{Detection, ScreenDetector, ScreenEvidence, ScreenInput},
     local_terminal_service::agent_confirmation::ConfirmationScreen,
     local_terminal_service::tab_close::evidence::{CloseFacts, CloseSample, ShellReport},
     session_coordinator::host_time_as_creation,
@@ -497,8 +497,7 @@ impl CapturedScreen {
             text,
             title: frame.title.as_deref().unwrap_or("").to_owned(),
             progress: progress(frame.progress),
-            // A shell leaves both off while it runs a command.
-            taken_over: frame.alternate_screen || frame.interaction.bracketed_paste(),
+            taken_over: taken_over(frame),
             sequence: frame.route.sequence.get(),
             generation: frame.route.generation.get(),
             revision: frame.route.revision,
@@ -514,6 +513,11 @@ impl CapturedScreen {
             taken_over: self.taken_over,
         }
     }
+}
+/// Whether the program in front has taken the terminal over: a shell leaves both modes off while it
+/// runs a command.
+fn taken_over(frame: &TerminalTextFrame) -> bool {
+    frame.alternate_screen || frame.interaction.bracketed_paste()
 }
 fn capture(
     viewer: &mut ViewerAttachment<'_>,
@@ -866,7 +870,7 @@ pub(super) fn observe(
     // The run both samples name, for the Agent's interface, and the screen captured between them, for
     // a confirmation decision.
     let mut bracketed = None;
-    let (sample, detection) = if let Some(selected) = selected {
+    let (sample, evidence) = if let Some(selected) = selected {
         let status = reported_detection(
             projection.and_then(|frame| frame.program_status),
             selected.created(),
@@ -898,13 +902,16 @@ pub(super) fn observe(
             Some(after) => {
                 let same = identify(&after) == Some(selected);
                 bracketed = same.then_some((selected, captured));
-                (after, detection.filter(|_| same))
+                let evidence = ScreenEvidence::new(detection, projection.is_some_and(taken_over));
+                (after, same.then_some(evidence))
             }
             None => (before, None),
         }
     } else {
         (before, None)
     };
+    let evidence = evidence.unwrap_or_default();
+    let detection = evidence.detection;
     let directory = checkpoint_directory(rules, reported, &sample);
     if stop.load(Ordering::Acquire) {
         return screen;
@@ -913,7 +920,7 @@ pub(super) fn observe(
         &viewer.handle,
         viewer.target,
         &sample,
-        detection,
+        evidence,
         directory,
         started,
     );
