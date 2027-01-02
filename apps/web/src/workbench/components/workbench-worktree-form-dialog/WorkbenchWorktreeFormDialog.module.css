@@ -62,6 +62,11 @@
 	overflow-wrap: anywhere;
 }
 
+/* The link's padding stands outside, so its text begins where the fields do. */
+.fields > .defaults {
+	margin-inline-start: calc(var(--ob-ref-space-2) * -1);
+}
+
 .location {
 	display: flex;
 	flex-wrap: wrap;

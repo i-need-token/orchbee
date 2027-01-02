@@ -276,7 +276,7 @@ export function WorkbenchWorktreeFormDialog({
 	const ownPage = changesRepository ? repositoryRoot : null;
 	const defaultsLink =
 		onOpenSetting === undefined || (ownPage === null && defaultsSetting === undefined) ? null : (
-			<div>
+			<div className={styles['defaults']}>
 				<Button
 					variant='link'
 					size='xs'
