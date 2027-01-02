@@ -21,10 +21,10 @@ const providers = [
 	'minimax',
 	'deepseek',
 	'mistral',
-	'stepfun',
 	'xiaomi',
 	'meta',
 	'alibaba',
+	'stepfun',
 ];
 const columns = [
 	'model',
