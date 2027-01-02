@@ -6,6 +6,7 @@ use crate::{RunAnchor, times::since};
 use std::{
     fs::{File, Metadata},
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom},
+    ops::Range,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -201,6 +202,28 @@ pub(crate) fn tail_text(path: &Path, most: u64) -> io::Result<String> {
         (_, Some(end)) => text[end + 1..].to_owned(),
         (_, None) => String::new(),
     })
+}
+
+/// The whole lines of `log` behind `from`, where a line ended, the last `most` bytes of them, and
+/// where they stand. A log in which none ends there any more was begun anew.
+pub(crate) fn lines_since(log: &Path, from: u64, most: u64) -> io::Result<(String, Range<u64>)> {
+    let mut file = File::open(log)?;
+    let length = file.metadata()?.len();
+    let mut goes_on = from <= length;
+    if goes_on && from > 0 {
+        let mut before = [0];
+        file.seek(SeekFrom::Start(from - 1))?;
+        file.read_exact(&mut before)?;
+        goes_on = before == *b"\n";
+    }
+    let start = (if goes_on { from } else { 0 }).max(length.saturating_sub(most));
+    file.seek(SeekFrom::Start(start))?;
+    let mut bytes = Vec::new();
+    file.take(length - start).read_to_end(&mut bytes)?;
+    let whole = (bytes.iter().rposition(|byte| *byte == b'\n')).map_or(0, |end| end + 1);
+    bytes.truncate(whole);
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    Ok((text, start..start + whole as u64))
 }
 
 /// A text field of a JSON object.

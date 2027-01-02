@@ -421,8 +421,9 @@ creation time. An answer costs Windows tens of milliseconds of processor time, s
 the lock is released or its holder ends or takes another lock. Oh My Pi writes no lock, so on
 Windows its run table tells nothing.
 
-The logs that all of Codex, of Doubao and of Cline share grow with everything their programs do.
-Each is read once from its start, and from then on only what was added since.
+The logs that all of Codex, of Doubao, of Cline and of Grok share, and the one that each Copilot
+keeps, grow with everything their programs do. Each is read once from its start, and from then on
+only what was added since.
 
 OpenCode, Kilo, MiMo Code and DevEco Code leave no mark, but give their terminal the title of the
 session on their screen, `<program> | <title>`, one of more than 40 characters cut short. The run is
@@ -436,9 +437,9 @@ the home folder elsewhere.
 | Provider id      | Record                                                                                                 | Admitted                                                                                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claude-code`    | `<directory>/sessions/<pid>.json`                                                                      | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript                                                           |
-| `grok`           | `~/.grok/active_sessions.json`                                                                         | the process's newest entry, opened at or after its creation                                                                                                             |
+| `grok`           | `~/.grok/active_sessions.json`, `~/.grok/logs/unified.jsonl`                                           | of the sessions the process has open, opened at or after its creation, the one it opened last, or was sent a message in since by the log                                |
 | `qwen-code`      | `~/.qwen/sessions/<pid>.json`                                                                          | an interactive (`tui`) entry started at or after the process's creation; one session only                                                                               |
-| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock`                                                       | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                                                                                |
+| `github-copilot` | `~/.copilot/logs/process-<start>-<pid>.log`, `~/.copilot/session-state/<id>/inuse.<pid>.lock`          | the one that its log names last as the one on its screen, where it names none the one it locked last, beside `events.jsonl`                                             |
 | `cline`          | `~/.cline/data/sessions/<id>/<id>.json`, `~/.cline/data/db/hub-events-hub-production.db`               | the newest the process started, named for a time since the run started, or the one it joined last in [Cline's background process](#clines-background-process)           |
 | `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`                                                        | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation                                                             |
 | `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`                                                         | the one conversation lock the process holds open                                                                                                                        |

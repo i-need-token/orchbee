@@ -177,6 +177,97 @@ fn each_doubao_is_in_the_conversation_its_own_process_noted_last() {
     );
 }
 
+/// One Copilot process keeps every conversation it opened open, so a person who went on to another
+/// one and back is in the one it names last, also when its log went on in a new file since. One
+/// without a message is none to come back to.
+#[test]
+fn a_copilot_is_in_the_conversation_on_its_screen() {
+    let home = Home::new();
+    let root = home.path.join(".copilot");
+    let logs = root.join("logs");
+    fs::create_dir_all(&logs).unwrap();
+    let started = home.now - 60 * MINUTE;
+    let opens = |pid: u32, conversation: &str, messages: bool| {
+        let folder = root.join("session-state").join(conversation);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(format!("inuse.{pid}.lock")), pid.to_string()).unwrap();
+        if messages {
+            fs::write(folder.join("events.jsonl"), "{}\n").unwrap();
+        }
+    };
+    let log = |pid: u32| logs.join(format!("process-{started}-{pid}.log"));
+    let shows = |pid: u32, conversation: &str| {
+        let line = format!(
+            "2027-01-01T23:55:28.734Z [INFO] Registering foreground session: {conversation}\n"
+        );
+        let mut log = (File::options().append(true).create(true)).open(log(pid));
+        std::io::Write::write_all(log.as_mut().unwrap(), line.as_bytes()).unwrap();
+    };
+    let shown = |pid: u32| {
+        let mut run = home.pi(pid, true);
+        run.agent = Agent::GitHubCopilot;
+        only(&home.path, run, Seen::default()).map(|held| held.id)
+    };
+    for pid in [1, 2] {
+        opens(pid, MINE, true);
+        opens(pid, THEIRS, true);
+        opens(pid, "empty", false);
+        shows(pid, MINE);
+        shows(pid, THEIRS);
+    }
+    assert_eq!(shown(1).as_deref(), Some(THEIRS));
+    shows(1, MINE);
+    assert_eq!(shown(1).as_deref(), Some(MINE));
+    shows(1, "empty");
+    assert_eq!(shown(1), None);
+
+    fs::rename(log(2), logs.join(format!("process-{started}-2.1.log"))).unwrap();
+    fs::write(log(2), "").unwrap();
+    assert_eq!(shown(2).as_deref(), Some(THEIRS));
+}
+
+/// A Grok goes back to a conversation that is still open without a word, so a person is there once
+/// a message was sent in it, whatever others note in the log they share and whatever Grok cuts off
+/// it.
+#[test]
+fn a_grok_is_in_the_conversation_it_opened_or_was_sent_a_message_in_last() {
+    let home = Home::new();
+    let root = home.path.join(".grok");
+    fs::create_dir_all(root.join("logs")).unwrap();
+    let minute = |minute: u32| format!("2100-01-01T00:{minute:02}:00.000Z");
+    let open = |pid: u32, id: &str, at: u32| serde_json::json!({ "session_id": id, "pid": pid, "cwd": "/work", "opened_at": minute(at) });
+    let entries = [open(1, MINE, 1), open(1, THEIRS, 2), open(2, "other", 3)];
+    let entries = serde_json::Value::from(entries.to_vec()).to_string();
+    fs::write(root.join("active_sessions.json"), entries).unwrap();
+    let noted = |pid: u32, id: &str, at: u32, msg: &str| {
+        let line = serde_json::json!({ "ts": minute(at), "pid": pid, "sid": id, "msg": msg });
+        format!("{line}\n")
+    };
+    let log = root.join("logs").join("unified.jsonl");
+    let shown = |pid: u32| {
+        let mut run = home.pi(pid, true);
+        run.agent = Agent::Grok;
+        only(&home.path, run, Seen::default()).map(|held| held.id)
+    };
+    assert_eq!(shown(1).as_deref(), Some(THEIRS));
+    let mut lines = vec![
+        noted(1, THEIRS, 4, "prompt.acp_send.start"),
+        noted(1, MINE, 5, "prompt.acp_send.start"),
+        noted(1, THEIRS, 6, "turn.complete"),
+        noted(2, THEIRS, 7, "prompt.acp_send.start"),
+    ];
+    fs::write(&log, lines.concat()).unwrap();
+    assert_eq!(shown(1).as_deref(), Some(MINE));
+
+    lines.drain(..3);
+    lines.extend(vec![noted(2, "other", 8, "turn.complete"); 8]);
+    fs::write(&log, lines.concat()).unwrap();
+    assert_eq!(shown(1).as_deref(), Some(MINE));
+    lines.push(noted(1, THEIRS, 9, "prompt.acp_send.start"));
+    fs::write(&log, lines.concat()).unwrap();
+    assert_eq!(shown(1).as_deref(), Some(THEIRS));
+}
+
 /// The first Cline leaves one process behind that holds the sessions of all later ones. Theirs went on to
 /// another session and back, and a window of Cline's looks on in one.
 #[test]

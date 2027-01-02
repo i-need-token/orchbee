@@ -11,10 +11,11 @@
 //! - Claude Code: `sessions/<pid>.json` in its configuration directory, which
 //!   [`claude`](crate::claude) reads, matched on its exact `procStart` on Windows and its
 //!   `startedAt` elsewhere.
-//! - Grok: `~/.grok/active_sessions.json`, the newest entry opened by the process.
+//! - Grok: `~/.grok/active_sessions.json`, of the sessions the process has open the one it opened,
+//!   or was sent a message in by its [log](grok), last.
 //! - Qwen Code: `~/.qwen/sessions/<pid>.json`, the entry of its interactive interface.
-//! - GitHub Copilot: `~/.copilot/session-state/<session>/inuse.<pid>.lock`, the one session the
-//!   process holds open, once its `events.jsonl` holds a conversation to resume.
+//! - GitHub Copilot: of the sessions the process holds open, the one it named last as shown in its
+//!   own [log](copilot), once its `events.jsonl` holds a conversation to resume.
 //! - Cline: `~/.cline/data/sessions/<session>/<session>.json`, the newest session the process
 //!   started, or the one it opened last in the [background process](cline) that holds those of other
 //!   runs.
@@ -40,22 +41,24 @@ use super::{
 use crate::{
     Agent, RunAnchor, RunProbe, Unnamed,
     antigravity::open_conversation,
-    files::{created, directories_since, json_file, listed, written_since},
-    times::{rfc3339_milliseconds, since, unix_milliseconds},
+    files::{json_file, listed, written_since},
+    times::{since, unix_milliseconds},
 };
 use serde::Deserialize;
 use std::path::Path;
 
 mod cline;
+mod copilot;
 mod doubao;
+mod grok;
 mod marks;
 
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
     let processes = probe.processes.as_slice();
     match probe.agent {
-        Agent::Grok => grok(home, processes),
+        Agent::Grok => grok::read(home, processes),
         Agent::QwenCode => qwen(home, processes),
-        Agent::GitHubCopilot => copilot(home, processes),
+        Agent::GitHubCopilot => copilot::read(home, processes),
         Agent::Cline => cline::read(home, processes),
         Agent::Kimi => kimi(home, processes),
         Agent::Antigravity => antigravity(home, probe),
@@ -80,26 +83,6 @@ pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
 }
 
 #[derive(Deserialize)]
-struct GrokEntry {
-    session_id: String,
-    pid: u64,
-    opened_at: String,
-}
-
-/// Grok keeps one entry per open session; a process that opened several holds the newest.
-fn grok(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let entries: Vec<GrokEntry> = json_file(&home.join(".grok").join("active_sessions.json"))?;
-    entries
-        .into_iter()
-        .filter_map(|entry| {
-            let opened = rfc3339_milliseconds(&entry.opened_at)?;
-            since(opened, process_started(processes, entry.pid)?).then_some((opened, entry))
-        })
-        .max_by_key(|(opened, _)| *opened)
-        .and_then(|(_, entry)| named(&entry.session_id))
-}
-
-#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct QwenEntry {
     pid: u64,
@@ -119,33 +102,6 @@ fn qwen(home: &Path, processes: &[RunAnchor]) -> Option<String> {
         .then(|| named(&entry.session_id))
         .flatten()
     }))
-}
-
-/// Copilot locks each session it holds open with `inuse.<pid>.lock`, holding its process id, in
-/// that session's folder; a new lock adds an entry there, so only folders written since the run
-/// started are looked in. Copilot writes the session's `events.jsonl` with its first message and
-/// cannot resume a session without one.
-fn copilot(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let state = home.join(".copilot").join("session-state");
-    let started = unix_milliseconds(processes.first()?.created)?;
-    sole(
-        directories_since(&state, started)
-            .into_iter()
-            .filter_map(|(name, folder)| {
-                processes.iter().find_map(|process| {
-                    let lock = folder.join(format!("inuse.{}.lock", process.pid));
-                    let metadata = std::fs::metadata(&lock).ok()?;
-                    let made = created(&metadata)?;
-                    let holder = std::fs::read_to_string(&lock).ok()?;
-                    (metadata.len() <= 32
-                        && holder.trim_end() == process.pid.to_string()
-                        && since(made, unix_milliseconds(process.created)?)
-                        && folder.join("events.jsonl").is_file())
-                    .then(|| named(&name))
-                    .flatten()
-                })
-            }),
-    )
 }
 
 #[derive(Deserialize)]

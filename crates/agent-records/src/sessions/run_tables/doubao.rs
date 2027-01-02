@@ -9,13 +9,11 @@
 use super::super::named;
 use crate::{
     RunAnchor,
-    files::{listed, modified},
+    files::{lines_since, listed, modified},
     times::{since, unix_milliseconds},
 };
 use std::{
     collections::BTreeMap,
-    fs::File,
-    io::{self, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
 };
@@ -50,9 +48,9 @@ impl Logs {
         let mut added = Vec::new();
         for log in logs.into_iter().rev() {
             let from = self.read.get(&log).copied().unwrap_or(0);
-            if let Ok((text, end)) = lines_since(&log, from, left) {
+            if let Ok((text, place)) = lines_since(&log, from, left) {
                 left = left.saturating_sub(text.len() as u64);
-                self.read.insert(log, end);
+                self.read.insert(log, place.end);
                 added.push(text);
             }
         }
@@ -89,22 +87,6 @@ fn conversation(line: &str) -> Option<String> {
     let (_, event) = line.split_once(part)?;
     let (_, rest) = event.split_once(before)?;
     named(rest.split_once('"')?.0)
-}
-
-/// The whole lines of `log` behind `from`, the last `most` bytes of them, and where they end. A log
-/// that is shorter now was begun anew.
-fn lines_since(log: &Path, from: u64, most: u64) -> io::Result<(String, u64)> {
-    let mut file = File::open(log)?;
-    let length = file.metadata()?.len();
-    let from = if from > length { 0 } else { from };
-    let start = from.max(length.saturating_sub(most));
-    file.seek(SeekFrom::Start(start))?;
-    let mut bytes = Vec::new();
-    file.take(length - start).read_to_end(&mut bytes)?;
-    let whole = (bytes.iter().rposition(|byte| *byte == b'\n')).map_or(0, |end| end + 1);
-    bytes.truncate(whole);
-    let text = String::from_utf8_lossy(&bytes).into_owned();
-    Ok((text, start + whole as u64))
 }
 
 pub(super) fn read(home: &Path, processes: &[RunAnchor]) -> Option<String> {
