@@ -100,8 +100,8 @@
 		"text": "Depois do espaço de trabalho vem o nome que você deu à aba, ao painel ou ao terminal filho, ou então o branch ou o número da aba, em vez de um lugar como Painel 1."
 	},
 	"busy-agents": {
-		"title": "Agentes trabalhando pesam menos na janela",
-		"text": "Mostrar um agente que não para de escrever consome menos tempo de processador. Sem aceleração gráfica, é menos da metade, e rolar a tela também custa menos."
+		"title": "Agentes trabalhando pesam menos no computador",
+		"text": "Mostrar um agente trabalhando consome menos tempo de processador, na janela e nos programas em segundo plano. Sem aceleração gráfica, a janela consome menos da metade, e rolar a tela também custa menos."
 	},
 	"dated-versions": {
 		"title": "Versão 1, numerada pela data",

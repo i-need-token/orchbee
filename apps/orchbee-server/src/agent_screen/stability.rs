@@ -24,6 +24,10 @@ impl Stability {
     pub(crate) fn published(&self) -> Detection {
         self.published
     }
+    /// Whether the last sample showed the end of the published work, which more have to confirm.
+    pub(crate) fn holds_idle(&self) -> bool {
+        self.pending_idle.is_some()
+    }
     /// Time is supplied as monotonic milliseconds. A stale sample has no effect.
     pub(crate) fn prepare(
         &self,

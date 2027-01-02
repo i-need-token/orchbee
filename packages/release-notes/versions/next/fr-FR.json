@@ -100,8 +100,8 @@
 		"text": "Après l’espace de travail vient le nom que vous avez donné à l’onglet, au panneau ou au terminal enfant, ou à défaut la branche ou le numéro de l’onglet, au lieu d’un repère comme Panneau 1."
 	},
 	"busy-agents": {
-		"title": "Les agents au travail pèsent moins sur la fenêtre",
-		"text": "Afficher un agent qui écrit sans arrêt prend moins de temps processeur. Sans accélération graphique, c’est moins de la moitié, et le défilement coûte moins lui aussi."
+		"title": "Les agents au travail pèsent moins sur l’ordinateur",
+		"text": "Afficher un agent au travail prend moins de temps processeur, dans la fenêtre comme dans les programmes en arrière-plan. Sans accélération graphique, la fenêtre en prend moins de la moitié, et le défilement coûte moins lui aussi."
 	},
 	"dated-versions": {
 		"title": "Version 1, numérotée par date",

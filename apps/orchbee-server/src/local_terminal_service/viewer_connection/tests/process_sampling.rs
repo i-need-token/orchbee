@@ -106,52 +106,39 @@ fn show(fixture: &Fixture, target: usize) -> super::super::LocalTerminalConnecti
     ));
     connection
 }
+// Every sample costs the Host a scan of this computer's processes and a whole screen. An Agent's
+// turning mark changes the screen for as long as it works, and a finished answer is looked at for
+// minutes, so what a person sees is read soon, yet neither kind in every turn.
 #[test]
-fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_sample() {
-    use std::collections::BTreeSet;
-    let fixture = Fixture::new();
-    let connection = show(&fixture, 3);
-    let mut schedule = Default::default();
-    // The turns all read one instant, however long the test takes; the last reads a second later.
-    let now = std::time::Instant::now();
-    // Eight terminals a turn: the next takes the two never sampled, and the shown one again.
-    let first = next_turn(&fixture, &mut schedule, now);
-    assert_eq!(first.len(), 8);
-    let mut due: BTreeSet<_> = (0..10).filter(|target| !first.contains(target)).collect();
-    due.insert(3);
-    assert_eq!(next_turn(&fixture, &mut schedule, now), due);
-    assert_eq!(next_turn(&fixture, &mut schedule, now), BTreeSet::from([3]));
-    drop(connection);
-    assert!(next_turn(&fixture, &mut schedule, now).is_empty());
-    // A second after their samples every terminal is due again, eight a turn.
-    let later = now + std::time::Duration::from_secs(1);
-    assert_eq!(next_turn(&fixture, &mut schedule, later).len(), 8);
-}
-// A person looks at a finished answer for minutes, and every sample costs this computer work.
-#[test]
-fn a_shown_terminal_that_stands_still_is_sampled_less_often_until_its_screen_changes() {
+fn a_shown_terminal_is_read_sooner_than_others_and_less_often_once_it_stands_still() {
     let fixture = Fixture::new();
     let _connection = show(&fixture, 3);
     let mut schedule = Default::default();
-    // How many of three turns at one instant sample the shown terminal; two take all ten in.
-    let mut sampled = |at: Instant| {
-        (0..3)
-            .filter(|_| next_turn(&fixture, &mut schedule, at).contains(&3))
-            .count()
+    let start = Instant::now();
+    // How many of the turns in two seconds sample the shown terminal and one that no Client shows.
+    let mut sampled = |from: Duration, changes: bool| {
+        let (mut shown, mut other) = (0, 0);
+        for turn in 0..40u32 {
+            // The Worker's frames carry another revision than in the turn before.
+            let fault = if changes && turn % 2 == 0 {
+                SOURCE_UNCHANGED
+            } else {
+                0
+            };
+            fixture.fault.store(fault, Ordering::Release);
+            let at = start + from + Duration::from_millis(50) * turn;
+            let targets = next_turn(&fixture, &mut schedule, at);
+            shown += usize::from(targets.contains(&3));
+            other += usize::from(targets.contains(&4));
+        }
+        (shown, other)
     };
-    let now = Instant::now();
-    assert!(sampled(now) > 1, "it is due in every turn at first");
-    let still = now + Duration::from_secs(3);
-    assert_eq!(
-        sampled(still),
-        1,
-        "a still screen is not read in every turn"
-    );
-    assert_eq!(sampled(still + Duration::from_millis(50)), 0);
-    // The Worker's frames carry another revision from here on.
-    fixture.fault.store(SOURCE_UNCHANGED, Ordering::Release);
-    let changed = still + Duration::from_millis(400);
-    assert!(sampled(changed) > 1, "a change is seen soon, then followed");
+    let (changing, other) = sampled(Duration::ZERO, true);
+    assert!(0 < other && other < changing, "{other} {changing}");
+    assert!(changing < 20, "not in every turn: {changing}");
+    sampled(Duration::from_secs(2), false);
+    let (still, _) = sampled(Duration::from_secs(4), false);
+    assert!(0 < still && still < changing, "{still} {changing}");
 }
 #[test]
 fn periodic_turns_observe_lifecycle_and_content_before_process_refusal_and_release_before_next_attach()

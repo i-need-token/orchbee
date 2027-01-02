@@ -20,12 +20,14 @@ use std::{
 };
 const INTERVAL: Duration = Duration::from_millis(50);
 const DISCOVERY_INTERVAL: Duration = Duration::from_millis(250);
-/// The least time between two samples of a terminal that no Client shows.
+/// The least time between two samples of a terminal that a person sees while its screen changes,
+/// which the turning mark of an Agent does for as long as the Agent works.
+const SEEN_INTERVAL: Duration = Duration::from_millis(250);
+/// The least time between two samples of a terminal that no Client shows or that stands still.
 const UNSEEN_INTERVAL: Duration = Duration::from_secs(1);
-/// How long a terminal that a person sees stands still before it is sampled only every
-/// [`RESTING_INTERVAL`]: a person reads what stands there far longer than it took to write.
+/// How long a terminal that a person sees goes without a change before it counts as standing
+/// still: a person reads what stands there far longer than it took to write.
 const STILL_AFTER: Duration = Duration::from_secs(2);
-const RESTING_INTERVAL: Duration = Duration::from_millis(250);
 const TURN_BUDGET: Duration = Duration::from_millis(100);
 const TARGETS_PER_TURN: usize = 8;
 type Cursor = (String, String);
@@ -516,7 +518,7 @@ fn turn(
         return DISCOVERY_INTERVAL;
     }
     take_node_samples(service, wake, schedule, detector);
-    let (agents, discovery, begins): (Vec<_>, Vec<_>, Vec<_>) = {
+    let (agents, discovery, begins, stops): (Vec<_>, Vec<_>, Vec<_>, Vec<_>) = {
         let Ok(mut coordinator) = service.coordinator.lock() else {
             return DISCOVERY_INTERVAL;
         };
@@ -529,11 +531,15 @@ fn turn(
             .filter(|target| coordinator.agent_turn_may_begin(target, now))
             .map(ProcessObservationTarget::key)
             .collect();
+        let stops = (scan.targets.iter())
+            .filter(|target| coordinator.agent_stop_unconfirmed(target))
+            .map(ProcessObservationTarget::key)
+            .collect();
         let (agents, discovery) = scan
             .targets
             .into_iter()
             .partition(|target| coordinator.process_observation_has_agent(target));
-        (agents, discovery, begins)
+        (agents, discovery, begins, stops)
     };
     schedule
         .styled
@@ -562,10 +568,11 @@ fn turn(
     // The cadence still follows every known Agent, shown or not. Due in every turn are a terminal
     // whose Agent's confirmation run is on while the Agent works or shows a prompt the run will
     // press, so a prompt is read as it appears and pressed its settle time later, and one a message
-    // has just come to, whose turn may be over in a second. So is one that a person sees, as a
-    // terminal or as a conversation, while its screen changes, somebody types there or a
-    // conversation view waits for a reading; once it stands still it waits a little. Any other waits
-    // about a second.
+    // has just come to, whose turn may be over in a second. So is one that a person sees while
+    // somebody types there, its Agent seems to have just stopped or a conversation view waits for a
+    // reading, and one seen as a conversation while its screen changes. One seen only as a terminal
+    // waits a little while its screen changes: each sample costs its Host a scan of this computer's
+    // processes and a whole screen. Any other waits about a second.
     let known_agents = !agents.is_empty();
     let watched = service.watched_agent_confirmations();
     let now = clock();
@@ -573,22 +580,24 @@ fn turn(
     let due = |target: &ProcessObservationTarget| {
         let key = target.key();
         let terminal = target.target;
+        let conversation = service.reads_agent_interface(terminal);
         let wait = if watched.contains(&terminal) || begins.contains(&key) {
             Duration::ZERO
-        } else if service.shown_terminals.contains(terminal)
-            || service.reads_agent_interface(terminal)
-        {
-            let still = (schedule.stood.get(&key))
-                .is_some_and(|(_, since)| now.saturating_duration_since(*since) >= STILL_AFTER)
-                && !typed.contains_key(&terminal.terminal_id.as_bytes())
-                && !service.awaits_agent_interface(terminal);
-            if still {
-                RESTING_INTERVAL
-            } else {
-                Duration::ZERO
-            }
-        } else {
+        } else if !conversation && !service.shown_terminals.contains(terminal) {
             UNSEEN_INTERVAL
+        } else if typed.contains_key(&terminal.terminal_id.as_bytes())
+            || stops.contains(&key)
+            || service.awaits_agent_interface(terminal)
+        {
+            Duration::ZERO
+        } else {
+            let still = (schedule.stood.get(&key))
+                .is_some_and(|(_, since)| now.saturating_duration_since(*since) >= STILL_AFTER);
+            match (conversation, still) {
+                (true, false) => Duration::ZERO,
+                (true, true) | (false, false) => SEEN_INTERVAL,
+                (false, true) => UNSEEN_INTERVAL,
+            }
         };
         !wake.owes(target)
             && (schedule.sampled.get(&key))

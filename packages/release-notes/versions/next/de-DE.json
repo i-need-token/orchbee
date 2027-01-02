@@ -100,8 +100,8 @@
 		"text": "Nach dem Arbeitsbereich steht der Name, den Sie dem Tab, Panel oder Unterterminal gegeben haben, sonst der Branch oder die Nummer des Tabs, statt einer Ortsangabe wie „Panel 1“."
 	},
 	"busy-agents": {
-		"title": "Arbeitende Agenten belasten das Fenster weniger",
-		"text": "Einen Agenten anzuzeigen, der ständig schreibt, braucht weniger Prozessorzeit. Ohne Grafikbeschleunigung ist es weniger als die Hälfte, und auch das Scrollen kostet weniger."
+		"title": "Arbeitende Agenten belasten den Computer weniger",
+		"text": "Einen arbeitenden Agenten anzuzeigen, braucht weniger Prozessorzeit, im Fenster und in den Programmen dahinter. Ohne Grafikbeschleunigung braucht das Fenster weniger als die Hälfte, und auch das Scrollen kostet weniger."
 	},
 	"dated-versions": {
 		"title": "Version 1, nummeriert nach Datum",

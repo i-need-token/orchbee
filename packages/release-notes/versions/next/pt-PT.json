@@ -100,8 +100,8 @@
 		"text": "A seguir ao espaço de trabalho vem o nome que deu ao separador, painel ou terminal filho ou, na sua falta, o ramo ou o número do separador, em vez de um local como Painel 1."
 	},
 	"busy-agents": {
-		"title": "Agentes a trabalhar pesam menos à janela",
-		"text": "Mostrar um agente que não para de escrever gasta menos tempo de processador. Sem aceleração gráfica, é menos de metade, e deslocar o ecrã também custa menos."
+		"title": "Agentes a trabalhar pesam menos no computador",
+		"text": "Mostrar um agente a trabalhar gasta menos tempo de processador, na janela e nos programas em segundo plano. Sem aceleração gráfica, a janela gasta menos de metade, e deslocar o ecrã também custa menos."
 	},
 	"dated-versions": {
 		"title": "Versão 1, numerada pela data",

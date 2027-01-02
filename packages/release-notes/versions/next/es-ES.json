@@ -100,8 +100,8 @@
 		"text": "Tras el espacio de trabajo aparece el nombre que diste a la pestaña, al panel o al terminal hijo o, si no, la rama o el número de la pestaña, en lugar de una posición como Panel 1."
 	},
 	"busy-agents": {
-		"title": "Los agentes en marcha le cuestan menos a la ventana",
-		"text": "Mostrar un agente que no para de escribir consume menos tiempo de procesador. Sin aceleración gráfica es menos de la mitad, y desplazarse también cuesta menos."
+		"title": "Los agentes en marcha le cuestan menos al ordenador",
+		"text": "Mostrar un agente que está trabajando consume menos tiempo de procesador, tanto en la ventana como en los programas en segundo plano. Sin aceleración gráfica, la ventana consume menos de la mitad, y desplazarse también cuesta menos."
 	},
 	"dated-versions": {
 		"title": "Versión 1, numerada por fecha",

@@ -1206,6 +1206,14 @@ impl SessionCoordinator {
             })
     }
 
+    /// Whether the Agent in the terminal `target` seems to have stopped working, which further
+    /// samples have to confirm before it is told.
+    pub(crate) fn agent_stop_unconfirmed(&self, target: &ProcessObservationTarget) -> bool {
+        self.process_samples
+            .get(&key(&target.binding))
+            .is_some_and(|sample| sample.screen.holds_idle())
+    }
+
     /// The latest exact-physical directory of a Workspace's first terminal: the first Tab's
     /// leading Panel primary, reported by OSC 7 or else its root process. Never attaches a viewer.
     pub(crate) fn workspace_terminal_directory(
