@@ -8,6 +8,7 @@ import {
 	type ReactNode,
 } from 'react';
 
+import { usePopupCollisionPadding } from '../popup-top-inset-provider';
 import { useFieldHoldsKeys } from './hooks/useFieldHoldsKeys';
 import { useRowsPastEnds } from './hooks/useRowsPastEnds';
 import styles from './MenuSearch.module.css';
@@ -47,6 +48,19 @@ function showSetRow(list: HTMLElement): void {
 }
 
 /**
+ * Whether the menu would come down as rows go, and the field with it: one that opened upward, and a
+ * submenu that did not fit below its row, which ends at that row or at `floor`, the lowest place a menu
+ * reaches.
+ */
+function standsOnItsFoot(list: HTMLElement, floor: number): boolean {
+	const menu = list.closest<HTMLElement>('[role="menu"]');
+	if (menu === null) return false;
+	const { align, side } = menu.dataset;
+	if (side === 'bottom') return false;
+	return side === 'top' || align === 'end' || menu.getBoundingClientRect().bottom >= floor;
+}
+
+/**
  * A search field heading a menu that lists a whole catalog. The field stays where it is and the rows
  * scroll below it, at the menu list length or in what room the menu has, open where the value that is
  * set stands, and from the first match on once something is typed. The field holds the keyboard, wherever the pointer rests in the menu: Enter runs the first
@@ -62,8 +76,9 @@ export function MenuSearch({
 }: MenuSearchProps): ReactNode {
 	const field = useRef<HTMLInputElement>(null);
 	const results = useRef<HTMLDivElement>(null);
-	/** How high the list was as the search began; null while nothing is typed. */
-	const [searchedHeight, setSearchedHeight] = useState<number | null>(null);
+	/** The height a menu that stands on its foot keeps while something is typed, else 0. */
+	const [keptHeight, setKeptHeight] = useState(0);
+	const padding = usePopupCollisionPadding();
 	const rows = () => Array.from(results.current?.querySelectorAll<HTMLElement>(ROW) ?? []);
 	useFieldHoldsKeys(field, results);
 	useRowsPastEnds(results);
@@ -121,8 +136,14 @@ export function MenuSearch({
 				spellCheck={false}
 				value={query}
 				onChange={({ target }) => {
-					if (target.value === '') setSearchedHeight(null);
-					else if (query === '') setSearchedHeight(results.current?.offsetHeight ?? null);
+					const list = results.current;
+					if (target.value === '') setKeptHeight(0);
+					else if (query === '' && list !== null) {
+						const floor =
+							window.innerHeight - (typeof padding === 'number' ? padding : padding.bottom);
+						// Places are rounded to whole pixels.
+						setKeptHeight(standsOnItsFoot(list, floor - 1) ? list.offsetHeight : 0);
+					}
 					onQueryChange(target.value);
 				}}
 				onKeyDown={onFieldKeyDown}
@@ -132,7 +153,7 @@ export function MenuSearch({
 				className={styles['results']}
 				style={
 					{
-						'--ob-comp-menu-search-list-height': `${String(searchedHeight ?? 0)}px`,
+						'--ob-comp-menu-search-list-height': `${String(keptHeight)}px`,
 					} satisfies CSSProperties
 				}
 				tabIndex={-1}

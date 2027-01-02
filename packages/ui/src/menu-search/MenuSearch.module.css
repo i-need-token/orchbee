@@ -33,9 +33,10 @@
 }
 
 /* Edge to edge in the menu's padding, its rows where they were. It shows no scrollbar: where rows go on
-   past an end, they fade out into it, and a row an arrow goes to stops clear of that. */
+   past an end, they fade out into it, and a row an arrow goes to stops clear of that. A menu that
+   stands on its foot keeps the height it had as rows go, so the field keeps its place. */
 .results {
-	min-height: 0;
+	min-height: var(--ob-comp-menu-search-list-height);
 	margin-inline: calc(var(--ob-ref-space-1) * -1);
 	padding-inline: var(--ob-ref-space-1);
 	/* A separator reaches past the rows into the menu's padding; that is no reason to scroll. */
@@ -45,11 +46,6 @@
 	scroll-padding-block: var(--ob-ref-space-6);
 	scrollbar-width: none;
 	outline: none;
-}
-
-/* A menu that opened upward keeps the height it had as rows go, so the field keeps its place. */
-[data-side='top'] > .root > .results {
-	min-height: var(--ob-comp-menu-search-list-height);
 }
 
 .results[data-more-above] {
