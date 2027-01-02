@@ -1476,7 +1476,7 @@ pub(super) fn read(
     // A menu that completes the draft in the prompt box.
     if keys
         .iter()
-        .any(|hint| hint.names("tab") && hint.label == "Complete")
+        .any(|hint| hint.names("tab") && hint.says(&["complete"]))
     {
         return None;
     }
@@ -1578,7 +1578,7 @@ pub(super) fn read(
     if written {
         lines.iter_mut().for_each(|line| *line = line.written());
     }
-    let mut submits = (keys.iter()).any(|hint| hint.names("enter") && hint.label == "Search");
+    let mut submits = (keys.iter()).any(|hint| hint.names("enter") && hint.says(&["search"]));
     let typed = TYPED.contains(&view.title.as_str());
     let (mut above, mut below) = (0, 0);
     lines.retain_mut(|line| {

@@ -152,6 +152,9 @@
 	"agy-error": {
 		"text": "Antigravity CLI 還沒詢問模型就失敗時，對話現在會顯示錯誤，並讓你重新傳送訊息。以前它會一直停在思考中。"
 	},
+	"agy-cards": {
+		"text": "使用 Antigravity CLI 1.6.7 時，它的提問、權限要求和是否信任資料夾的詢問，又能在對話裡顯示成正常的卡片，不再被當成無法辨識的畫面。"
+	},
 	"agents-in-any-shell": {
 		"text": "shell 啟動較慢、啟動時會提問，或帶著 Powerlevel10k 這類常駐的輔助程式時，代理程式重新啟動後也能回來；在 Git Bash 裡也可以。"
 	},

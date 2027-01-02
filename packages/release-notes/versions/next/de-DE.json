@@ -152,6 +152,9 @@
 	"agy-error": {
 		"text": "Scheitert Antigravity CLI, bevor es sein Modell fragt, zeigt seine Unterhaltung den Fehler und eine Möglichkeit, die Nachricht erneut zu senden. Vorher stand dort einfach weiter „Denkt nach“."
 	},
+	"agy-cards": {
+		"text": "Mit Antigravity CLI 1.6.7 erscheinen seine Fragen, seine Berechtigungsanfragen und die Frage, ob Sie dem Ordner vertrauen, in der Unterhaltung wieder als Karten von Orchbee und nicht mehr als unbekannter Bildschirm."
+	},
 	"agents-in-any-shell": {
 		"text": "Nach einem Neustart kehren Agenten auch dann zurück, wenn die Shell langsam startet, beim Start etwas fragt oder ein Hilfsprogramm wie Powerlevel10k laufen lässt, und auch in Git Bash."
 	},

@@ -152,6 +152,9 @@
 	"agy-error": {
 		"text": "When Antigravity CLI fails before it asks its model, its conversation shows the error and a way to send the message again. It used to go on thinking."
 	},
+	"agy-cards": {
+		"text": "With Antigravity CLI 1.6.7, its questions, its requests for permission and the trust of a folder show as Orchbee's own cards in the conversation again, not as an unknown screen."
+	},
 	"agents-in-any-shell": {
 		"text": "After a restart, Agents also come back where the shell starts slowly, asks something at its start or keeps a helper such as Powerlevel10k running, and in Git Bash."
 	},

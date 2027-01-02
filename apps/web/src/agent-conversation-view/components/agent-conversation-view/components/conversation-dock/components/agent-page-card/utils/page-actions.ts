@@ -65,9 +65,17 @@ const ICONS: ReadonlyMap<string, ProductIconName> = new Map([
 	['view output', 'output'],
 ]);
 
+/**
+ * What an action does, by Antigravity CLI's words in lower case: it writes them so itself from 1.6.7
+ * on, and capitalized before.
+ */
+function does({ label }: AgentPageAction): string {
+	return label.toLowerCase();
+}
+
 /** The icon an action on a choice goes by; null for one that goes by its words, as a decision does. */
-export function actionIcon({ label }: AgentPageAction): ProductIconName | null {
-	return ICONS.get(label.toLowerCase()) ?? null;
+export function actionIcon(action: AgentPageAction): ProductIconName | null {
+	return ICONS.get(does(action)) ?? null;
 }
 
 /** Whether an action takes the choice itself away, which no one comes to a page for. */
@@ -77,24 +85,24 @@ export function takesAway(action: AgentPageAction): boolean {
 
 /** Whether an action the page names for its choices applies to this one. */
 function applies(action: AgentPageAction, choice: PageChoice): boolean {
-	switch (action.label) {
+	switch (does(action)) {
 		// Only what still runs stops, and only what no longer does leaves the list.
-		case 'Kill Task':
+		case 'kill task':
 			return choice.value === 'running';
-		case 'Remove Task From List':
+		case 'remove task from list':
 			return choice.value !== 'running';
 		// The messages that started subagents, and the Agents to choose, are on the same page.
-		case 'Kill Active Subagent':
+		case 'kill active subagent':
 			return AT_WORK.test(choice.value ?? '');
 		// One conversation goes at a time, never all of a folder.
-		case 'Delete':
+		case 'delete':
 			return !/^\[\d+ convs?\]/u.test(choice.value ?? '');
 		// What comes with the Agent stays.
-		case 'Uninstall':
+		case 'uninstall':
 			return choice.value?.startsWith('(built-in)') !== true;
 		// A file is reviewed once.
-		case 'Approve':
-		case 'Reject':
+		case 'approve':
+		case 'reject':
 			return choice.state === null;
 		default:
 			return true;
@@ -130,14 +138,14 @@ export function pageActions({ actions, field }: AgentPage): PageActions {
 	const form = field?.search === false;
 	const whole = actions
 		.filter(({ onRow }) => !onRow)
-		.map((action) => (form && action.label === 'Select' ? { ...action, label: 'Save' } : action));
-	const complete = whole.find(({ label }) => label === 'Complete Path') ?? null;
+		.map((action) => (form && does(action) === 'select' ? { ...action, label: 'Save' } : action));
+	const complete = whole.find((action) => does(action) === 'complete path') ?? null;
 	const buttons = whole.filter((action) => action !== complete);
 	const main = buttons.find(({ label }) => FINISHES.test(label)) ?? null;
 	return {
 		buttons: [...buttons.filter((action) => action !== main), ...(main === null ? [] : [main])],
 		complete,
-		enter: buttons.find(({ label }) => label === 'Switch field') ?? main,
+		enter: buttons.find((action) => does(action) === 'switch field') ?? main,
 		main,
 	};
 }
@@ -196,15 +204,15 @@ export function choiceActions(page: AgentPage, choice: PageChoice): ChoiceAction
 		if (enter === null || choice.message?.kept !== true) return NOTHING;
 		return { ...NOTHING, beside: [{ ...enter, label: 'Rewind' }] };
 	}
-	const press = enter ?? others.find(({ label }) => label === 'Preview') ?? null;
+	const press = enter ?? others.find((action) => does(action) === 'preview') ?? null;
 	const toggle =
 		choice.checked === null ? null : (others.find(({ label }) => TOGGLES.test(label)) ?? press);
 	const beside = others.filter((action) => action !== press && action !== toggle);
 	return {
 		// The answer that goes on stands last, as on every card.
 		beside: [
-			...beside.filter(({ label }) => label !== 'Approve'),
-			...beside.filter(({ label }) => label === 'Approve'),
+			...beside.filter((action) => does(action) !== 'approve'),
+			...beside.filter((action) => does(action) === 'approve'),
 		],
 		press,
 		toggle,

@@ -152,6 +152,9 @@
 	"agy-error": {
 		"text": "Antigravity CLI 还没问模型就出错时，对话里会显示错误，并可以重新发送，不再一直显示“正在思考”。"
 	},
+	"agy-cards": {
+		"text": "使用 Antigravity CLI 1.6.7 时，它的提问、权限请求和是否信任文件夹的询问，又能在对话里显示成正常的卡片，不再被当成无法识别的界面。"
+	},
 	"agents-in-any-shell": {
 		"text": "shell 启动慢、启动时会提问，或带着 Powerlevel10k 这类常驻的辅助程序时，Agent 重启后也能回来了；在 Git Bash 里也可以。"
 	},

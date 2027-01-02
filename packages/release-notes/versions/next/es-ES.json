@@ -152,6 +152,9 @@
 	"agy-error": {
 		"text": "Cuando Antigravity CLI falla antes de consultar a su modelo, su conversación muestra el error y una forma de volver a enviar el mensaje. Antes se quedaba pensando."
 	},
+	"agy-cards": {
+		"text": "Con Antigravity CLI 1.6.7, sus preguntas, sus solicitudes de permiso y la confirmación de confianza en la carpeta vuelven a mostrarse en la conversación como tarjetas de Orchbee, no como una pantalla desconocida."
+	},
 	"agents-in-any-shell": {
 		"text": "Tras un reinicio, los agentes también vuelven cuando el shell arranca despacio, pregunta algo al arrancar o mantiene en marcha un programa auxiliar como Powerlevel10k, y también en Git Bash."
 	},

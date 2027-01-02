@@ -17,10 +17,11 @@
 # from any other one only what follows its key hints, which show that no option is missing.
 #
 # agy draws every key hint from its keybindings, so a capture ending in `_key` reads the key a
-# person has bound to that action; a row naming such a key is never read cut. The option a key
-# chooses is read from its `> ` marker, never from style. A surface is used only for agy versions
-# in `versions`; a range with no `before` also covers a version Orchbee cannot read, since a
-# changed screen no longer matches whole.
+# person has bound to that action; a row naming such a key is never read cut. agy 1.6.4 and before
+# capitalize what a key does, and 1.6.7 writes it in lower case, so those words match in `(?i:)`. The
+# option a key chooses is read from its `> ` marker, never from style. A surface is used only for
+# agy versions in `versions`; a range with no `before` also covers a version Orchbee cannot read,
+# since a changed screen no longer matches whole.
 #
 # `volatile` names captures that change on their own, such as the spinner, rotating tips and
 # timers. A key decided on the prompt box or on a sub-agent's request is gated on those rows and
@@ -93,7 +94,7 @@ tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # it. An answer longer than twelve rows is cut until Tab expands it, and one longer than the
 # window scrolls. agy keeps one blank row above it, and draws none of it while a page or a list
 # takes the prompt box's place. Above a question from the agent it stands right on the question.
-side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) ┃\n(?P<side_answer>(?: ┃(?:   [^\n]*)?\n)*?)(?:(?P<side_spinner> ┃ [\x{2800}-\x{28FF}] {1,2}[^\n]+ \((?P<side_cancel_key>\S+) to cancel\)\n)|(?P<side_hint> ┃ (?:\.\.\.(?: |\n ┃ )\(truncated\)(?: |\n ┃ )—(?: |\n ┃ )|↑/↓(?: |\n ┃ )to(?: |\n ┃ )scroll(?: |\n ┃ )\([0-9]+[-–][0-9]+(?: |\n ┃ )of(?: |\n ┃ )[0-9]+\)(?: |\n ┃ )—(?: |\n ┃ ))?(?:Tab(?: |\n ┃ )to(?: |\n ┃ )(?:expand|collapse)(?: |\n ┃ )·(?: |\n ┃ ))?(?:←/→(?: |\n ┃ )to(?: |\n ┃ )navigate(?: |\n ┃ )·(?: |\n ┃ ))?(?P<side_dismiss_key>\S+)(?: |\n ┃ )to(?: |\n ┃ )dismiss\n))))?'
+side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) ┃\n(?P<side_answer>(?: ┃(?:   [^\n]*)?\n)*?)(?:(?P<side_spinner> ┃ [\x{2800}-\x{28FF}] {1,2}[^\n]+ \((?P<side_cancel_key>\S+) to cancel\)\n)|(?P<side_hint> ┃ (?:\.\.\.(?: |\n ┃ )\(truncated\)(?: |\n ┃ )—(?: |\n ┃ )|↑/↓(?: |\n ┃ )to(?: |\n ┃ )scroll(?: |\n ┃ )\([0-9]+[-–][0-9]+(?: |\n ┃ )of(?: |\n ┃ )[0-9]+\)(?: |\n ┃ )—(?: |\n ┃ ))?(?:[Tt]ab(?: |\n ┃ )to(?: |\n ┃ )(?:expand|collapse)(?: |\n ┃ )·(?: |\n ┃ ))?(?:←/→(?: |\n ┃ )to(?: |\n ┃ )navigate(?: |\n ┃ )·(?: |\n ┃ ))?(?P<side_dismiss_key>\S+)(?: |\n ┃ )to(?: |\n ┃ )dismiss\n))))?'
 # Messages waiting for the turn to end, each in one row, and those agy is sending into it. The last
 # waiting one names the key that sends them all at once, but while a command for the person's shell
 # waits among them, which its row does not tell.
@@ -113,9 +114,9 @@ dialog_footer = '(?:(?P<cancel_key>\S+) to cancel|press \S+ again to exit)(?: +\
 # as far in, and goes on in the first column where it wraps one. The blank row above tells that no
 # reason is off the upper edge of a low window.
 command_head = '(?:(?:Command\n)?{rule}\n)?\n(?P<reason>Reason: [^\n]*\n(?:[^\n]*\n)*?)?Requesting permission for:\n'
-command_hints = '(?:{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}|{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command · ctrl+r Review})\n'
+command_hints = '(?i:{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}|{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command · ctrl+r Review})\n'
 # The same key as the last hint below other options, whole or cut at the screen's right edge.
-review = '(?: ·(?: \S+(?: R[a-z]*)?)?)?'
+review = '(?i: ·(?: \S+(?: R[a-z]*)?)?)?'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
 # The same in a list of agy's own, which sets its hints two spaces apart.
@@ -163,7 +164,7 @@ rows = [
 	'(?P<menu>(?:[> ] /[^\n]*\n)+)',
 	'(?:   ↓ [0-9]+ more\n)?',
 	'\n',
-	'(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n)',
+	'(?P<hint>(?i:{cut:  ↑/↓ Navigate · enter Select · tab Complete})\n)',
 	# Here the footer's key closes the menu rather than cancelling a turn.
 	'(?:{badge}(?:{foot}(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
 ]
@@ -184,9 +185,9 @@ rows = [
 	'{subagent}',
 	'{queued}',
 	'{composer}',
-	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
+	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ (?i:Cancel)\n)',
 	'|(?:   ↑ [0-9]+ more\n)?(?:   No matches\n|(?:[> ] [^ \n][^\n]*\n)+)(?:   ↓ [0-9]+ more\n)?',
-	'\n+(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n))',
+	'\n+(?P<hint>(?i:{cut:  ↑/↓ Navigate · enter Select · tab Complete})\n))',
 	'(?:{badge}(?:{foot}(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
 ]
 
@@ -225,7 +226,7 @@ rows = [
 	'(?P<offered>(?:\n(?:(?:  [^\n]*)?\n)+?)?)',
 	'(?:  \[(?P<window_first>[0-9]+)-(?P<window_last>[0-9]+) of [0-9]+ items\]\n)?',
 	'\n',
-	'Keyboard: ↑/↓ Navigate(?:(?:{gap})(?P<effort_keys>←/→ Effort))?(?:(?:{gap})[^\s]+(?: [^\s]+)*)*?(?:{gap})enter Select(?:{gap})(?P<close_key>\S+) Go Back\n',
+	'(?i:Keyboard: ↑/↓ Navigate(?:(?:{gap})(?P<effort_keys>←/→ Effort))?(?:(?:{gap})[^\s]+(?: [^\s]+)*)*?(?:{gap})enter Select(?:{gap})(?P<close_key>\S+) Go Back)\n',
 	'(?:\n{badge}{footer})?',
 ]
 
@@ -276,7 +277,7 @@ rows = [
 	'(?P<options>[> ] 1\. Yes, allow creation\n',
 	'(?:[> ] 2\. {wrap:Yes, and always allow non-workspace access}\n)?',
 	'[> ] [23]\. No, deny creation\n)',
-	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff{review}\n(?:{badge}{dialog_footer})?)?)?',
+	'(?:\n(?:(?i:  ↑/↓ Navigate(?: · tab Amend)? · f full diff){review}\n(?:{badge}{dialog_footer})?)?)?',
 ]
 worded = [
 	{ label = 'Yes, allow creation', meaning = "allow" },
@@ -298,7 +299,7 @@ rows = [
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
 	'(?P<asked>Accept this file edit\?)\n',
 	'(?P<options>[> ] 1\. Yes, accept this change\n[> ] 2\. No, reject this change\n)',
-	'(?:\n(?:  ↑/↓ Navigate[^\n]*\n(?:(?:Esc disabled [^\n]*\n)?{dialog_footer})?)?)?',
+	'(?:\n(?:  ↑/↓ (?i:Navigate)[^\n]*\n(?:(?:(?i:Esc) disabled [^\n]*\n)?{dialog_footer})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -317,8 +318,8 @@ rows = [
 	'(?P<asked>[^ >\n][^\n]*(?:\n[^ >\n][^\n]*)*\?)\n',
 	'(?P<options>(?:[> ] [1-9]\. [^\n]+\n(?:[^ >\n][^\n]*\n)*)+)',
 	'\n',
-	'  ↑/↓ Navigate[^\n]*\n',
-	'(?:(?:Esc disabled [^\n]*\n)?{badge}{dialog_footer})?',
+	'  ↑/↓ (?i:Navigate)[^\n]*\n',
+	'(?:(?:(?i:Esc) disabled [^\n]*\n)?{badge}{dialog_footer})?',
 ]
 titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool", "Tool" = "tool" }
 worded = [
@@ -344,7 +345,7 @@ volatile = ["side"]
 rows = [
 	'{side}',
 	'{question}',
-	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip{review}\n',
+	'(?i:  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip){review}\n',
 	'(?:{badge}{dialog_footer})?',
 ]
 last_option = { meaning = "write-in" }
@@ -359,7 +360,7 @@ rows = [
 	'{question}',
 	'  Your answer:\n',
 	'(?P<answer>(?:(?:  [^\n]*)?\n)*?)',
-	'  enter Submit(?: All)? · (?P<back_key>\S+) Back\n',
+	'(?i:  enter Submit(?: All)? · (?P<back_key>\S+) Back)\n',
 	'(?:{dialog_footer})?',
 ]
 last_option = { meaning = "write-in" }
@@ -398,7 +399,7 @@ rows = [
 	'(?P<left_call>(?:      [^\n]+\n)+)))?',
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?)',
 	'|(?:(?:  [^\n]*)?\n)*?  \(1–[0-9]+ of [0-9]+ lines\)\n)',
-	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}(?P<cancel_key>\S+) cancel|scroll(?:{then}(?:(?P<respond_key>\S+) respond|[^\n·]+))*(?:{then}|\n  )(?P<back_key>\S+) back)\n)',
+	'(?P<hint>  ↑/↓ (?:navigate{then}(?:1/2|/) select{then}enter confirm{then}(?P<cancel_key>\S+) cancel|scroll(?:{then}(?:(?P<respond_key>\S+) respond|[^\n·]+))*(?:{then}|\n  )(?P<back_key>\S+) back)\n)',
 	'(?:(?:{foot}(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
 ]
 
@@ -429,7 +430,7 @@ rows = [
 	'\n',
 	'(?P<options>[> ] Yes, I trust this folder\n[> ] No, exit\n)',
 	'\n',
-	'  ↑/↓ Navigate · enter Confirm\n',
+	'(?i:  ↑/↓ Navigate · enter Confirm)\n',
 	'(?:(?:press \S+ again to exit(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))\n)?',
 ]
 # Trusting the folder adds it to agy's trusted workspaces in its settings.

@@ -165,6 +165,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "agy-cards",
+			"kind": "fixed"
+		},
+		{
 			"id": "agents-in-any-shell",
 			"kind": "fixed"
 		},

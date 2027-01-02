@@ -1525,6 +1525,43 @@ fn every_recording_reads_as_the_surface_it_shows() {
     }
 }
 
+/// agy names its keys with what each does, capitalized or in lower case by its version, and a screen
+/// reads the same either way.
+#[test]
+fn key_hints_read_alike_in_either_spelling() {
+    const TITLE: &str = "Keyboard:";
+    const KEYS: [&str; 13] = [
+        "↑/↓ ", "↑↓ ", "←/→ ", "→ ", "ctrl+", "enter ", "Esc ", "esc ", "pgup/", "space ", "tab ",
+        "n / ", "y / ",
+    ];
+    /// The keys of a side question, whose hints stand in its frame.
+    const SIDE: [&str; 2] = ["Tab to ", "Enter/Esc "];
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let told = |shown: &Capture| {
+        let reading = read(&recognizers, shown, None);
+        let given = interface(reading.as_ref(), &shown.rows);
+        format!("{reading:?} {given:?}").to_lowercase()
+    };
+    for (name, text) in RECORDED {
+        let mut shown = capture(text);
+        let drawn = told(&shown);
+        for row in &mut shown.rows {
+            let (title, hints) = match row.strip_prefix(TITLE) {
+                Some(hints) => (TITLE, hints),
+                None => ("", row.as_str()),
+            };
+            let named = |key: &&str| hints.trim_start().starts_with(*key);
+            if !title.is_empty()
+                || KEYS.iter().any(named)
+                || SIDE.iter().any(|key| hints.contains(key))
+            {
+                *row = format!("{title}{}", hints.to_lowercase());
+            }
+        }
+        assert_eq!(told(&shown), drawn, "{name}");
+    }
+}
+
 /// What goes on in the background is told as agy's footer counts it, but not where the row may have
 /// no room for the counts, or a status line of the person's has its place.
 #[test]
