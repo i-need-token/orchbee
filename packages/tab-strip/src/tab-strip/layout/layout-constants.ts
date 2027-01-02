@@ -31,6 +31,8 @@ const NEW_TAB_MENU_BUTTON_WIDTH = 20;
 export const NEW_TAB_MENU_BUTTON_OFFSET = NEW_TAB_BUTTON_WIDTH + NEW_TAB_MENU_BUTTON_GAP;
 /** What the menu button takes beyond + alone, which the Tabs also leave room for. */
 export const NEW_TAB_MENU_EXTRA_WIDTH = NEW_TAB_MENU_BUTTON_GAP + NEW_TAB_MENU_BUTTON_WIDTH;
+/** Where the first Tab's surface starts, and the New Tab control of a strip without a Tab. */
+export const HORIZONTAL_FIRST_SURFACE_START = 11;
 /** The gap before the New Tab control, after the last Tab. */
 export const HORIZONTAL_CONTROL_GAP = 4;
 /** What the horizontal strip keeps free after its last control. */

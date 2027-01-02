@@ -26,6 +26,7 @@ import type { TabStripViewModel } from '../../../../types/tab-strip-view-model';
 import {
 	HORIZONTAL_CONTROL_GAP,
 	HORIZONTAL_CONTROLS_END_SPACE,
+	HORIZONTAL_FIRST_SURFACE_START,
 	LAYOUT_CONSTANTS,
 	NEW_TAB_MENU_BUTTON_OFFSET,
 } from '../../../../layout/layout-constants';
@@ -243,7 +244,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 	});
 
 	const newTabButtonStart = Math.min(
-		newTabButtonTrailingEdge + HORIZONTAL_CONTROL_GAP,
+		Math.max(HORIZONTAL_FIRST_SURFACE_START, newTabButtonTrailingEdge + HORIZONTAL_CONTROL_GAP),
 		Math.max(
 			0,
 			size.width -
