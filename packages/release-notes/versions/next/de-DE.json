@@ -168,6 +168,9 @@
 	"link-menu": {
 		"text": "Ein Rechtsklick auf eine Datei oder einen Link im Terminal bietet jetzt neben dem Öffnen auch **Pfad kopieren** oder **Link kopieren**, und das Menü sagt, was von beidem es öffnet."
 	},
+	"right-click-slip": {
+		"text": "Unter macOS löst ein schneller Rechtsklick, bei dem der Zeiger etwas verrutscht, nicht mehr von selbst einen Menüeintrag aus."
+	},
 	"codex-resume-clock": {
 		"text": "Codex macht nach seinem Limit auch dann weiter, wenn Sie inzwischen in seinem Terminal geklickt, gescrollt oder getippt haben, und auf einer Maschine in einer anderen Zeitzone zur richtigen Zeit."
 	},

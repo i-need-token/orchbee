@@ -38,6 +38,9 @@ not implement parallel mutations for those invocation paths.
   menu with the same commands.
 - Opening a Context Menu does not activate, select, expand, or navigate the owning object unless
   that change is an explicit action.
+- The click that opens a Context Menu chooses nothing in it. macOS opens the menu as the button goes
+  down, so a hand that slips a few pixels lets go over a row. The shared primitive leaves the menu
+  open at a release that soon; a longer press, let go over a row, chooses it.
 - React passes a portaled menu's events through the component that renders it, so an owning row,
   Tab, or header that selects, drags, or captures the pointer on a press acts only on a press whose
   target lies inside its own element; a press in its open menu belongs to the menu.

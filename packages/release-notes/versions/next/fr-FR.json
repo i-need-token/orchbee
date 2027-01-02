@@ -168,6 +168,9 @@
 	"link-menu": {
 		"text": "Un clic droit sur un fichier ou un lien dans un terminal propose désormais, en plus de l’ouvrir, **Copier le chemin** ou **Copier le lien**, et le menu précise ce qu’il ouvre."
 	},
+	"right-click-slip": {
+		"text": "Sous macOS, un clic droit rapide pendant lequel le pointeur glisse un peu ne déclenche plus de lui-même un élément du menu."
+	},
 	"codex-resume-clock": {
 		"text": "Codex reprend après sa limite même si vous avez entre-temps cliqué, fait défiler ou écrit dans son terminal, et à la bonne heure sur une machine d’un autre fuseau horaire."
 	},

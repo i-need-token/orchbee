@@ -168,6 +168,9 @@
 	"link-menu": {
 		"text": "Right-clicking a file or link in a terminal now offers **Copy path** or **Copy link** beside opening it, and the menu says which of the two it opens."
 	},
+	"right-click-slip": {
+		"text": "On macOS, a quick right-click whose pointer slips a little no longer chooses a menu item by itself."
+	},
 	"codex-resume-clock": {
 		"text": "Codex goes on after its limit even if you clicked, scrolled or typed in its terminal in the meantime, and at the right time on a machine in another time zone."
 	},

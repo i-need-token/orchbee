@@ -11,12 +11,42 @@ import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 import { ProductIcon } from '../../product-icon';
 
-function ContextMenu({ actionsRef, ...props }: ContextMenuPrimitive.Root.Props) {
+/*
+ * Orchbee adaptation: macOS opens the menu as the button goes down, and a hand that slips a few
+ * pixels before it lets go does so over a row, which the primitive takes for a choice however short
+ * the press was. A release this soon after the opening still belongs to the click that opened the
+ * menu and chooses nothing. A longer press, let go over a row, chooses it as in any menu there.
+ */
+const OPENING_CLICK_MS = 300;
+const OpenedAtContext = React.createContext<React.RefObject<number>>({ current: -Infinity });
+
+type RowMouseUp = NonNullable<ContextMenuPrimitive.Item.Props['onMouseUp']>;
+
+function useOpeningClickGuard(onMouseUp: RowMouseUp | undefined): RowMouseUp {
+	const openedAt = React.useContext(OpenedAtContext);
+	return (event) => {
+		if (event.timeStamp - openedAt.current < OPENING_CLICK_MS) event.preventBaseUIHandler();
+		onMouseUp?.(event);
+	};
+}
+
+function ContextMenu({ actionsRef, onOpenChange, ...props }: ContextMenuPrimitive.Root.Props) {
 	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`.
 	const { actions, close } = usePopupActions(actionsRef);
+	const openedAt = React.useRef(-Infinity);
 	return (
 		<MenuCloseContext value={close}>
-			<ContextMenuPrimitive.Root data-slot='context-menu' actionsRef={actions} {...props} />
+			<OpenedAtContext value={openedAt}>
+				<ContextMenuPrimitive.Root
+					data-slot='context-menu'
+					actionsRef={actions}
+					onOpenChange={(open, details) => {
+						if (open) openedAt.current = details.event.timeStamp;
+						onOpenChange?.(open, details);
+					}}
+					{...props}
+				/>
+			</OpenedAtContext>
 		</MenuCloseContext>
 	);
 }
@@ -113,6 +143,7 @@ function ContextMenuItem({
 				className,
 			)}
 			{...props}
+			onMouseUp={useOpeningClickGuard(props.onMouseUp)}
 		/>
 	);
 }
@@ -188,6 +219,7 @@ function ContextMenuCheckboxItem({
 			)}
 			checked={checked}
 			{...props}
+			onMouseUp={useOpeningClickGuard(props.onMouseUp)}
 		>
 			<span className='pointer-events-none absolute right-2 flex [&_[data-icon]]:text-foreground!'>
 				<ContextMenuPrimitive.CheckboxItemIndicator>
@@ -220,6 +252,7 @@ function ContextMenuRadioItem({
 				className,
 			)}
 			{...props}
+			onMouseUp={useOpeningClickGuard(props.onMouseUp)}
 		>
 			<span className='pointer-events-none absolute right-2 flex [&_[data-icon]]:text-foreground!'>
 				<ContextMenuPrimitive.RadioItemIndicator>

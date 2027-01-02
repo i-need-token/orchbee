@@ -189,6 +189,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "right-click-slip",
+			"kind": "fixed"
+		},
+		{
 			"id": "codex-resume-clock",
 			"kind": "fixed"
 		},

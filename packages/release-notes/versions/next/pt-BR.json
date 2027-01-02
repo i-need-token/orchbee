@@ -168,6 +168,9 @@
 	"link-menu": {
 		"text": "Ao clicar com o botão direito em um arquivo ou link no terminal, agora há **Copiar caminho** ou **Copiar link** além de abrir, e o menu diz qual dos dois ele abre."
 	},
+	"right-click-slip": {
+		"text": "No macOS, um clique rápido com o botão direito em que o ponteiro desliza um pouco não escolhe mais sozinho um item do menu."
+	},
 	"codex-resume-clock": {
 		"text": "O Codex continua depois do limite mesmo que você tenha clicado, rolado ou digitado no terminal dele nesse meio-tempo, e na hora certa em uma máquina em outro fuso horário."
 	},
