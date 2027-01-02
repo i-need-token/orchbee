@@ -69,6 +69,8 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {ワークスペースを閉じますか?} =1 {ワークスペースを閉じますか?} other {#個のワークスペースを閉じますか?}}',
 	'workbench.sidebar.items.newWorkspace': '新しいワークスペース',
+	'workbench.projects.new.name': '名前',
+	'workbench.projects.new.title': '新しいプロジェクト',
 	'workbench.actions.categories.navigation': 'ナビゲーション',
 	'workbench.actions.categories.panels': 'パネル',
 	'workbench.actions.categories.projects': 'プロジェクト',
@@ -86,6 +88,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.increase': 'ターミナルのフォント サイズを大きくする',
 	'workbench.terminal.actions.fontSize.reset': 'ターミナルのフォント サイズをリセット',
 	'workbench.rail.label': 'プロジェクト',
+	'workbench.rail.new': '新規作成',
 	'workbench.rail.allWorkspaces': 'すべてのワークスペース',
 	'workbench.rail.recents': 'プロジェクト外のワークスペース',
 	'workbench.rail.scopeState': '{scope}、{state}',
@@ -206,6 +209,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.split.limit':
 		'分割の数が上限に達しているため、ここでは分割できませんでした。別の場所を選ぶか、新しいタブを使ってください。',
 	'workbench.terminal.paths.notInserted': 'ターミナルにパスを挿入できませんでした。',
+	'workbench.projects.create.notApplied': 'プロジェクトを作成できませんでした。',
 	'workbench.projects.rename.notApplied': 'プロジェクトの名前を変更できませんでした。',
 	'workbench.workspaces.rename.notApplied': 'ワークスペースの名前を変更できませんでした。',
 	'workbench.workspaces.create.notApplied': 'ワークスペースを作成できませんでした。',
@@ -232,12 +236,14 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'プロジェクトの並べ替え',
 	'workbench.sidebar.actions.chooseScope': 'サイドバーに一覧表示するプロジェクトを選択',
 	'workbench.projects.actions.toggleExpansion': 'プロジェクトの展開の切り替え',
+	'workbench.projects.create.description': 'このフォルダーでターミナルが開きます。',
 	'workbench.projects.create.path': 'フォルダーのパス',
 	'workbench.projects.create.pathDescription':
 		'絶対パスを入力してください。ブラウザーではパスが存在するかどうかを確認できません。',
 	'workbench.projects.create.pathOnMachine':
 		'{machine}上のフォルダーです。{home, select, known {~はそのホーム フォルダーです。} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
+	'workbench.projects.create.title': 'フォルダーを開く',
 	'workbench.projects.folderAcquisition.failure.busy': '別のフォルダーの選択が既に進行中です。',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'デスクトップのフォルダー選択は使用できなくなりました。ウィンドウが再接続してから、もう一度お試しください。',
@@ -552,6 +558,35 @@ export const jaJPWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': '未保存の変更あり',
 	'workbench.tabs.announcements.groupMembership':
 		'タブを{groupKind, select, named {グループ「{groupTitle}」} other {名前のないグループ}}{action, select, added {に追加しました} other {から除外しました}}、{contents}',
+	'workbench.branches.new': '新しいブランチ（ワークツリー）…',
+	'workbench.branches.open': '既存のブランチを開く',
+	'workbench.branches.onDisk': 'ディスク上にあるブランチ',
+	'workbench.branches.others': 'その他のブランチ',
+	'workbench.branches.opened': '開いています',
+	'workbench.branches.search': 'ブランチを検索',
+	'workbench.branches.noMatch': '一致するブランチはありません',
+	'workbench.branches.more': 'ほかのブランチは入力して検索',
+	'workbench.branches.reading': 'ブランチを読み取っています…',
+	'workbench.branches.none': 'ほかのブランチはありません',
+	'workbench.workspaces.actions.openFolder': 'フォルダーを開く…',
+	'workbench.workspaces.actions.addRepository': 'リポジトリを追加…',
+	'workbench.worktrees.form.title': '{place}の新しいブランチ',
+	'workbench.worktrees.form.titleUnplaced': '新しいブランチ',
+	'workbench.worktrees.form.addTitle': '{name}にリポジトリを追加',
+	'workbench.worktrees.form.name': '名前',
+	'workbench.worktrees.form.nameHelp': 'ブランチ、そのフォルダー、ワークスペースの名前になります。',
+	'workbench.worktrees.form.nameTakes':
+		'ブランチ名にはスペースを使えないため、{branch}になります。',
+	'workbench.worktrees.form.branchExists': 'このブランチは既に存在します。そのまま開きます。',
+	'workbench.worktrees.form.repositories': 'リポジトリ',
+	'workbench.worktrees.form.from': '{base}から',
+	'workbench.worktrees.form.hasBranch': 'このブランチあり',
+	'workbench.worktrees.form.included': '追加済み',
+	'workbench.worktrees.form.anotherRepository': '別のリポジトリ…',
+	'workbench.worktrees.form.repositoryFolder': 'リポジトリのフォルダー',
+	'workbench.worktrees.form.noRepository': '{path}にGitリポジトリはありません。',
+	'workbench.worktrees.form.open': '開く',
+	'workbench.worktrees.form.add': '追加',
 	'workbench.worktrees.form.branchInvalid': '有効なブランチ名を使用してください。',
 	'workbench.worktrees.form.base': 'ベース',
 	'workbench.worktrees.form.baseDefault': '既定のベースまたはHEAD',
@@ -565,6 +600,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.form.settings': '既定値を変更',
 	'workbench.worktrees.form.repositorySettings': 'このリポジトリの設定',
 	'workbench.worktrees.form.keep': 'このリポジトリの既定値にする',
+	'workbench.worktrees.form.keepTogether': 'これらのリポジトリの既定値にする',
 	'workbench.worktrees.form.keepLocation': '今後のワークツリーの場所: {location}',
 	'workbench.worktrees.defaultsNotSaved': 'このリポジトリの既定値を保存できませんでした。',
 	'workbench.worktrees.form.locationUnavailable':
@@ -575,6 +611,22 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.remove': '閉じてワークツリーを削除…',
 	'workbench.worktrees.reading': 'リポジトリを読み取っています…',
 	'workbench.worktrees.notRepository': 'Gitリポジトリ内ではありません',
+	'workbench.worktrees.listingUnavailable': 'ブランチを一覧表示できません',
+	'workbench.worktrees.failure.branchCheckedOut': '{branch}は{path}で開かれています。',
+	'workbench.worktrees.createRefusedIn':
+		'{repository}のワークツリーを作成できませんでした。Git: {reason}',
+	'workbench.worktrees.failure.folderTaken': '{path}は空ではありません。',
+	'workbench.worktrees.folderKept':
+		'ワークツリーを削除しました。{path}にはほかのものがあるため、残してあります。',
+	'workbench.worktrees.checkingOutFilesOf':
+		'{repository}: ファイルをチェックアウトしています… {share, number, percent}',
+	'workbench.worktrees.deletingFilesOf':
+		'{repository}: ファイルを削除しています… {share, number, percent}',
+	'workbench.worktrees.removeTitle':
+		'{count, plural, =1 {ワークツリーを削除しますか?} other {#個のワークツリーを削除しますか?}}',
+	'workbench.worktrees.removeTogether':
+		'Orchbeeは「{workspace}」{terminals, plural, =0 {} other {とその#個のターミナル}}を閉じてから、{path}を以下のワークツリーごと削除します。',
+	'workbench.worktrees.removeBranchKept': 'ブランチ{branch}は保持されます。',
 	'workbench.worktrees.removeDescription':
 		'Orchbeeは「{workspace}」{terminals, plural, =0 {} other {とその#個のターミナル}}を閉じてから、{path}のチェックアウトを削除します。{kept, select, true {ブランチ{branch}は保持されます。} other {}}',
 	'workbench.worktrees.removeConfirm': '削除',
@@ -585,6 +637,15 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.removeDeleteBranch': 'ブランチ{branch}も削除する',
 	'workbench.worktrees.removeBranchState':
 		'{state, select, merged {{target}にマージ済みです。} unique {{count}個のコミットが{target}になく、ブランチを削除すると失われます。} uniqueUntargeted {{count}個のコミットがこのブランチにのみあり、ブランチを削除すると失われます。} held {{target}にマージされていませんが、そのコミットはほかのブランチまたはタグにもあります。} heldUntargeted {そのコミットはほかのブランチまたはタグにもあります。} unknown {{target}にマージされていません。ブランチを削除すると、そのコミットが失われる可能性があります。} other {ブランチを削除すると、そのコミットが失われる可能性があります。}}',
+	'workbench.worktrees.left': '{name}を閉じました。ファイルはディスクに残っています。',
+	'workbench.worktrees.leftReopen': '再び開く',
+	'workbench.worktrees.leftDelete': '削除…',
+	'workbench.worktrees.deleteTitle': '「{workspace}」のファイルを削除しますか?',
+	'workbench.worktrees.deleteDescription':
+		'Orchbeeは{path}のチェックアウトを削除します。{kept, select, true {ブランチ{branch}は保持されます。} other {}}',
+	'workbench.worktrees.deleteTogether': 'Orchbeeは{path}を以下のワークツリーごと削除します。',
+	'workbench.worktrees.deleteConfirm': '削除',
+	'workbench.worktrees.deleteAnyway': '削除を続行',
 	'workbench.worktrees.branchMoved':
 		'ワークツリーを削除しました。確認後にブランチ{branch}が変更されたため、ブランチは保持されました。',
 	'workbench.worktrees.branchFailed':
@@ -599,6 +660,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.creating': 'ワークツリーを作成しています…',
 	'workbench.worktrees.opening': 'ワークツリーを開いています…',
 	'workbench.worktrees.removing': 'ワークツリーを削除しています…',
+	'workbench.worktrees.deleting': 'ワークツリーを削除しています…',
 	'workbench.worktrees.checkingOutFiles':
 		'ファイルをチェックアウトしています… {share, number, percent}',
 	'workbench.worktrees.deletingFiles': 'ファイルを削除しています… {share, number, percent}',
@@ -777,6 +839,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.sidebar.card.agents': 'エージェント',
 	'workbench.sidebar.card.autoAllow': '自動許可',
 	'workbench.sidebar.card.branch': 'ブランチ',
+	'workbench.sidebar.card.repositories': 'リポジトリ',
 	'workbench.sidebar.card.folder': 'フォルダー',
 	'workbench.sidebar.card.machine': 'マシン',
 	'workbench.sidebar.card.services': 'サービス',

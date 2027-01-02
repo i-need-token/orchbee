@@ -15,6 +15,14 @@
 		"title": "Leve um espaço de trabalho para outra máquina",
 		"text": "Quando você escolhe outra máquina para um espaço de trabalho, os terminais ociosos e as páginas web dele podem ir junto. O que ainda está em execução fica onde está."
 	},
+	"start-work": {
+		"title": "Tudo começa em um só +",
+		"text": "O **+** da barra estreita permite criar um espaço de trabalho, um projeto ou um branch com a própria árvore de trabalho, abrir um branch que já existe, mesmo que só no remoto, ou abrir uma pasta. Um projeto só precisa de um nome. Ao fechar um espaço de trabalho que tem uma árvore de trabalho, uma linha avisa que os arquivos continuam no disco, com botões para reabri-los ou excluí-los."
+	},
+	"feature-repositories": {
+		"title": "Uma funcionalidade em vários repositórios",
+		"text": "Quando uma funcionalidade mexe no front-end e no back-end, marque os repositórios e digite o nome uma única vez: cada um ganha uma árvore de trabalho nesse branch. Elas compartilham uma pasta e um espaço de trabalho, então um único agente pode trabalhar em todas. Na linha de comando, é `orchbee worktree create --repository`."
+	},
 	"html-pages": {
 		"title": "Abra um arquivo HTML como página",
 		"text": "**Abrir no navegador** mostra um arquivo HTML deste computador no navegador do próprio Orchbee, incluindo scripts e frames. O campo de endereço aceita `file:///` e o caminho de um arquivo."
@@ -22,6 +30,10 @@
 	"child-terminal-key": {
 		"title": "Uma tecla para os terminais filhos",
 		"text": "`Ctrl+Backquote`, a tecla à esquerda do 1, abre e recolhe os terminais filhos de um painel."
+	},
+	"child-conversations": {
+		"title": "Conversas nos terminais filhos",
+		"text": "Um terminal filho que executa o Antigravity CLI também mostra a conversa dele e alterna entre ela e o terminal, como em um painel."
 	},
 	"agents-come-back": {
 		"title": "Cada agente volta à sua própria conversa",
@@ -34,6 +46,10 @@
 	"clearer-updates": {
 		"title": "Atualizações mais fáceis de notar",
 		"text": "Uma nova versão agora é anunciada por escrito no rodapé da barra lateral. Deixe o ponteiro sobre o aviso para ler tudo o que ela muda; as Configurações listam as mudanças da versão que você usa."
+	},
+	"gear-menu": {
+		"title": "A engrenagem abre um menu",
+		"text": "A engrenagem no rodapé da barra estreita agora abre um menu: Uso, Portas e Processos, Orchbee no GitHub e no X, Novidades, Atalhos de teclado e Configurações. Uso e Portas e Processos abrem mesmo sem um espaço de trabalho. O atalho de Configurações continua abrindo a página direto."
 	},
 	"workspace-services": {
 		"title": "Abra os serviços de um espaço de trabalho pelo cartão dele",

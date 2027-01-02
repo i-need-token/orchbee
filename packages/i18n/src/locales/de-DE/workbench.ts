@@ -70,6 +70,8 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Arbeitsbereiche schließen?} =1 {Arbeitsbereich schließen?} other {# Arbeitsbereiche schließen?}}',
 	'workbench.sidebar.items.newWorkspace': 'Neuer Arbeitsbereich',
+	'workbench.projects.new.name': 'Name',
+	'workbench.projects.new.title': 'Neues Projekt',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panels',
 	'workbench.actions.categories.projects': 'Projekte',
@@ -87,6 +89,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.increase': 'Schriftgröße im Terminal erhöhen',
 	'workbench.terminal.actions.fontSize.reset': 'Schriftgröße im Terminal zurücksetzen',
 	'workbench.rail.label': 'Projekte',
+	'workbench.rail.new': 'Neu',
 	'workbench.rail.allWorkspaces': 'Alle Arbeitsbereiche',
 	'workbench.rail.recents': 'Arbeitsbereiche außerhalb von Projekten',
 	'workbench.rail.scopeState': '{scope}, {state}',
@@ -209,6 +212,7 @@ export const deDEWorkbenchMessages = {
 		'Hier konnte nicht geteilt werden: Es gibt bereits zu viele Teilungen. Wählen Sie eine andere Stelle oder einen neuen Tab.',
 	'workbench.terminal.paths.notInserted':
 		'Die Pfade konnten nicht in das Terminal eingefügt werden.',
+	'workbench.projects.create.notApplied': 'Das Projekt konnte nicht erstellt werden.',
 	'workbench.projects.rename.notApplied': 'Das Projekt konnte nicht umbenannt werden.',
 	'workbench.workspaces.rename.notApplied': 'Der Arbeitsbereich konnte nicht umbenannt werden.',
 	'workbench.workspaces.create.notApplied': 'Der Arbeitsbereich konnte nicht erstellt werden.',
@@ -236,12 +240,14 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Projekt neu anordnen',
 	'workbench.sidebar.actions.chooseScope': 'Projekt für die Seitenleiste wählen',
 	'workbench.projects.actions.toggleExpansion': 'Projekt erweitern/reduzieren',
+	'workbench.projects.create.description': 'In diesem Ordner öffnet sich ein Terminal.',
 	'workbench.projects.create.path': 'Ordnerpfad',
 	'workbench.projects.create.pathDescription':
 		'Geben Sie einen absoluten Pfad ein. Der Browser kann nicht prüfen, ob er existiert.',
 	'workbench.projects.create.pathOnMachine':
 		'Ein Ordner auf {machine}.{home, select, known { ~ ist dort der Benutzerordner.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
+	'workbench.projects.create.title': 'Ordner öffnen',
 	'workbench.projects.folderAcquisition.failure.busy':
 		'Es wird bereits ein anderer Ordner ausgewählt.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
@@ -574,6 +580,36 @@ export const deDEWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'nicht gespeicherte Änderungen',
 	'workbench.tabs.announcements.groupMembership':
 		'Tab {action, select, added {zu} other {aus}} {groupKind, select, named {Gruppe {groupTitle}} other {unbenannter Gruppe}} {action, select, added {hinzugefügt} other {entfernt}}, {contents}',
+	'workbench.branches.new': 'Neuer Branch (Worktree)…',
+	'workbench.branches.open': 'Vorhandenen Branch öffnen',
+	'workbench.branches.onDisk': 'Bereits auf dem Datenträger',
+	'workbench.branches.others': 'Andere Branches',
+	'workbench.branches.opened': 'bereits geöffnet',
+	'workbench.branches.search': 'Branches durchsuchen',
+	'workbench.branches.noMatch': 'Keine passenden Branches',
+	'workbench.branches.more': 'Mehr Branches: tippen, um sie zu finden',
+	'workbench.branches.reading': 'Branches werden gelesen…',
+	'workbench.branches.none': 'Keine anderen Branches',
+	'workbench.workspaces.actions.openFolder': 'Ordner öffnen…',
+	'workbench.workspaces.actions.addRepository': 'Repository hinzufügen…',
+	'workbench.worktrees.form.title': 'Neuer Branch in {place}',
+	'workbench.worktrees.form.titleUnplaced': 'Neuer Branch',
+	'workbench.worktrees.form.addTitle': 'Repository zu {name} hinzufügen',
+	'workbench.worktrees.form.name': 'Name',
+	'workbench.worktrees.form.nameHelp': 'Benennt den Branch, seinen Ordner und den Arbeitsbereich.',
+	'workbench.worktrees.form.nameTakes':
+		'Wird zu {branch}, da Branchnamen keine Leerzeichen enthalten.',
+	'workbench.worktrees.form.branchExists':
+		'Diesen Branch gibt es schon. Er wird unverändert geöffnet.',
+	'workbench.worktrees.form.repositories': 'Repositorys',
+	'workbench.worktrees.form.from': 'ab {base}',
+	'workbench.worktrees.form.hasBranch': 'hat diesen Branch',
+	'workbench.worktrees.form.included': 'schon dabei',
+	'workbench.worktrees.form.anotherRepository': 'Weiteres Repository…',
+	'workbench.worktrees.form.repositoryFolder': 'Ordner des Repositorys',
+	'workbench.worktrees.form.noRepository': 'Kein Git-Repository in {path}.',
+	'workbench.worktrees.form.open': 'Öffnen',
+	'workbench.worktrees.form.add': 'Hinzufügen',
 	'workbench.worktrees.form.branchInvalid': 'Verwenden Sie einen gültigen Branchnamen.',
 	'workbench.worktrees.form.base': 'Basis',
 	'workbench.worktrees.form.baseDefault': 'Standardbasis oder HEAD',
@@ -586,6 +622,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.form.settings': 'Standardwerte ändern',
 	'workbench.worktrees.form.repositorySettings': 'Einstellungen für dieses Repository',
 	'workbench.worktrees.form.keep': 'Als Standard für dieses Repository festlegen',
+	'workbench.worktrees.form.keepTogether': 'Als Standard für diese Repositorys festlegen',
 	'workbench.worktrees.form.keepLocation': 'Neue Worktrees kommen nach {location}',
 	'workbench.worktrees.defaultsNotSaved':
 		'Der Standard für dieses Repository konnte nicht gespeichert werden.',
@@ -597,6 +634,22 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.remove': 'Worktree schließen und entfernen…',
 	'workbench.worktrees.reading': 'Repository wird gelesen…',
 	'workbench.worktrees.notRepository': 'Nicht in einem Git-Repository',
+	'workbench.worktrees.listingUnavailable': 'Branches nicht verfügbar',
+	'workbench.worktrees.failure.branchCheckedOut': '{branch} ist in {path} geöffnet.',
+	'workbench.worktrees.createRefusedIn':
+		'Der Worktree von {repository} konnte nicht erstellt werden. Git: {reason}',
+	'workbench.worktrees.failure.folderTaken': '{path} ist nicht leer.',
+	'workbench.worktrees.folderKept':
+		'Worktrees entfernt. {path} enthält noch anderes und wurde daher beibehalten.',
+	'workbench.worktrees.checkingOutFilesOf':
+		'{repository}: Dateien werden ausgecheckt… {share, number, percent}',
+	'workbench.worktrees.deletingFilesOf':
+		'{repository}: Dateien werden gelöscht… {share, number, percent}',
+	'workbench.worktrees.removeTitle':
+		'{count, plural, one {Worktree entfernen?} other {# Worktrees entfernen?}}',
+	'workbench.worktrees.removeTogether':
+		'Orchbee schließt „{workspace}“{terminals, plural, =0 {} one { und sein Terminal} other { und seine # Terminals}} und löscht dann {path} mit diesen Worktrees.',
+	'workbench.worktrees.removeBranchKept': 'Der Branch {branch} bleibt erhalten.',
 	'workbench.worktrees.removeDescription':
 		'Orchbee schließt „{workspace}“{terminals, plural, =0 {} one { und sein Terminal} other { und seine # Terminals}} und löscht dann den Checkout unter {path}.{kept, select, true { Der Branch {branch} bleibt erhalten.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Entfernen',
@@ -607,6 +660,16 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.removeDeleteBranch': 'Auch Branch {branch} löschen',
 	'workbench.worktrees.removeBranchState':
 		'{state, select, merged {In {target} zusammengeführt.} unique {{count, plural, one {# Commit ist nicht in {target} enthalten und geht verloren} other {# Commits sind nicht in {target} enthalten und gehen verloren}}, wenn der Branch gelöscht wird.} uniqueUntargeted {{count, plural, one {# Commit ist nur auf diesem Branch und geht verloren} other {# Commits sind nur auf diesem Branch und gehen verloren}}, wenn er gelöscht wird.} held {Nicht in {target} zusammengeführt, aber seine Commits sind auch auf anderen Branches oder Tags.} heldUntargeted {Seine Commits sind auch auf anderen Branches oder Tags.} unknown {Nicht in {target} zusammengeführt. Seine Commits können verloren gehen, wenn er gelöscht wird.} other {Seine Commits können verloren gehen, wenn er gelöscht wird.}}',
+	'workbench.worktrees.left':
+		'{name} ist geschlossen. Die Dateien liegen noch auf dem Datenträger.',
+	'workbench.worktrees.leftReopen': 'Erneut öffnen',
+	'workbench.worktrees.leftDelete': 'Löschen…',
+	'workbench.worktrees.deleteTitle': 'Dateien von „{workspace}“ löschen?',
+	'workbench.worktrees.deleteDescription':
+		'Orchbee löscht den Checkout unter {path}.{kept, select, true { Der Branch {branch} bleibt erhalten.} other {}}',
+	'workbench.worktrees.deleteTogether': 'Orchbee löscht {path} mit diesen Worktrees.',
+	'workbench.worktrees.deleteConfirm': 'Löschen',
+	'workbench.worktrees.deleteAnyway': 'Trotzdem löschen',
 	'workbench.worktrees.branchMoved':
 		'Worktree entfernt. Der Branch {branch} hat sich nach Ihrer Bestätigung geändert und wurde daher beibehalten.',
 	'workbench.worktrees.branchFailed':
@@ -621,6 +684,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Worktree wird erstellt…',
 	'workbench.worktrees.opening': 'Worktree wird geöffnet…',
 	'workbench.worktrees.removing': 'Worktree wird entfernt…',
+	'workbench.worktrees.deleting': 'Worktree wird gelöscht…',
 	'workbench.worktrees.checkingOutFiles': 'Dateien werden ausgecheckt… {share, number, percent}',
 	'workbench.worktrees.deletingFiles': 'Dateien werden gelöscht… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
@@ -804,6 +868,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.sidebar.card.agents': 'Agenten',
 	'workbench.sidebar.card.autoAllow': 'Auto-Erlaubnis',
 	'workbench.sidebar.card.branch': 'Branch',
+	'workbench.sidebar.card.repositories': 'Repositorys',
 	'workbench.sidebar.card.folder': 'Ordner',
 	'workbench.sidebar.card.machine': 'Maschine',
 	'workbench.sidebar.card.services': 'Dienste',

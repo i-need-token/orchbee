@@ -15,6 +15,14 @@
 		"title": "Emmenez un espace de travail sur une autre machine",
 		"text": "Quand vous choisissez une autre machine pour un espace de travail, ses terminaux inactifs et ses pages web peuvent suivre. Ce qui est encore en cours d’exécution reste sur place."
 	},
+	"start-work": {
+		"title": "Tout démarrer depuis un seul +",
+		"text": "Le **+** de la barre étroite propose un nouvel espace de travail, un nouveau projet, une nouvelle branche avec son propre arbre de travail, une branche existante, même présente seulement sur le dépôt distant, et un dossier à ouvrir. Un projet n’a besoin que d’un nom. Fermez un espace de travail qui a un arbre de travail : une ligne indique que ses fichiers sont toujours sur le disque, avec des boutons pour les rouvrir ou les supprimer."
+	},
+	"feature-repositories": {
+		"title": "Une fonctionnalité sur plusieurs dépôts",
+		"text": "Quand une fonctionnalité touche à la fois le front-end et le back-end, cochez leurs dépôts et saisissez le nom une seule fois : chacun reçoit un arbre de travail sur cette branche. Ces arbres partagent un dossier et un espace de travail, si bien qu’un seul agent peut travailler sur tous. En ligne de commande, c’est `orchbee worktree create --repository`."
+	},
 	"html-pages": {
 		"title": "Ouvrez un fichier HTML comme une page",
 		"text": "**Ouvrir dans le navigateur** affiche un fichier HTML de cet ordinateur dans le navigateur d’Orchbee, scripts et cadres compris. La barre d’adresse accepte `file:///` et le chemin d’un fichier."
@@ -22,6 +30,10 @@
 	"child-terminal-key": {
 		"title": "Une touche pour les terminaux enfants",
 		"text": "`Ctrl+Backquote`, la touche à gauche du 1, ouvre et réduit les terminaux enfants d’un panneau."
+	},
+	"child-conversations": {
+		"title": "Les conversations dans les terminaux enfants",
+		"text": "Un terminal enfant qui exécute Antigravity CLI affiche lui aussi sa conversation, et bascule entre elle et son terminal, comme un panneau."
 	},
 	"agents-come-back": {
 		"title": "Chaque agent reprend sa propre conversation",
@@ -34,6 +46,10 @@
 	"clearer-updates": {
 		"title": "Des mises à jour plus faciles à remarquer",
 		"text": "Une nouvelle version s’annonce en toutes lettres en bas de la barre latérale. Survolez l’annonce pour lire tout ce qu’elle change ; les Paramètres listent les changements de la version que vous utilisez."
+	},
+	"gear-menu": {
+		"title": "L’engrenage ouvre un menu",
+		"text": "L’engrenage en bas de la barre étroite ouvre désormais un menu : Utilisation, Ports et processus, Orchbee sur GitHub et X, Quoi de neuf, Raccourcis clavier et Paramètres. Les pages Utilisation et Ports et processus s’ouvrent même sans espace de travail. Le raccourci clavier ouvre toujours directement les Paramètres."
 	},
 	"workspace-services": {
 		"title": "Ouvrez les services d’un espace de travail depuis sa carte",

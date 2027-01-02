@@ -70,6 +70,8 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {¿Cerrar espacios de trabajo?} =1 {¿Cerrar espacio de trabajo?} other {¿Cerrar # espacios de trabajo?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nuevo espacio de trabajo',
+	'workbench.projects.new.name': 'Nombre',
+	'workbench.projects.new.title': 'Nuevo proyecto',
 	'workbench.actions.categories.navigation': 'Navegación',
 	'workbench.actions.categories.panels': 'Paneles',
 	'workbench.actions.categories.projects': 'Proyectos',
@@ -87,6 +89,7 @@ export const esESWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.increase': 'Aumentar el tamaño de fuente del terminal',
 	'workbench.terminal.actions.fontSize.reset': 'Restablecer el tamaño de fuente del terminal',
 	'workbench.rail.label': 'Proyectos',
+	'workbench.rail.new': 'Nuevo',
 	'workbench.rail.allWorkspaces': 'Todos los espacios de trabajo',
 	'workbench.rail.recents': 'Espacios de trabajo sin proyecto',
 	'workbench.rail.scopeState': '{scope}, {state}',
@@ -208,6 +211,7 @@ export const esESWorkbenchMessages = {
 	'workbench.panels.split.limit':
 		'No se pudo dividir aquí: ya hay demasiadas divisiones. Elige otro sitio o una pestaña nueva.',
 	'workbench.terminal.paths.notInserted': 'No se pudieron insertar las rutas en el terminal.',
+	'workbench.projects.create.notApplied': 'No se pudo crear el proyecto.',
 	'workbench.projects.rename.notApplied': 'No se pudo cambiar el nombre del proyecto.',
 	'workbench.workspaces.rename.notApplied': 'No se pudo cambiar el nombre del espacio de trabajo.',
 	'workbench.workspaces.create.notApplied': 'No se pudo crear el espacio de trabajo.',
@@ -236,12 +240,14 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Reordenar proyecto',
 	'workbench.sidebar.actions.chooseScope': 'Elegir el proyecto que muestra la barra lateral',
 	'workbench.projects.actions.toggleExpansion': 'Alternar la expansión del proyecto',
+	'workbench.projects.create.description': 'Se abre un terminal en esta carpeta.',
 	'workbench.projects.create.path': 'Ruta de la carpeta',
 	'workbench.projects.create.pathDescription':
 		'Escribe una ruta absoluta. El navegador no puede comprobar que exista.',
 	'workbench.projects.create.pathOnMachine':
 		'Una carpeta en {machine}.{home, select, known { ~ es su carpeta personal.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/ruta/al/proyecto',
+	'workbench.projects.create.title': 'Abrir carpeta',
 	'workbench.projects.folderAcquisition.failure.busy': 'Ya hay otra selección de carpeta en curso.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'La selección de carpetas del escritorio ya no está disponible. Vuelve a intentarlo cuando la ventana se vuelva a conectar.',
@@ -569,6 +575,35 @@ export const esESWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'cambios sin guardar',
 	'workbench.tabs.announcements.groupMembership':
 		'Pestaña {action, select, added {añadida a} other {quitada de}} {groupKind, select, named {el grupo {groupTitle}} other {un grupo sin nombre}}, {contents}',
+	'workbench.branches.new': 'Nueva rama (árbol de trabajo)…',
+	'workbench.branches.open': 'Abrir rama existente',
+	'workbench.branches.onDisk': 'Ya en el disco',
+	'workbench.branches.others': 'Otras ramas',
+	'workbench.branches.opened': 'ya abierta',
+	'workbench.branches.search': 'Buscar ramas',
+	'workbench.branches.noMatch': 'Ninguna rama coincide',
+	'workbench.branches.more': 'Hay más ramas: escribe para buscarlas',
+	'workbench.branches.reading': 'Leyendo las ramas…',
+	'workbench.branches.none': 'No hay otras ramas',
+	'workbench.workspaces.actions.openFolder': 'Abrir carpeta…',
+	'workbench.workspaces.actions.addRepository': 'Añadir repositorio…',
+	'workbench.worktrees.form.title': 'Nueva rama en {place}',
+	'workbench.worktrees.form.titleUnplaced': 'Nueva rama',
+	'workbench.worktrees.form.addTitle': 'Añadir un repositorio a {name}',
+	'workbench.worktrees.form.name': 'Nombre',
+	'workbench.worktrees.form.nameHelp': 'Da nombre a la rama, a su carpeta y al espacio de trabajo.',
+	'workbench.worktrees.form.nameTakes':
+		'Quedará como {branch}: los nombres de rama no llevan espacios.',
+	'workbench.worktrees.form.branchExists': 'Esta rama ya existe. Se abre tal como está.',
+	'workbench.worktrees.form.repositories': 'Repositorios',
+	'workbench.worktrees.form.from': 'desde {base}',
+	'workbench.worktrees.form.hasBranch': 'ya tiene esta rama',
+	'workbench.worktrees.form.included': 'ya incluido',
+	'workbench.worktrees.form.anotherRepository': 'Otro repositorio…',
+	'workbench.worktrees.form.repositoryFolder': 'Carpeta del repositorio',
+	'workbench.worktrees.form.noRepository': 'No hay ningún repositorio de Git en {path}.',
+	'workbench.worktrees.form.open': 'Abrir',
+	'workbench.worktrees.form.add': 'Añadir',
 	'workbench.worktrees.form.branchInvalid': 'Usa un nombre de rama válido.',
 	'workbench.worktrees.form.base': 'Base',
 	'workbench.worktrees.form.baseDefault': 'Base predeterminada o HEAD',
@@ -581,6 +616,8 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.form.settings': 'Cambiar valores predeterminados',
 	'workbench.worktrees.form.repositorySettings': 'Configuración de este repositorio',
 	'workbench.worktrees.form.keep': 'Usar como valor predeterminado de este repositorio',
+	'workbench.worktrees.form.keepTogether':
+		'Usar como valores predeterminados de estos repositorios',
 	'workbench.worktrees.form.keepLocation': 'Los nuevos árboles de trabajo irán a {location}',
 	'workbench.worktrees.defaultsNotSaved':
 		'No se pudo guardar el valor predeterminado de este repositorio.',
@@ -592,6 +629,22 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.remove': 'Cerrar y quitar árbol de trabajo…',
 	'workbench.worktrees.reading': 'Leyendo el repositorio…',
 	'workbench.worktrees.notRepository': 'No está en un repositorio de Git',
+	'workbench.worktrees.listingUnavailable': 'Ramas no disponibles',
+	'workbench.worktrees.failure.branchCheckedOut': '{branch} está abierta en {path}.',
+	'workbench.worktrees.createRefusedIn':
+		'No se pudo crear el árbol de trabajo de {repository}. Git: {reason}',
+	'workbench.worktrees.failure.folderTaken': 'La carpeta {path} no está vacía.',
+	'workbench.worktrees.folderKept':
+		'Árboles de trabajo quitados. La carpeta {path} contiene otras cosas, así que se ha conservado.',
+	'workbench.worktrees.checkingOutFilesOf':
+		'{repository}: desprotegiendo archivos… {share, number, percent}',
+	'workbench.worktrees.deletingFilesOf':
+		'{repository}: eliminando archivos… {share, number, percent}',
+	'workbench.worktrees.removeTitle':
+		'{count, plural, one {¿Quitar el árbol de trabajo?} other {¿Quitar # árboles de trabajo?}}',
+	'workbench.worktrees.removeTogether':
+		'Orchbee cierra “{workspace}”{terminals, plural, =0 {} one { y su terminal} other { y sus # terminales}} y luego elimina {path} con estos árboles de trabajo.',
+	'workbench.worktrees.removeBranchKept': 'Se conserva la rama {branch}.',
 	'workbench.worktrees.removeDescription':
 		'Orchbee cierra “{workspace}”{terminals, plural, =0 {} one { y su terminal} other { y sus # terminales}} y luego elimina la copia de trabajo de {path}.{kept, select, true { Se conserva la rama {branch}.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Quitar',
@@ -602,6 +655,15 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.removeDeleteBranch': 'Eliminar también la rama {branch}',
 	'workbench.worktrees.removeBranchState':
 		'{state, select, merged {Combinada en {target}.} unique {{count, plural, one {# confirmación no está} other {# confirmaciones no están}} en {target} y se perderán si se elimina la rama.} uniqueUntargeted {{count, plural, one {# confirmación solo está} other {# confirmaciones solo están}} en esta rama y se perderán si se elimina.} held {No está combinada en {target}, pero sus confirmaciones también están en otras ramas o etiquetas.} heldUntargeted {Sus confirmaciones también están en otras ramas o etiquetas.} unknown {No está combinada en {target}. Sus confirmaciones pueden perderse si se elimina.} other {Sus confirmaciones pueden perderse si se elimina.}}',
+	'workbench.worktrees.left': 'Se ha cerrado {name}. Sus archivos siguen en el disco.',
+	'workbench.worktrees.leftReopen': 'Volver a abrir',
+	'workbench.worktrees.leftDelete': 'Eliminar…',
+	'workbench.worktrees.deleteTitle': '¿Eliminar los archivos de “{workspace}”?',
+	'workbench.worktrees.deleteDescription':
+		'Orchbee elimina la copia de trabajo de {path}.{kept, select, true { Se conserva la rama {branch}.} other {}}',
+	'workbench.worktrees.deleteTogether': 'Orchbee elimina {path} con estos árboles de trabajo.',
+	'workbench.worktrees.deleteConfirm': 'Eliminar',
+	'workbench.worktrees.deleteAnyway': 'Eliminar de todos modos',
 	'workbench.worktrees.branchMoved':
 		'Árbol de trabajo quitado. La rama {branch} cambió después de que confirmaras, así que se conservó.',
 	'workbench.worktrees.branchFailed':
@@ -616,6 +678,7 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Creando el árbol de trabajo…',
 	'workbench.worktrees.opening': 'Abriendo el árbol de trabajo…',
 	'workbench.worktrees.removing': 'Quitando el árbol de trabajo…',
+	'workbench.worktrees.deleting': 'Eliminando el árbol de trabajo…',
 	'workbench.worktrees.checkingOutFiles': 'Desprotegiendo archivos… {share, number, percent}',
 	'workbench.worktrees.deletingFiles': 'Eliminando archivos… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
@@ -795,6 +858,7 @@ export const esESWorkbenchMessages = {
 	'workbench.sidebar.card.agents': 'Agentes',
 	'workbench.sidebar.card.autoAllow': 'Permiso automático',
 	'workbench.sidebar.card.branch': 'Rama',
+	'workbench.sidebar.card.repositories': 'Repositorios',
 	'workbench.sidebar.card.folder': 'Carpeta',
 	'workbench.sidebar.card.machine': 'Máquina',
 	'workbench.sidebar.card.services': 'Servicios',

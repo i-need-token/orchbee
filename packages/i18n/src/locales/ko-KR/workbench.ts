@@ -70,6 +70,8 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {작업 영역을 닫을까요?} =1 {작업 영역을 닫을까요?} other {작업 영역 #개를 닫을까요?}}',
 	'workbench.sidebar.items.newWorkspace': '새 작업 영역',
+	'workbench.projects.new.name': '이름',
+	'workbench.projects.new.title': '새 프로젝트',
 	'workbench.actions.categories.navigation': '탐색',
 	'workbench.actions.categories.panels': '패널',
 	'workbench.actions.categories.projects': '프로젝트',
@@ -87,6 +89,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.increase': '터미널 글꼴 크기 늘리기',
 	'workbench.terminal.actions.fontSize.reset': '터미널 글꼴 크기 다시 설정',
 	'workbench.rail.label': '프로젝트',
+	'workbench.rail.new': '새로 만들기',
 	'workbench.rail.allWorkspaces': '모든 작업 영역',
 	'workbench.rail.recents': '프로젝트에 없는 작업 영역',
 	'workbench.rail.scopeState': '{scope}, {state}',
@@ -205,6 +208,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.split.limit':
 		'여기서 분할할 수 없습니다. 분할이 이미 너무 많습니다. 다른 위치나 새 탭을 선택하세요.',
 	'workbench.terminal.paths.notInserted': '터미널에 경로를 삽입할 수 없습니다.',
+	'workbench.projects.create.notApplied': '프로젝트를 만들 수 없습니다.',
 	'workbench.projects.rename.notApplied': '프로젝트 이름을 바꿀 수 없습니다.',
 	'workbench.workspaces.rename.notApplied': '작업 영역 이름을 바꿀 수 없습니다.',
 	'workbench.workspaces.create.notApplied': '작업 영역을 만들 수 없습니다.',
@@ -231,12 +235,14 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.actions.reorder': '프로젝트 순서 변경',
 	'workbench.sidebar.actions.chooseScope': '사이드바에 표시할 프로젝트 선택',
 	'workbench.projects.actions.toggleExpansion': '프로젝트 확장/축소 전환',
+	'workbench.projects.create.description': '이 폴더에서 터미널이 열립니다.',
 	'workbench.projects.create.path': '폴더 경로',
 	'workbench.projects.create.pathDescription':
 		'절대 경로를 입력하세요. 브라우저에서는 경로가 존재하는지 확인할 수 없습니다.',
 	'workbench.projects.create.pathOnMachine':
 		'{machine}의 폴더입니다.{home, select, known { ~는 해당 머신의 홈 폴더입니다.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
+	'workbench.projects.create.title': '폴더 열기',
 	'workbench.projects.folderAcquisition.failure.busy': '다른 폴더 선택이 이미 진행 중입니다.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'Desktop 폴더 선택을 더 이상 사용할 수 없습니다. 창이 다시 연결된 후 다시 시도하세요.',
@@ -547,6 +553,34 @@ export const koKRWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': '저장되지 않은 변경 내용',
 	'workbench.tabs.announcements.groupMembership':
 		'탭을 {groupKind, select, named {{groupTitle} 그룹} other {이름 없는 그룹}}{action, select, added {에 추가했습니다} other {에서 제거했습니다}}, {contents}',
+	'workbench.branches.new': '새 분기(작업 트리)…',
+	'workbench.branches.open': '기존 분기 열기',
+	'workbench.branches.onDisk': '디스크에 있는 분기',
+	'workbench.branches.others': '기타 분기',
+	'workbench.branches.opened': '열려 있음',
+	'workbench.branches.search': '분기 검색',
+	'workbench.branches.noMatch': '일치하는 분기 없음',
+	'workbench.branches.more': '분기가 더 있음: 입력해서 찾기',
+	'workbench.branches.reading': '분기를 읽는 중…',
+	'workbench.branches.none': '다른 분기 없음',
+	'workbench.workspaces.actions.openFolder': '폴더 열기…',
+	'workbench.workspaces.actions.addRepository': '리포지토리 추가…',
+	'workbench.worktrees.form.title': '{place}의 새 분기',
+	'workbench.worktrees.form.titleUnplaced': '새 분기',
+	'workbench.worktrees.form.addTitle': '{name}에 리포지토리 추가',
+	'workbench.worktrees.form.name': '이름',
+	'workbench.worktrees.form.nameHelp': '분기, 해당 폴더, 작업 영역의 이름이 됩니다.',
+	'workbench.worktrees.form.nameTakes': '분기 이름에는 공백을 쓸 수 없어 {branch}(으)로 바뀝니다.',
+	'workbench.worktrees.form.branchExists': '이미 있는 분기입니다. 그대로 엽니다.',
+	'workbench.worktrees.form.repositories': '리포지토리',
+	'workbench.worktrees.form.from': '{base}에서 시작',
+	'workbench.worktrees.form.hasBranch': '이 분기 있음',
+	'workbench.worktrees.form.included': '이미 추가됨',
+	'workbench.worktrees.form.anotherRepository': '다른 리포지토리…',
+	'workbench.worktrees.form.repositoryFolder': '리포지토리 폴더',
+	'workbench.worktrees.form.noRepository': '{path}에 Git 리포지토리가 없습니다.',
+	'workbench.worktrees.form.open': '열기',
+	'workbench.worktrees.form.add': '추가',
 	'workbench.worktrees.form.branchInvalid': '올바른 분기 이름을 사용하세요.',
 	'workbench.worktrees.form.base': '기준',
 	'workbench.worktrees.form.baseDefault': '기본 기준 또는 HEAD',
@@ -559,6 +593,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.form.settings': '기본값 변경',
 	'workbench.worktrees.form.repositorySettings': '이 리포지토리의 설정',
 	'workbench.worktrees.form.keep': '이 리포지토리의 기본값으로 설정',
+	'workbench.worktrees.form.keepTogether': '이 리포지토리들의 기본값으로 설정',
 	'workbench.worktrees.form.keepLocation': '앞으로 만드는 작업 트리의 위치: {location}',
 	'workbench.worktrees.defaultsNotSaved': '이 리포지토리의 기본값을 저장할 수 없습니다.',
 	'workbench.worktrees.form.locationUnavailable':
@@ -568,6 +603,22 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.remove': '작업 트리 닫기 및 제거…',
 	'workbench.worktrees.reading': '리포지토리를 읽는 중…',
 	'workbench.worktrees.notRepository': 'Git 리포지토리에 있지 않음',
+	'workbench.worktrees.listingUnavailable': '분기를 표시할 수 없음',
+	'workbench.worktrees.failure.branchCheckedOut': '{branch} 분기는 {path}에서 열려 있습니다.',
+	'workbench.worktrees.createRefusedIn':
+		'{repository}의 작업 트리를 만들 수 없습니다. Git: {reason}',
+	'workbench.worktrees.failure.folderTaken': '{path}이(가) 비어 있지 않습니다.',
+	'workbench.worktrees.folderKept':
+		'작업 트리를 제거했습니다. {path}에 다른 항목이 있어 그대로 두었습니다.',
+	'workbench.worktrees.checkingOutFilesOf':
+		'{repository}: 파일을 체크 아웃하는 중… {share, number, percent}',
+	'workbench.worktrees.deletingFilesOf':
+		'{repository}: 파일을 삭제하는 중… {share, number, percent}',
+	'workbench.worktrees.removeTitle':
+		'{count, plural, =1 {작업 트리를 제거할까요?} other {작업 트리 #개를 제거할까요?}}',
+	'workbench.worktrees.removeTogether':
+		'Orchbee가 “{workspace}”{terminals, plural, =0 {} other {과(와) 해당 터미널 #개}}을(를) 닫은 후 {path}을(를) 아래 작업 트리와 함께 삭제합니다.',
+	'workbench.worktrees.removeBranchKept': '{branch} 분기는 유지됩니다.',
 	'workbench.worktrees.removeDescription':
 		'Orchbee가 “{workspace}”{terminals, plural, =0 {} other {과(와) 해당 터미널 #개}}을(를) 닫은 후 {path}의 체크 아웃을 삭제합니다.{kept, select, true { {branch} 분기는 유지됩니다.} other {}}',
 	'workbench.worktrees.removeConfirm': '제거',
@@ -578,6 +629,15 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.removeDeleteBranch': '{branch} 분기도 삭제',
 	'workbench.worktrees.removeBranchState':
 		'{state, select, merged {{target}에 병합되었습니다.} unique {커밋 {count, plural, other {#개}}가 {target}에 없으며, 분기를 삭제하면 손실됩니다.} uniqueUntargeted {커밋 {count, plural, other {#개}}가 이 분기에만 있으며, 분기를 삭제하면 손실됩니다.} held {{target}에 병합되지 않았지만, 커밋이 다른 분기나 태그에도 있습니다.} heldUntargeted {커밋이 다른 분기나 태그에도 있습니다.} unknown {{target}에 병합되지 않았습니다. 분기를 삭제하면 커밋이 손실될 수 있습니다.} other {분기를 삭제하면 커밋이 손실될 수 있습니다.}}',
+	'workbench.worktrees.left': '{name}을(를) 닫았습니다. 파일은 디스크에 남아 있습니다.',
+	'workbench.worktrees.leftReopen': '다시 열기',
+	'workbench.worktrees.leftDelete': '삭제…',
+	'workbench.worktrees.deleteTitle': '“{workspace}”의 파일을 삭제할까요?',
+	'workbench.worktrees.deleteDescription':
+		'Orchbee가 {path}의 체크 아웃을 삭제합니다.{kept, select, true { {branch} 분기는 유지됩니다.} other {}}',
+	'workbench.worktrees.deleteTogether': 'Orchbee가 {path}을(를) 아래 작업 트리와 함께 삭제합니다.',
+	'workbench.worktrees.deleteConfirm': '삭제',
+	'workbench.worktrees.deleteAnyway': '그래도 삭제',
 	'workbench.worktrees.branchMoved':
 		'작업 트리를 제거했습니다. 확인 후 {branch} 분기가 변경되어 분기는 유지되었습니다.',
 	'workbench.worktrees.branchFailed':
@@ -592,6 +652,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.creating': '작업 트리를 만드는 중…',
 	'workbench.worktrees.opening': '작업 트리를 여는 중…',
 	'workbench.worktrees.removing': '작업 트리를 제거하는 중…',
+	'workbench.worktrees.deleting': '작업 트리를 삭제하는 중…',
 	'workbench.worktrees.checkingOutFiles': '파일을 체크 아웃하는 중… {share, number, percent}',
 	'workbench.worktrees.deletingFiles': '파일을 삭제하는 중… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
@@ -768,6 +829,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.sidebar.card.agents': '에이전트',
 	'workbench.sidebar.card.autoAllow': '자동 허용',
 	'workbench.sidebar.card.branch': '분기',
+	'workbench.sidebar.card.repositories': '리포지토리',
 	'workbench.sidebar.card.folder': '폴더',
 	'workbench.sidebar.card.machine': '머신',
 	'workbench.sidebar.card.services': '서비스',

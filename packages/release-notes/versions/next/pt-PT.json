@@ -15,6 +15,14 @@
 		"title": "Leve um espaço de trabalho para outra máquina",
 		"text": "Ao escolher outra máquina para um espaço de trabalho, os terminais inativos e as páginas Web podem ir com ele. O que ainda estiver em execução fica onde está."
 	},
+	"start-work": {
+		"title": "Tudo começa num só +",
+		"text": "O **+** da barra estreita permite criar um espaço de trabalho, um projeto ou um ramo com árvore de trabalho própria, abrir um ramo já existente, mesmo que só exista no remoto, ou abrir uma pasta. A um projeto basta um nome. Ao fechar um espaço de trabalho que tenha uma árvore de trabalho, surge uma linha a avisar que os ficheiros continuam no disco, com botões para os reabrir ou eliminar."
+	},
+	"feature-repositories": {
+		"title": "Uma só funcionalidade em vários repositórios",
+		"text": "Se uma funcionalidade obriga a mexer no front-end e no back-end, assinale os respetivos repositórios e escreva o nome uma única vez: cada um fica com uma árvore de trabalho nesse ramo. Partilham uma pasta e um espaço de trabalho, pelo que um só agente pode trabalhar em todos. Na linha de comandos, é `orchbee worktree create --repository`."
+	},
 	"html-pages": {
 		"title": "Abrir um ficheiro HTML como página",
 		"text": "**Abrir no browser** mostra um ficheiro HTML deste computador no browser do próprio Orchbee, com scripts e frames incluídos. O campo de endereço aceita `file:///` e o caminho de um ficheiro."
@@ -22,6 +30,10 @@
 	"child-terminal-key": {
 		"title": "Uma tecla para os terminais filhos",
 		"text": "`Ctrl+Backquote`, a tecla à esquerda do 1, abre e recolhe os terminais filhos de um painel."
+	},
+	"child-conversations": {
+		"title": "Conversas nos terminais filhos",
+		"text": "Um terminal filho que esteja a executar o Antigravity CLI também apresenta a conversa, e permite passar desta para o terminal e voltar, tal como num painel."
 	},
 	"agents-come-back": {
 		"title": "Cada agente regressa à sua própria conversa",
@@ -34,6 +46,10 @@
 	"clearer-updates": {
 		"title": "Atualizações mais fáceis de notar",
 		"text": "Uma nova versão é agora anunciada por palavras no fundo da barra lateral. Aponte para o aviso para ler tudo o que ela muda; as Definições listam as alterações da versão que está a usar."
+	},
+	"gear-menu": {
+		"title": "A roda dentada abre um menu",
+		"text": "A roda dentada no fundo da barra estreita passa a abrir um menu: Utilização, Portas e Processos, Orchbee no GitHub e no X, Novidades, Atalhos de teclado e Definições. A Utilização e as Portas e Processos abrem mesmo sem nenhum espaço de trabalho. A tecla de atalho das Definições continua a abri-las de imediato."
 	},
 	"workspace-services": {
 		"title": "Abrir os serviços de um espaço de trabalho pelo cartão",

@@ -15,6 +15,14 @@
 		"title": "Einen Arbeitsbereich auf eine andere Maschine mitnehmen",
 		"text": "Wenn Sie für einen Arbeitsbereich eine andere Maschine wählen, können seine inaktiven Terminals und seine Webseiten mitkommen. Was noch läuft, bleibt, wo es ist."
 	},
+	"start-work": {
+		"title": "Alles über ein + starten",
+		"text": "Das **+** in der schmalen Leiste führt einen neuen Arbeitsbereich, ein neues Projekt, einen neuen Branch mit eigenem Worktree, einen vorhandenen Branch, auch wenn ihn nur das Remote hat, und einen Ordner zum Öffnen auf. Ein Projekt braucht nur einen Namen. Schließen Sie einen Arbeitsbereich mit Worktree, sagt eine Zeile, dass seine Dateien noch auf dem Datenträger liegen, mit Schaltflächen zum erneuten Öffnen oder Löschen."
+	},
+	"feature-repositories": {
+		"title": "Ein Feature über mehrere Repositorys",
+		"text": "Braucht ein Feature Frontend und Backend, haken Sie deren Repositorys an und geben den Namen nur einmal ein: Jedes bekommt einen Worktree auf diesem Branch. Die Worktrees teilen sich einen Ordner und einen Arbeitsbereich, sodass ein einziger Agent in allen arbeiten kann. In der Befehlszeile heißt das `orchbee worktree create --repository`."
+	},
 	"html-pages": {
 		"title": "Eine HTML-Datei als Seite öffnen",
 		"text": "**Im Browser öffnen** zeigt eine HTML-Datei dieses Computers im eigenen Browser von Orchbee an, samt Skripten und Frames. Das Adressfeld nimmt `file:///` und den Pfad einer Datei an."
@@ -22,6 +30,10 @@
 	"child-terminal-key": {
 		"title": "Eine Taste für Unterterminals",
 		"text": "`Ctrl+Backquote`, die Taste links neben der 1, blendet die Unterterminals eines Panels ein und aus."
+	},
+	"child-conversations": {
+		"title": "Unterhaltungen in Unterterminals",
+		"text": "Auch ein Unterterminal, in dem Antigravity CLI läuft, zeigt jetzt die Unterhaltung und wechselt wie ein Panel zum Terminal und zurück."
 	},
 	"agents-come-back": {
 		"title": "Jeder Agent kehrt in seine eigene Unterhaltung zurück",
@@ -34,6 +46,10 @@
 	"clearer-updates": {
 		"title": "Updates fallen leichter auf",
 		"text": "Eine neue Version meldet sich jetzt mit Worten unten in der Seitenleiste. Zeigen Sie darauf, um alles zu lesen, was sich ändert; die Einstellungen listen die Änderungen der Version auf, die Sie verwenden."
+	},
+	"gear-menu": {
+		"title": "Das Zahnrad öffnet ein Menü",
+		"text": "Das Zahnrad unten in der schmalen Leiste öffnet jetzt ein Menü: Nutzung, Ports & Prozesse, Orchbee auf GitHub und X, Neuigkeiten, Tastenkombinationen und Einstellungen. Nutzung und Ports & Prozesse lassen sich auch ohne Arbeitsbereich öffnen. Die Tastenkombination für die Einstellungen öffnet diese weiterhin direkt."
 	},
 	"workspace-services": {
 		"title": "Dienste eines Arbeitsbereichs über seine Karte öffnen",

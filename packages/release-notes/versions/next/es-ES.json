@@ -15,6 +15,14 @@
 		"title": "Llévate un espacio de trabajo a otra máquina",
 		"text": "Cuando eliges otra máquina para un espacio de trabajo, sus terminales inactivos y sus páginas web pueden ir con él. Lo que sigue en ejecución se queda donde está."
 	},
+	"start-work": {
+		"title": "Todo empieza en un solo +",
+		"text": "El **+** de la barra estrecha permite crear un espacio de trabajo, un proyecto o una rama con su propio árbol de trabajo, abrir una rama que ya existe, aunque solo esté en el remoto, o abrir una carpeta. Un proyecto solo necesita un nombre. Al cerrar un espacio de trabajo con árbol de trabajo, una línea avisa de que sus archivos siguen en el disco, con botones para volver a abrirlos o eliminarlos."
+	},
+	"feature-repositories": {
+		"title": "Una función en varios repositorios",
+		"text": "Cuando una función necesita cambios en el frontend y en el backend, marca sus repositorios y escribe el nombre una sola vez: cada uno recibe un árbol de trabajo en esa rama. Comparten una carpeta y un espacio de trabajo, así que un solo agente puede trabajar en todos. En la línea de comandos es `orchbee worktree create --repository`."
+	},
 	"html-pages": {
 		"title": "Abre un archivo HTML como página",
 		"text": "**Abrir en el navegador** muestra un archivo HTML de este equipo en el navegador propio de Orchbee, con scripts y marcos incluidos. El campo de dirección admite `file:///` y la ruta de un archivo."
@@ -22,6 +30,10 @@
 	"child-terminal-key": {
 		"title": "Una tecla para los terminales hijos",
 		"text": "`Ctrl+Backquote`, la tecla a la izquierda del 1, abre y contrae los terminales hijos de un panel."
+	},
+	"child-conversations": {
+		"title": "Conversaciones en los terminales hijos",
+		"text": "Un terminal hijo que ejecuta Antigravity CLI también muestra su conversación, y permite pasar al terminal y volver, igual que un panel."
 	},
 	"agents-come-back": {
 		"title": "Cada agente vuelve a su propia conversación",
@@ -34,6 +46,10 @@
 	"clearer-updates": {
 		"title": "Actualizaciones que se notan más",
 		"text": "Cuando hay una versión nueva, un texto lo dice al pie de la barra lateral. Deja el puntero encima para leer todo lo que cambia; Configuración enumera los cambios de la versión que usas."
+	},
+	"gear-menu": {
+		"title": "El engranaje abre un menú",
+		"text": "El engranaje al pie de la barra estrecha ahora abre un menú: Uso, Puertos y procesos, Orchbee en GitHub y en X, Novedades, Métodos abreviados de teclado y Configuración. Uso y Puertos y procesos se abren incluso sin un espacio de trabajo. El método abreviado de Configuración la sigue abriendo directamente."
 	},
 	"workspace-services": {
 		"title": "Abre los servicios de un espacio de trabajo desde su tarjeta",
