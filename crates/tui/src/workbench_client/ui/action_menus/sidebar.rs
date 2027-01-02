@@ -558,7 +558,11 @@ impl WorkbenchClientUi {
             self.fail_action_menu();
             return true;
         }
-        // A search typed into a Worktrees submenu goes on over the rows Git's answer brings.
+        // A search typed into a Worktrees submenu goes on over the rows Git's answer brings, also
+        // where they are few enough to open without one.
+        if query.is_some() {
+            menu.add_query();
+        }
         menu.set_query(query.as_deref());
         menu.set_labels(|action| labels.label(&action));
         if hidden {

@@ -8,13 +8,13 @@ import type { WorkbenchWorktreeCommands } from '../components/workbench-sidebar/
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
-	WorkbenchActionMenuGroup,
 } from '../types/workbench-action-menu';
 import type {
 	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
 } from '../types/workbench-worktrees';
+import { ROWS_WITHOUT_SEARCH } from '../utils/menu-search';
 import {
 	sameWorktreeRowLine,
 	worktreeRowsShown,
@@ -286,51 +286,51 @@ export function useWorkspaceWorktrees({
 		);
 	};
 
+	/** Worktrees ▸ for the repository the Workspace stands in: New Worktree…, then its checkouts. */
 	const worktreeSubmenu = (
-		groups: (query: string) => readonly WorkbenchActionMenuGroup[],
-	): WorkbenchActionMenuEntry => ({
-		emptyLabel: () => intl.formatMessage(workbenchMessages.worktreeNoMatch),
-		groups,
-		icon: 'git-branch',
-		id: 'worktrees',
-		kind: 'search-submenu',
-		label: intl.formatMessage(workbenchMessages.worktreeMenu),
-		searchLabel: intl.formatMessage(workbenchMessages.worktreeSearch),
-	});
-
-	/** What choosing a checkout does, which heads every list of them. */
-	const openExisting = intl.formatMessage(workbenchMessages.worktreeOpenExisting);
-
-	/** The rows a query names among commands that are no checkout, by their labels. */
-	const named = (
-		rows: readonly WorkbenchActionMenuCommand[],
-		query: string,
-	): readonly WorkbenchActionMenuCommand[] => rows.filter((row) => matches(query, row.label));
+		available: WorkbenchWorktreeCommands,
+		workspaceId: string,
+		state: WorkspaceDiscovery,
+	): WorkbenchActionMenuEntry => {
+		const create = newWorktreeRow(
+			available,
+			workspaceId,
+			state.kind === 'discovered' ? state.discovery : null,
+		);
+		const checkouts = (query: string) => checkoutRows(available, workspaceId, state, query);
+		return {
+			emptyLabel: () => intl.formatMessage(workbenchMessages.worktreeNoMatch),
+			groups: (query) => [
+				{ commands: matches(query, create.label) ? [create] : [], id: 'worktree-create' },
+				{
+					commands: checkouts(query),
+					id: 'worktree-checkouts',
+					// What choosing a checkout does.
+					label: intl.formatMessage(workbenchMessages.worktreeOpenExisting),
+				},
+			],
+			icon: 'git-branch',
+			id: 'worktrees',
+			kind: 'search-submenu',
+			label: intl.formatMessage(workbenchMessages.worktreeMenu),
+			searchLabel:
+				1 + checkouts('').length > ROWS_WITHOUT_SEARCH
+					? intl.formatMessage(workbenchMessages.worktreeSearch)
+					: undefined,
+		};
+	};
 
 	const projectEntry = (sourceWorkspaceId: string | null): WorkbenchActionMenuEntry | null => {
 		// A Project without Workspaces has no source.
 		if (commands === undefined || sourceWorkspaceId === null || !rowsShown(sourceWorkspaceId)) {
 			return null;
 		}
-		const state = discoveryOf(sourceWorkspaceId);
-		const discovery = state.kind === 'discovered' ? state.discovery : null;
-		return worktreeSubmenu((query) => [
-			{
-				commands: named([newWorktreeRow(commands, sourceWorkspaceId, discovery)], query),
-				id: 'worktree-create',
-			},
-			{
-				commands: checkoutRows(commands, sourceWorkspaceId, state, query),
-				id: 'worktree-checkouts',
-				label: openExisting,
-			},
-		]);
+		return worktreeSubmenu(commands, sourceWorkspaceId, discoveryOf(sourceWorkspaceId));
 	};
 
 	const menu = (workspaceId: string): WorkspaceWorktreeMenu => {
 		if (commands === undefined) return NO_MENU;
 		const state = discoveryOf(workspaceId);
-		const discovery = state.kind === 'discovered' ? state.discovery : null;
 		/**
 		 * Close and Remove Worktree… is the one removal entry. Where a removal of this Workspace
 		 * stopped, it continues that removal, since a new one beside it is not proven safe; that row
@@ -389,19 +389,7 @@ export function useWorkspaceWorktrees({
 						},
 					};
 		return {
-			entry: rowsShown(workspaceId)
-				? worktreeSubmenu((query) => [
-						{
-							commands: named([newWorktreeRow(commands, workspaceId, discovery)], query),
-							id: 'worktree-create',
-						},
-						{
-							commands: checkoutRows(commands, workspaceId, state, query),
-							id: 'worktree-checkouts',
-							label: openExisting,
-						},
-					])
-				: null,
+			entry: rowsShown(workspaceId) ? worktreeSubmenu(commands, workspaceId, state) : null,
 			linked: removalEntry !== null,
 			removal: removalEntry,
 		};

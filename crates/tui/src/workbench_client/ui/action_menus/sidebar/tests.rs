@@ -1085,7 +1085,7 @@ fn worktrees_submenu_lists_the_other_checkouts_and_opens_the_chosen_one_alongsid
             "the Workspace menu stays"
         );
         let menu = view.action_menu().unwrap();
-        assert!(menu.query.is_some(), "a search leads the list");
+        assert!(menu.query.is_none(), "two rows need no search");
         // The Workspace's own checkout would only reuse it, so the list leaves it out.
         assert_eq!(
             menu.actions,

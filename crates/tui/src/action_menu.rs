@@ -736,8 +736,9 @@ pub(crate) const MAXIMUM_ACTION_MENU_QUERY_BYTES: usize = 128;
 /// The longest menu: a Tab menu with every group of its Workspace, or the global menu with every
 /// built-in row, every key row and up to 64 configured commands.
 const MAXIMUM_MENU_ROWS: usize = orchbee_workbench_protocol::MAXIMUM_TAB_GROUPS_PER_CONTEXT + 128;
-/// The rows More Agents ▸ shows at once. A longer list scrolls and leads with its query.
-pub(crate) const MAXIMUM_AGENT_ROWS: usize = 12;
+/// The rows a submenu's list holds without a query leading it, as in the window. More Agents ▸
+/// shows no more than these at once.
+pub(crate) const ROWS_WITHOUT_QUERY: usize = 12;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum GlobalMenuGroup {
@@ -1447,16 +1448,15 @@ impl ActionMenu {
         };
         self.chosen = false;
         let searchable = match &source {
-            MenuTarget::Global
-            | MenuTarget::TabCreate(_)
+            MenuTarget::Global | MenuTarget::TabCreate(_) => true,
+            MenuTarget::MoreAgents { .. }
             | MenuTarget::WorkspaceWorktrees(_)
-            | MenuTarget::CreationWorktrees(_) => true,
-            MenuTarget::MoreAgents { .. } => {
+            | MenuTarget::CreationWorktrees(_) => {
                 actions
                     .iter()
                     .filter(|action| !source.waits_for_search(action))
                     .count()
-                    > MAXIMUM_AGENT_ROWS
+                    > ROWS_WITHOUT_QUERY
             }
             // Past eight saved machines the list leads with its query row; This computer is the
             // one row that is no saved machine.

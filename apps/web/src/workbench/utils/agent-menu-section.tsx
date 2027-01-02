@@ -5,9 +5,7 @@ import type { WorkbenchAgentStartProvider } from '@orchbee/workbench-client-prot
 import { AgentProviderMark } from '../../agent-provider-mark';
 import { projectWorkbenchAgentLaunchChoices } from '../components/workbench-agent-start-dialog/model/projectWorkbenchAgentLaunchChoices';
 import type { WorkbenchAgentCatalogSnapshot } from '../types/workbench-agent-start';
-
-/** How many rows More Agents has without a search field, as in the TUI. */
-const ROWS_WITHOUT_SEARCH = 12;
+import { ROWS_WITHOUT_SEARCH } from './menu-search';
 
 interface AgentMenuSectionOptions {
 	/** Starts the Agent picked, where the menu starts one. */

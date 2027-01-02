@@ -415,7 +415,7 @@ fn measure<'v>(
     };
     // A long list of Agents scrolls instead of filling the terminal, as in the window.
     let result_row_count = if matches!(menu.source, MenuTarget::MoreAgents { .. }) {
-        result_row_count.min(crate::action_menu::MAXIMUM_AGENT_ROWS)
+        result_row_count.min(crate::action_menu::ROWS_WITHOUT_QUERY)
     } else {
         result_row_count
     };

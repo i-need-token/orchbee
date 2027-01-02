@@ -592,8 +592,8 @@ Where the addressed Workspace's new Tabs open on another machine than this compu
 is grey and its candidate words say "Agents can’t start on another machine yet", since the list is
 this computer's; the [machines](machines.md) document owns the rule.
 Worktrees ▸
-opens the Worktrees submenu, which a query row leads: typing filters its
-rows by name. It holds New Worktree…, which opens the New Worktree form with its defaults for the
+opens the Worktrees submenu, which a query row leads where it holds more than twelve
+rows: typing filters them by name. It holds New Worktree…, which opens the New Worktree form with its defaults for the
 sidebar Create route and creates only on that form's Create, then, under the heading Open existing
 Worktree, the discovered non-bare checkouts no Workspace stands in, each named by its branch, else its
 path, which open the chosen one through the sidebar Open route. A checkout where a Workspace stands,

@@ -12,17 +12,24 @@ interface WorkbenchActionMenuSearchListProps {
 	readonly renderGroups: (groups: readonly WorkbenchActionMenuGroup[]) => ReactNode;
 }
 
-/** A catalog's search field and the groups it finds; it mounts with its menu, so each opening starts unfiltered. */
+/**
+ * A catalog's search field and the groups it finds; it mounts with its menu, so each opening starts
+ * unfiltered. A list that grows while it is open gains its field without the menu closing.
+ */
 export function WorkbenchActionMenuSearchList({
 	catalog,
 	renderGroups,
 }: WorkbenchActionMenuSearchListProps): ReactNode {
 	const [query, setQuery] = useState('');
-	const groups = catalog.groups(query).filter((group) => group.commands.length > 0);
+	const { searchLabel } = catalog;
+	const groups = catalog
+		.groups(searchLabel === undefined ? '' : query)
+		.filter((group) => group.commands.length > 0);
+	if (searchLabel === undefined) return renderGroups(groups);
 	return (
 		<MenuSearch
 			emptyLabel={groups.length === 0 ? catalog.emptyLabel(query) : undefined}
-			label={catalog.searchLabel}
+			label={searchLabel}
 			query={query}
 			onQueryChange={setQuery}
 		>

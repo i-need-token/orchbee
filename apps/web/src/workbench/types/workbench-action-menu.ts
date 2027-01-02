@@ -88,7 +88,8 @@ interface WorkbenchActionMenuNested {
 export interface WorkbenchActionMenuCatalog {
 	readonly emptyLabel: (query: string) => string;
 	readonly groups: (query: string) => readonly WorkbenchActionMenuGroup[];
-	readonly searchLabel: string;
+	/** The search field's name. Absent, there is no field, as for a list short enough without one. */
+	readonly searchLabel?: string | undefined;
 }
 
 /** A catalog that is a menu's whole content, as a button that opens the list of machines has it. */
