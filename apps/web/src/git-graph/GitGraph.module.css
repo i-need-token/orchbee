@@ -14,9 +14,11 @@
 	outline: none;
 }
 
+/* It runs over all that stands in the body: the list's header in place, the edges between the parts
+   and the branches where they lie over the graph. */
 .progress {
 	position: absolute;
-	z-index: var(--ob-ref-layer-raised);
+	z-index: calc(var(--ob-ref-layer-raised) + 1);
 	inset-block-start: 0;
 	inset-inline: 0;
 }
