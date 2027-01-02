@@ -12,7 +12,7 @@ import {
 import * as React from 'react';
 
 import { useArmedChoice } from '../../../armed-choice';
-import { WorkbenchConfirmationOption } from '../workbench-confirmation-option/WorkbenchConfirmationOption';
+import { WorkbenchDialogOption } from '../workbench-dialog-option/WorkbenchDialogOption';
 import styles from './WorkbenchConfirmationDialog.module.css';
 
 interface WorkbenchConfirmationDialogProps {
@@ -83,7 +83,7 @@ export function WorkbenchConfirmationDialog({
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				{option === undefined ? null : (
-					<WorkbenchConfirmationOption
+					<WorkbenchDialogOption
 						checked={optionChosen}
 						description={option.description}
 						label={option.label}

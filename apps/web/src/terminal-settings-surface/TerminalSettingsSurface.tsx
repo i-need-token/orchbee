@@ -244,6 +244,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 											</h2>
 											<CategoryContent
 												category={definition.id}
+												landedRepository={page.landedRepository}
 												props={props}
 												query={page.query}
 												releaseNotes={page.releaseNotes}
@@ -266,6 +267,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 								<div className={styles['page']} hidden={page.childPageOpen}>
 									<CategoryContent
 										category={page.category}
+										landedRepository={page.landedRepository}
 										props={props}
 										query=''
 										releaseNotes={page.releaseNotes}
@@ -306,6 +308,8 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 
 interface CategoryContentProps {
 	readonly category: TerminalSettingsCategory;
+	/** The repository whose page Settings opened on. */
+	readonly landedRepository: string | null;
 	/** Opens About and checks for an update of this computer; absent where Settings has no About. */
 	readonly onUpdateThisComputer: (() => void) | undefined;
 	readonly props: TerminalSettingsSurfaceProps;
@@ -315,6 +319,7 @@ interface CategoryContentProps {
 
 function CategoryContent({
 	category,
+	landedRepository,
 	onUpdateThisComputer,
 	props,
 	query,
@@ -364,6 +369,7 @@ function CategoryContent({
 		case 'worktrees':
 			return (
 				<WorktreeSettings
+					landedRepository={landedRepository}
 					query={query}
 					selectFolder={props.selectFolder}
 					userSettings={userSettings}

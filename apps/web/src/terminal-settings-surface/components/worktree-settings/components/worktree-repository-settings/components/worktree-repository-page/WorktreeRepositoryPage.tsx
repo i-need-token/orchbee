@@ -1,10 +1,6 @@
 import { terminalSettingsMessages as messages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button, Textarea } from '@orchbee/ui/components';
-import {
-	settingDefault,
-	type SettingsSnapshot,
-	type WorktreeRepositorySettings,
-} from '@orchbee/workbench-client-protocol';
+import { settingDefault, type SettingsSnapshot } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import {
@@ -31,8 +27,10 @@ const MAXIMUM_SETUP_BYTES = 4096;
 interface WorktreeRepositoryPageProps {
 	readonly onBack: () => void;
 	readonly onChange: (values: Partial<WorktreeRepositoryEntry>) => void;
-	readonly onRemove: () => void;
-	readonly repository: WorktreeRepositorySettings;
+	/** Absent for a repository that is not in the list yet. */
+	readonly onRemove: (() => void) | undefined;
+	/** With the absolute folder its root names. */
+	readonly repository: WorktreeRepositoryEntry & { readonly directory: string };
 	readonly snapshot: SettingsSnapshot;
 	readonly title: string;
 }
@@ -103,13 +101,15 @@ export function WorktreeRepositoryPage({
 				/>
 				<SetupCommandsRow commands={afterCreate} readOnly={readOnly} onChange={onChange} />
 			</SettingsGroup>
-			<SettingsGroup>
-				<RemoveRow
-					asks={path !== undefined || base !== undefined || afterCreate.length > 0}
-					disabled={readOnly}
-					onRemove={onRemove}
-				/>
-			</SettingsGroup>
+			{onRemove === undefined ? null : (
+				<SettingsGroup>
+					<RemoveRow
+						asks={path !== undefined || base !== undefined || afterCreate.length > 0}
+						disabled={readOnly}
+						onRemove={onRemove}
+					/>
+				</SettingsGroup>
+			)}
 		</SettingsChildPage>
 	);
 }

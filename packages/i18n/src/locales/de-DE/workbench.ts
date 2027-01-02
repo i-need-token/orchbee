@@ -625,6 +625,11 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.form.path': 'Speicherort',
 	'workbench.worktrees.form.pathDefault': 'Absoluter Pfad nur für diesen Worktree',
 	'workbench.worktrees.form.settings': 'Standardwerte ändern',
+	'workbench.worktrees.form.repositorySettings': 'Einstellungen für dieses Repository',
+	'workbench.worktrees.form.keep': 'Als Standard für dieses Repository festlegen',
+	'workbench.worktrees.form.keepLocation': 'Neue Worktrees kommen nach {location}',
+	'workbench.worktrees.defaultsNotSaved':
+		'Der Standard für dieses Repository konnte nicht gespeichert werden.',
 	'workbench.worktrees.form.locationUnavailable':
 		'Dieses Repository kann den Speicherort für Worktrees nicht verwenden. Ändern Sie ihn in den Einstellungen.',
 	'workbench.worktrees.form.pathInvalid':

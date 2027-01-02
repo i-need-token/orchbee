@@ -623,6 +623,11 @@ export const frFRWorkbenchMessages = {
 	'workbench.worktrees.form.path': 'Emplacement',
 	'workbench.worktrees.form.pathDefault': 'Chemin absolu pour cet arbre de travail uniquement',
 	'workbench.worktrees.form.settings': 'Modifier les valeurs par défaut',
+	'workbench.worktrees.form.repositorySettings': 'Paramètres de ce dépôt',
+	'workbench.worktrees.form.keep': 'Définir par défaut pour ce dépôt',
+	'workbench.worktrees.form.keepLocation': 'Les nouveaux arbres de travail iront dans {location}',
+	'workbench.worktrees.defaultsNotSaved':
+		'Impossible d’enregistrer les valeurs par défaut de ce dépôt.',
 	'workbench.worktrees.form.locationUnavailable':
 		'Ce dépôt ne peut pas utiliser l’emplacement des arbres de travail. Modifiez-le dans Paramètres.',
 	'workbench.worktrees.form.pathInvalid':

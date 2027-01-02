@@ -279,8 +279,12 @@ export interface WorkbenchSettingsFilePlace {
 	readonly line: number;
 }
 
-/** The setting whose row Settings opens at, by the row's id. */
+/**
+ * The setting whose row Settings opens at, by the row's id, or the page of one `repository` in the
+ * list that setting is, by the folder of its main checkout.
+ */
 export interface WorkbenchSettingOpenInput {
+	readonly repository?: string | undefined;
 	readonly settingId: string;
 }
 
@@ -1051,7 +1055,13 @@ export const workbenchSettingOpenInput: ActionInputValidation<WorkbenchSettingOp
 	name: 'WorkbenchSettingOpenInput',
 	parse: (input) =>
 		isRecord(input) && isId(input['settingId'])
-			? { data: { settingId: input['settingId'] }, success: true }
+			? {
+					data: {
+						...(isId(input['repository']) ? { repository: input['repository'] } : {}),
+						settingId: input['settingId'],
+					},
+					success: true,
+				}
 			: { code: 'expected-workbench-setting-open-input', success: false },
 };
 

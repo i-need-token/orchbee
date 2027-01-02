@@ -13,6 +13,10 @@
 	overflow-wrap: anywhere;
 }
 
+.checkbox[data-disabled] {
+	color: var(--ob-sys-color-text-disabled);
+}
+
 /* Lines up with the label, past the box and its gap. */
 .effect {
 	margin: 0;

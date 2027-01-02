@@ -5,7 +5,7 @@ import {
 	type WorktreeRepositorySettings,
 } from '@orchbee/workbench-client-protocol';
 
-import { isSettingSet } from './user-settings-control';
+import { isSettingSet, isSettingsFileReadOnly } from './user-settings-control';
 
 /** The structured key that holds each repository's Worktree settings. */
 export const WORKTREE_REPOSITORIES_KEY = 'worktrees.repositories';
@@ -38,6 +38,15 @@ export function areWorktreeRepositoriesRefused(snapshot: SettingsSnapshot | null
 	);
 }
 
+/** Whether a repository's settings can be changed from here: the list is known, whole and writable. */
+export function canChangeWorktreeRepositories(snapshot: SettingsSnapshot | null): boolean {
+	return (
+		readWorktreeRepositories(snapshot) !== null &&
+		!areWorktreeRepositoriesRefused(snapshot) &&
+		!isSettingsFileReadOnly(snapshot)
+	);
+}
+
 /** The settings of the repository whose main checkout is `repositoryRoot`, as the Server finds them. */
 export function findWorktreeRepository(
 	snapshot: SettingsSnapshot | null,
@@ -47,6 +56,17 @@ export function findWorktreeRepository(
 	return readWorktreeRepositories(snapshot)?.find((repository) =>
 		sameDirectorySpelling(repository.directory, repositoryRoot),
 	);
+}
+
+/** `repositories` with `values` set for the one the file calls `root`, which joins the list if new. */
+export function withWorktreeRepository(
+	repositories: readonly WorktreeRepositoryEntry[],
+	root: string,
+	values: Partial<Omit<WorktreeRepositoryEntry, 'root'>>,
+): readonly WorktreeRepositoryEntry[] {
+	return repositories.some((item) => item.root === root)
+		? repositories.map((item) => (item.root === root ? { ...item, ...values } : item))
+		: [...repositories, { afterCreate: [], root, ...values }];
 }
 
 /**

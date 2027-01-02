@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Configurações de árvore de trabalho por repositório",
-		"text": "Em Configurações > Árvores de trabalho, um repositório pode ter local, base e comandos de preparação próprios."
+		"text": "Ao criar uma árvore de trabalho, a base ou o local digitado pode virar o padrão do repositório. Em Configurações > Árvores de trabalho, você também define os comandos de preparação dele."
 	},
 	"session-name": {
 		"title": "Um só nome para uma nova sessão",

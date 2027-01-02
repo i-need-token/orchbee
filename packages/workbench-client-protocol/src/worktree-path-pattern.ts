@@ -187,6 +187,49 @@ export function worktreePathExample(
 }
 
 /**
+ * The pattern that puts every checkout where `path` puts the one of `branch`: the last folder that
+ * names the branch takes each branch's own name, else the folder itself does. Null where there is no
+ * such folder, as at a drive's root, or where a brace in the path would be read as a variable.
+ */
+export function worktreePathPatternFor(path: string, branch: string | null): string | null {
+	const windows = !path.startsWith('/');
+	const folder = absolute(path, windows) ? normalize(path, windows) : null;
+	if (folder === null || /[{}]/u.test(folder)) return null;
+	const join = separator(folder, windows);
+	const pieces = folder.split(join);
+	// The root stands before the first folder: nothing, `C:`, or `\\?\C:`.
+	const first = folder.startsWith('\\\\?\\') ? 4 : 1;
+	const last = pieces.length - 1;
+	if (last < first || pieces[last] === '') return null;
+	const name = branch === null ? null : worktreeFolderName(branch);
+	let named = last;
+	let replaced: string = BRANCH;
+	for (let index = last; name !== null && index >= first; index -= 1) {
+		const folderForBranch = withBranchVariable(pieces[index] ?? '', name);
+		if (folderForBranch === null) continue;
+		named = index;
+		replaced = folderForBranch;
+		break;
+	}
+	pieces[named] = replaced;
+	const pattern = pieces.join(join);
+	return worktreePathPatternRefusal(pattern) === null ? pattern : null;
+}
+
+/** `folder` with the last whole word `name` in it as `{branch}`; null where it has none. */
+function withBranchVariable(folder: string, name: string): string | null {
+	const partOfWord = (character: string | undefined): boolean =>
+		character !== undefined && /[\p{Alphabetic}\p{N}]/u.test(character);
+	for (let at = folder.lastIndexOf(name); at !== -1; at = folder.lastIndexOf(name, at - 1)) {
+		const end = at + name.length;
+		if (!partOfWord(folder[at - 1]) && !partOfWord(folder[end]))
+			return `${folder.slice(0, at)}${BRANCH}${folder.slice(end)}`;
+		if (at === 0) break;
+	}
+	return null;
+}
+
+/**
  * Where a checkout of `branch` goes for the repository whose main checkout is `repositoryRoot`, an
  * absolute path; without a branch yet, `{branch}` stays in the path for a preview. A path absolute
  * in the repository's own grammar stands as written; any other starts in the repository's folder.

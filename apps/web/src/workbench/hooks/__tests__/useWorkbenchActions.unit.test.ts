@@ -137,6 +137,7 @@ function WorkbenchActionsHarness({
 		focusRouting,
 		formatCloseWarning: closeWarningTestText,
 		isSidebarVisible,
+		keepWorktreeDefaults: () => undefined,
 		machineMove: takesNothingAlong,
 		navigation,
 		onNewTerminal,

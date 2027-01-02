@@ -56,6 +56,7 @@ import {
 	createWorkbenchCloseQuestionOption,
 	type WorkbenchCloseQuestionOption,
 } from '../model/createWorkbenchCloseQuestionOption';
+import { createWorkbenchWorktreeDefaultsKeeper } from '../model/createWorkbenchWorktreeDefaultsKeeper';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchWorktreeSettingId } from '../types/workbench-worktree-form';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
@@ -387,7 +388,9 @@ export interface WorkbenchView {
 	/** Present while the question before a Workspace goes to another machine is open. */
 	readonly machineMove: WorkbenchMachineMoveModel | undefined;
 	/** Opens Settings at one of the New Worktree form's defaults. */
-	readonly openWorktreeSetting: ((settingId: WorkbenchWorktreeSettingId) => void) | undefined;
+	readonly openWorktreeSetting:
+		| ((settingId: WorkbenchWorktreeSettingId, repository?: string) => void)
+		| undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
 	readonly authorityNotice: WorkbenchAuthorityNoticeView['notice'];
 	readonly progress: WorkbenchAuthorityNoticeView['progress'];
@@ -777,10 +780,14 @@ export function useWorkbench({
 		otherMachines,
 		webPages,
 	);
-	const { reportCloseStopAskingNotSaved } = authorityNotice;
+	const { reportCloseStopAskingNotSaved, reportWorktreeDefaultsNotSaved } = authorityNotice;
 	const closeQuestionOption = React.useMemo(
 		() => createWorkbenchCloseQuestionOption(userSettings, reportCloseStopAskingNotSaved),
 		[reportCloseStopAskingNotSaved, userSettings],
+	);
+	const keepWorktreeDefaults = React.useMemo(
+		() => createWorkbenchWorktreeDefaultsKeeper(userSettings, reportWorktreeDefaultsNotSaved),
+		[reportWorktreeDefaultsNotSaved, userSettings],
 	);
 	const pendingProjectWorkspaceConfirmation = React.useRef<
 		((accepted: boolean, optionChosen?: boolean) => void) | null
@@ -1395,6 +1402,7 @@ export function useWorkbench({
 		getNewTerminalAvailability,
 		hostActionScope,
 		isSidebarVisible,
+		keepWorktreeDefaults,
 		leaveWorkspaces,
 		machineMove: machineMovePorts,
 		navigation,
@@ -2163,9 +2171,15 @@ export function useWorkbench({
 		searchReturnFocus.current = returnFocus;
 		actions.invoke(WORKBENCH_ACTION_IDS.openSearch, { filter: 'all' }, 'button');
 	});
-	const openWorktreeSetting = useMemoizedFn((settingId: WorkbenchWorktreeSettingId) => {
-		actions.invoke(WORKBENCH_ACTION_IDS.openSetting, { settingId }, 'button');
-	});
+	const openWorktreeSetting = useMemoizedFn(
+		(settingId: WorkbenchWorktreeSettingId, repository?: string) => {
+			actions.invoke(
+				WORKBENCH_ACTION_IDS.openSetting,
+				{ ...(repository === undefined ? {} : { repository }), settingId },
+				'button',
+			);
+		},
+	);
 	const openSettings = useMemoizedFn(() => {
 		closeSidebarOverlay();
 		actions.invoke(WORKBENCH_ACTION_IDS.openSettings, undefined, 'button');

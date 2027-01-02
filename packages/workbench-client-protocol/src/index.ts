@@ -118,6 +118,7 @@ export { WorktreeReferenceSchema } from './worktree-reference';
 export {
 	worktreePathExample,
 	worktreePathForDirectory,
+	worktreePathPatternFor,
 	worktreePathPatternRefusal,
 	type WorktreePathPatternRefusal,
 } from './worktree-path-pattern';

@@ -20,14 +20,22 @@ use crate::workbench_state::worktree_launch::{
 use orchbee_workbench_protocol::{WorktreeBranchOutcome, WorktreeOperationFailure};
 use std::borrow::Cow;
 
+/// What a frame showed of the worktree surface.
+pub(super) struct WorktreeDraw {
+    pub(super) area: Rect,
+    pub(super) presentation: ModalPresentation<WorktreeToken>,
+    /// The New Worktree form had no room for the box it offers.
+    pub(super) box_cut: bool,
+}
+
 pub(super) fn render(
     frame: &mut Frame<'_>,
     locale: Locale,
     view: WorktreeView<'_>,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-) -> (Rect, ModalPresentation<WorktreeToken>) {
-    match view.stage() {
+) -> WorktreeDraw {
+    let (area, presentation) = match view.stage() {
         WorktreeStage::Checkout => render_checkouts(
             frame,
             locale,
@@ -48,8 +56,8 @@ pub(super) fn render(
                 })
             },
         ),
-        WorktreeStage::Branch | WorktreeStage::Base => {
-            render_form(frame, locale, &view, theme, hits)
+        WorktreeStage::Branch | WorktreeStage::Base | WorktreeStage::KeepBase => {
+            return render_form(frame, locale, &view, theme, hits);
         }
         WorktreeStage::Preparing
         | WorktreeStage::Remove
@@ -57,6 +65,11 @@ pub(super) fn render(
         | WorktreeStage::AbandonRemove
         | WorktreeStage::Waiting
         | WorktreeStage::Result => render_task(frame, locale, &view, theme, hits),
+    };
+    WorktreeDraw {
+        area,
+        presentation,
+        box_cut: false,
     }
 }
 
@@ -89,21 +102,27 @@ fn worktree_target(view: &WorktreeView<'_>, control: ModalControl) -> HitTarget 
     }
 }
 
-/// The New Worktree form: Branch and Base under the source checkout, then where the checkout
-/// goes. Editing keys live in Help.
-fn render_form(
-    frame: &mut Frame<'_>,
+/// The places of the New Worktree form's two fields among its rows.
+const FORM_FIELDS: [usize; 2] = [3, 7];
+
+/// The New Worktree form's rows while `stage` holds the keys: Branch and Base under the source
+/// checkout, then where the checkout goes. `boxed` adds the box that keeps a typed base as the
+/// repository's default, in the row the base's error takes, so neither moves the rows below.
+fn form_rows<'a>(
     locale: Locale,
-    view: &WorktreeView<'_>,
-    theme: &Theme,
-    hits: &mut HitMapBuilder,
-) -> (Rect, ModalPresentation<WorktreeToken>) {
-    const BRANCH: usize = 3;
-    const BASE: usize = 7;
-    let stage = view.stage();
+    view: &WorktreeView<'a>,
+    stage: WorktreeStage,
+    boxed: bool,
+) -> Vec<DialogRow<'a>> {
     let errors = [view.field_error(false), view.field_error(true)];
     let help = |error: Option<crate::localization::WorktreeFieldError>, base: bool| match error {
         Some(error) => DialogRow::Error(locale.worktree_field_error(error, base).into()),
+        None if base && boxed => DialogRow::Choice(Box::new(ChoiceBox {
+            label: locale.worktree_keep_base().into(),
+            ticked: view.keeps_base(),
+            focused: stage == WorktreeStage::KeepBase,
+            target: worktree_target(view, ModalControl::Toggle),
+        })),
         None => DialogRow::Help((!base).then(|| locale.worktree_branch_help().into())),
     };
     let mut rows = vec![
@@ -149,11 +168,29 @@ fn render_form(
             notice_role(notice),
         ));
     }
+    rows
+}
+
+/// The New Worktree form. A window too low for the box shows it without one. Editing keys live in
+/// Help.
+fn render_form(
+    frame: &mut Frame<'_>,
+    locale: Locale,
+    view: &WorktreeView<'_>,
+    theme: &Theme,
+    hits: &mut HitMapBuilder,
+) -> WorktreeDraw {
+    let offered = view.new_default().is_some();
+    let absent = WorktreeDraw {
+        area: Rect::default(),
+        presentation: ModalPresentation::NotPresented,
+        box_cut: offered,
+    };
     let escape = modal_key_label(theme, &Binding::new(KeyCode::Esc, Modifiers::NONE));
     let enter = modal_key_label(theme, &Binding::new(KeyCode::Enter, Modifiers::NONE));
     let actions = [
         ModalAction::new(
-            locale.worktree_cancel_label(stage),
+            locale.worktree_cancel_label(view.stage()),
             ActionKind::Secondary,
             true,
         )
@@ -161,25 +198,32 @@ fn render_form(
         ModalAction::new(
             locale.worktree_submit_label(view.mode()),
             ActionKind::Primary,
-            errors.iter().all(Option::is_none),
+            view.first_invalid_field().is_none(),
         )
         .with_shortcut(&enter),
     ];
-    let dialog = Dialog {
-        title: locale.worktree_title(view.mode()),
-        class: DialogClass::Medium,
-        rows,
-        footer: DialogFooter::Actions(&actions),
+    let resolved = [offered, false].into_iter().find_map(|boxed| {
+        let stage = match view.stage() {
+            WorktreeStage::KeepBase if !boxed => WorktreeStage::Base,
+            stage => stage,
+        };
+        let dialog = Dialog {
+            title: locale.worktree_title(view.mode()),
+            class: DialogClass::Medium,
+            rows: form_rows(locale, view, stage, boxed),
+            footer: DialogFooter::Actions(&actions),
+        };
+        dialog_layout(frame.area(), &dialog, theme).map(|layout| (stage, boxed, dialog, layout))
+    });
+    let Some((stage, boxed, dialog, layout)) = resolved else {
+        return absent;
     };
-    let Some(layout) = dialog_layout(frame.area(), &dialog, theme) else {
-        return (Rect::default(), ModalPresentation::NotPresented);
-    };
-    let (Some(branch_row), Some(base_row)) = (layout.row(BRANCH), layout.row(BASE)) else {
-        return (Rect::default(), ModalPresentation::NotPresented);
+    let [Some(branch_row), Some(base_row)] = FORM_FIELDS.map(|row| layout.row(row)) else {
+        return absent;
     };
     let width = usize::from(field_value_area(branch_row, theme).width);
     let Some(window) = view.field_window(width) else {
-        return (Rect::default(), ModalPresentation::NotPresented);
+        return absent;
     };
     paint_dialog(
         frame,
@@ -200,7 +244,7 @@ fn render_form(
     let ellipsis = theme.glyphs.ellipsis;
     let default_base = locale.worktree_base_placeholder(&view.default_base());
     let default_base = truncate_display(&sanitize_terminal_text(&default_base), width, ellipsis);
-    for (row, raw, active, placeholder) in [
+    for (index, (row, raw, active, placeholder)) in [
         (
             branch_row,
             view.branch(),
@@ -213,7 +257,10 @@ fn render_form(
             stage == WorktreeStage::Base,
             Some(default_base.as_str()),
         ),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         match placeholder.filter(|_| raw.is_empty()) {
             Some(placeholder) => {
                 paint_field(frame, row, placeholder, FieldTone::Placeholder, theme)
@@ -227,29 +274,27 @@ fn render_form(
                 theme,
             ),
         }
-        // A press on the other field moves the caret there.
-        if !active {
+        if active {
+            let value = field_value_area(row, theme);
+            let column = u16::try_from(window.cursor_column())
+                .unwrap_or(u16::MAX)
+                .min(value.width.saturating_sub(1));
+            frame.set_cursor_position((value.x.saturating_add(column), value.y));
+        } else {
+            // A press on another field moves the caret there.
             hits.record_modal_control(
                 HitLayer::Overlay,
                 row,
-                worktree_target(view, ModalControl::NextField),
+                worktree_target(view, ModalControl::Field(index)),
                 InteractionAvailability::Enabled,
             );
         }
     }
-    let value = field_value_area(
-        if stage == WorktreeStage::Branch {
-            branch_row
-        } else {
-            base_row
-        },
-        theme,
-    );
-    let column = u16::try_from(window.cursor_column())
-        .unwrap_or(u16::MAX)
-        .min(value.width.saturating_sub(1));
-    frame.set_cursor_position((value.x.saturating_add(column), value.y));
-    (layout.area, ModalPresentation::Presented(view.token()))
+    WorktreeDraw {
+        area: layout.area,
+        presentation: ModalPresentation::Presented(view.token()),
+        box_cut: offered && !boxed,
+    }
 }
 
 /// Every non-editing step: reading the source, the removal decisions, a running operation, and
@@ -513,8 +558,11 @@ fn render_task(
                 *only = only.focused(true);
             }
         }
-        WorktreeStage::Preparing | WorktreeStage::Branch | WorktreeStage::Base => {}
-        WorktreeStage::Checkout => {}
+        WorktreeStage::Preparing
+        | WorktreeStage::Branch
+        | WorktreeStage::Base
+        | WorktreeStage::KeepBase
+        | WorktreeStage::Checkout => {}
     }
     let targets: Vec<_> = controls
         .iter()

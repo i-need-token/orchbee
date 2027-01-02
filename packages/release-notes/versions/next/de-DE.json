@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Worktree-Einstellungen für ein einzelnes Repository",
-		"text": "Unter Einstellungen › Worktrees können Sie einem Repository einen eigenen Speicherort, eine eigene Basis und eigene Einrichtungsbefehle geben."
+		"text": "Beim Anlegen eines Worktrees können Sie die eingegebene Basis oder den Speicherort als Standard für das Repository festlegen. Einrichtungsbefehle geben Sie unter Einstellungen › Worktrees an."
 	},
 	"session-name": {
 		"title": "Ein Name genügt für eine neue Sitzung",

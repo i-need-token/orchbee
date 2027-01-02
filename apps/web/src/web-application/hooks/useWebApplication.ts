@@ -128,8 +128,12 @@ export function useWebApplication({
 		openSettings(context, null),
 	);
 	// A setting chosen in Search opens Settings at its row.
-	const onSettingOpen: WorkbenchSettingOpenCallback = useMemoizedFn((context, settingId) =>
-		openSettings(context, { setting: settingId }),
+	const onSettingOpen: WorkbenchSettingOpenCallback = useMemoizedFn(
+		(context, settingId, repository) =>
+			openSettings(context, {
+				...(repository === undefined ? {} : { repository }),
+				setting: settingId,
+			}),
 	);
 	// The shortcut reference is the Settings section that lists every key.
 	const onShortcuts: WorkbenchHostActionCallback = useMemoizedFn((context) =>

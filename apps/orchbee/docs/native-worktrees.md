@@ -89,9 +89,17 @@ focus. Reopening after a refused attempt creates a new presentation attempt for 
 operation, and a successful draw restores its newest operation status.
 
 `[x]`, Esc and Cancel share the current stage's cancellation. The New Worktree and Open Worktree
-dialogs title their fields Branch and Base; an empty Base names the default base or `HEAD`. An invalid
-field disables Create, shows its error as soon as it is edited, and Enter moves to the first invalid
-field. Editable fields and their Open/Create button share the keyboard owner. Checkout rows act on matching plain-left release; list-only wheel moves three choices per notch, capped by visible two-line choices per pass without wrapping. Selection changes revoke submission until a fresh draw. A running operation keeps its primary in place, disabled, reads its own status, and offers only Close; a settled result offers Close plus explicit recovery for eligible Remove failures. These never replay Start or cancel accepted Server work.
+dialogs title their fields Branch and Base; an empty Base names the default base or `HEAD`. An
+invalid field disables Create, shows its error as soon as it is edited, and Enter moves to the first
+invalid field. A valid Base other than the one the repository takes by itself brings the box “Set as
+default for this repository” below it, while the Session's settings name the repositories and take
+changes; [Repository defaults](windows-worktrees.md#repository-defaults) says what it keeps.
+Editable fields and their Open/Create button share the keyboard owner. Checkout rows act on matching
+plain-left release; list-only wheel moves three choices per notch, capped by visible two-line
+choices per pass without wrapping. Selection changes revoke submission until a fresh draw. A running
+operation keeps its primary in place, disabled, reads its own status, and offers only Close; a
+settled result offers Close plus explicit recovery for eligible Remove failures. These never replay
+Start or cancel accepted Server work.
 
 ## Safe removal
 

@@ -620,6 +620,11 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.form.path': 'Ubicación',
 	'workbench.worktrees.form.pathDefault': 'Ruta absoluta solo para este árbol de trabajo',
 	'workbench.worktrees.form.settings': 'Cambiar valores predeterminados',
+	'workbench.worktrees.form.repositorySettings': 'Configuración de este repositorio',
+	'workbench.worktrees.form.keep': 'Usar como valor predeterminado de este repositorio',
+	'workbench.worktrees.form.keepLocation': 'Los nuevos árboles de trabajo irán a {location}',
+	'workbench.worktrees.defaultsNotSaved':
+		'No se pudo guardar el valor predeterminado de este repositorio.',
 	'workbench.worktrees.form.locationUnavailable':
 		'Este repositorio no puede usar la ubicación de árboles de trabajo. Cámbiala en Configuración.',
 	'workbench.worktrees.form.pathInvalid':

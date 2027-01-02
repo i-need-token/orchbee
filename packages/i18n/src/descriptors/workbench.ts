@@ -2285,6 +2285,29 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.settings'],
 		description: 'Opens the Worktrees settings, where the default base and location are set.',
 	},
+	worktreeFormRepositorySettings: {
+		id: 'workbench.worktrees.form.repositorySettings',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.repositorySettings'],
+		description:
+			'Link in the New Worktree form to the settings of its repository alone: location, base and setup commands.',
+	},
+	worktreeFormKeep: {
+		id: 'workbench.worktrees.form.keep',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.keep'],
+		description:
+			'Box under Base and Location: ticked, what is typed there becomes the default of this repository.',
+	},
+	worktreeFormKeepLocation: {
+		id: 'workbench.worktrees.form.keepLocation',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.keepLocation'],
+		description:
+			'Line under that box while a Location is typed: the folder rule it keeps, a path in which {branch} stands for each branch.',
+	},
+	worktreeDefaultsNotSaved: {
+		id: 'workbench.worktrees.defaultsNotSaved',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.defaultsNotSaved'],
+		description: 'Notice after a create with that box ticked whose default could not be saved.',
+	},
 	worktreeFormLocationUnavailable: {
 		id: 'workbench.worktrees.form.locationUnavailable',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.locationUnavailable'],

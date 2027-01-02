@@ -132,6 +132,47 @@ fn draw_frame_with_theme(
     }
 }
 
+/// The box never costs the form its window: one too low for both shows the form alone, and the box
+/// that nobody sees takes no key.
+#[test]
+fn a_window_too_low_for_the_box_shows_the_form_without_it() {
+    for (height, boxed) in [(24, true), (8, false)] {
+        let mut ui = ready(WorktreeMode::Create);
+        let mut settings = crate::workbench_client::ui::settings::test_support::settings_snapshot(
+            1,
+            &orchbee_workbench_protocol::UserSettingsValues::default(),
+        );
+        settings.worktree_repositories = Some(vec![]);
+        ui.observe_worktree_settings(&settings);
+        let locale = crate::localization::Locale::EnUs;
+        let theme = crate::tui_theme::Theme::rgb_test_dark();
+        for edit in [
+            WorktreeEdit::NextField,
+            WorktreeEdit::Paste("develop"),
+            WorktreeEdit::NextField,
+        ] {
+            draw(&mut ui, locale, 50, height);
+            let token = ui.worktrees.launcher.token().unwrap();
+            assert!(ui.edit_worktree(token, edit));
+        }
+        let drawn = draw_frame_with_theme(&mut ui, locale, 50, height, &theme);
+        assert!(drawn.text.contains("develop"));
+        assert_eq!(
+            drawn.text.contains("Setasdefaultforthisrepository"),
+            boxed,
+            "{height}"
+        );
+        assert_eq!(
+            ui.worktrees.launcher.view().unwrap().stage(),
+            if boxed {
+                WorktreeStage::KeepBase
+            } else {
+                WorktreeStage::Branch
+            }
+        );
+    }
+}
+
 #[test]
 fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
     for locale in [
@@ -230,7 +271,7 @@ fn worktree_complete_draw_arms_one_exact_plan_and_small_first_draw_refuses() {
                         target_count(ModalControl::Submit),
                         2 + crate::terminal_text::display_width(submit_label) + 7
                     );
-                    assert!(target_count(ModalControl::NextField) > 0);
+                    assert!(target_count(ModalControl::Field(1)) > 0);
                     assert!(
                         (0..height)
                             .flat_map(|y| (0..width).map(move |x| (x, y)))

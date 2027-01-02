@@ -20,6 +20,8 @@ import { WorktreePathRow } from './components/worktree-path-row/WorktreePathRow'
 import { WorktreeRepositorySettings } from './components/worktree-repository-settings/WorktreeRepositorySettings';
 
 interface WorktreeSettingsProps {
+	/** The repository whose page Settings opened on, by the folder of its main checkout. */
+	readonly landedRepository: string | null;
 	readonly query: string;
 	readonly selectFolder: TerminalSettingsFolderPicker | undefined;
 	readonly userSettings: UserSettingsControl;
@@ -31,6 +33,7 @@ interface WorktreeSettingsProps {
  * rule the field shows until then.
  */
 export function WorktreeSettings({
+	landedRepository,
 	query,
 	selectFolder,
 	userSettings,
@@ -72,6 +75,7 @@ export function WorktreeSettings({
 				</SettingsGroup>
 			) : null}
 			<WorktreeRepositorySettings
+				landedRepository={landedRepository}
 				query={query}
 				selectFolder={selectFolder}
 				userSettings={userSettings}

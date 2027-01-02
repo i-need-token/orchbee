@@ -616,6 +616,10 @@ export const ptBRWorkbenchMessages = {
 	'workbench.worktrees.form.path': 'Local',
 	'workbench.worktrees.form.pathDefault': 'Caminho absoluto apenas para esta árvore de trabalho',
 	'workbench.worktrees.form.settings': 'Alterar padrões',
+	'workbench.worktrees.form.repositorySettings': 'Configurações deste repositório',
+	'workbench.worktrees.form.keep': 'Definir como padrão deste repositório',
+	'workbench.worktrees.form.keepLocation': 'As novas árvores de trabalho ficarão em {location}',
+	'workbench.worktrees.defaultsNotSaved': 'Não foi possível salvar o padrão deste repositório.',
 	'workbench.worktrees.form.locationUnavailable':
 		'Este repositório não pode usar o local das árvores de trabalho. Altere-o em Configurações.',
 	'workbench.worktrees.form.pathInvalid':

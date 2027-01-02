@@ -112,6 +112,8 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportAgentNavigationUnavailable: () => void;
 	/** "Don't ask again" in a close question was not saved; it stays until a press. */
 	readonly reportCloseStopAskingNotSaved: () => void;
+	/** What a New Worktree form was asked to keep was not saved; it stays until a press. */
+	readonly reportWorktreeDefaultsNotSaved: () => void;
 	readonly reportDuplicationStopped: (stop: WorkbenchTabDuplicationStop) => void;
 	/**
 	 * A move of the Session onto this window's version runs, or waits for the reason its offer names;
@@ -716,6 +718,9 @@ export function useWorkbenchAuthorityNotice(
 	const reportCloseStopAskingNotSaved = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.closeStopAskingNotSaved, lifetime: 'until-press' });
 	});
+	const reportWorktreeDefaultsNotSaved = useMemoizedFn(() => {
+		setNotice({ descriptor: workbenchMessages.worktreeDefaultsNotSaved, lifetime: 'until-press' });
+	});
 	const reportUpdateUnavailable = useMemoizedFn(() => {
 		setNotice({ descriptor: workbenchMessages.updateUnavailable, lifetime: 'until-press' });
 	});
@@ -899,6 +904,7 @@ export function useWorkbenchAuthorityNotice(
 		reportActionOutcome,
 		reportAgentNavigationUnavailable,
 		reportCloseStopAskingNotSaved,
+		reportWorktreeDefaultsNotSaved,
 		reportDuplicationStopped,
 		reportMachineMove,
 		reportSessionSwitcherFailure,

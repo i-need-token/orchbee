@@ -604,6 +604,10 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.form.path': '場所',
 	'workbench.worktrees.form.pathDefault': 'このワークツリーにのみ使用する絶対パス',
 	'workbench.worktrees.form.settings': '既定値を変更',
+	'workbench.worktrees.form.repositorySettings': 'このリポジトリの設定',
+	'workbench.worktrees.form.keep': 'このリポジトリの既定値にする',
+	'workbench.worktrees.form.keepLocation': '今後のワークツリーの場所: {location}',
+	'workbench.worktrees.defaultsNotSaved': 'このリポジトリの既定値を保存できませんでした。',
 	'workbench.worktrees.form.locationUnavailable':
 		'このリポジトリではワークツリーの場所を使用できません。設定で変更してください。',
 	'workbench.worktrees.form.pathInvalid':

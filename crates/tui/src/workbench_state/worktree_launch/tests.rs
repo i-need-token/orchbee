@@ -359,34 +359,12 @@ fn worktree_reference_utf8_limit_is_atomic_and_base_empty_preserves_head_default
     ));
 }
 /// The form names what the Server will do, which follows a repository's own settings first.
-#[test]
-fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_common_ones() {
-    use crate::localization::WorktreeDefaultBase as Base;
-    use orchbee_workbench_protocol::{
-        SettingsSnapshot, WorktreeLocation, WorktreePathPattern, WorktreeRepositorySettings,
-    };
-    let entry = |root: &str| WorktreeRepositorySettings {
-        root: "~/repo".into(),
-        directory: path(root),
-        base: Some(WorktreeReference::parse("develop").unwrap()),
-        path: Some(WorktreePathPattern::parse("D:/own/{branch}").unwrap()),
-        after_create: vec![],
-    };
-    for (repositories, base, location) in [
-        (
-            Some(vec![entry("c:/REPO/")]),
-            Base::Own("develop".into()),
-            "D:/own/x",
-        ),
-        (
-            Some(vec![entry("C:/other")]),
-            Base::Named("main".into()),
-            "C:/repo-worktrees/x",
-        ),
-        (None, Base::Unknown, "C:/repo-worktrees/x"),
-    ] {
-        let (mut l, _) = fixture(1, WorktreeMode::Create);
-        let mut settings: SettingsSnapshot = serde_json::from_value(serde_json::json!({
+/// The settings of a Session whose repositories start at `main`, with `repositories` of their own.
+fn repository_settings(
+    repositories: Option<Vec<orchbee_workbench_protocol::WorktreeRepositorySettings>>,
+) -> orchbee_workbench_protocol::SettingsSnapshot {
+    let mut settings: orchbee_workbench_protocol::SettingsSnapshot =
+        serde_json::from_value(serde_json::json!({
             "revision": "1",
             "filePath": null,
             "file": { "status": "ok" },
@@ -397,8 +375,39 @@ fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_com
             "diagnostics": { "items": [], "omittedCount": 0 },
         }))
         .unwrap();
-        settings.worktree_repositories = repositories;
-        l.observe_settings(&settings);
+    settings.worktree_repositories = repositories;
+    settings
+}
+/// The entry `~/repo` of the repository at `root`.
+fn repository_entry(root: &str) -> orchbee_workbench_protocol::WorktreeRepositorySettings {
+    orchbee_workbench_protocol::WorktreeRepositorySettings {
+        root: "~/repo".into(),
+        directory: path(root),
+        base: Some(WorktreeReference::parse("develop").unwrap()),
+        path: Some(
+            orchbee_workbench_protocol::WorktreePathPattern::parse("D:/own/{branch}").unwrap(),
+        ),
+        after_create: vec![],
+    }
+}
+#[test]
+fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_common_ones() {
+    use crate::localization::WorktreeDefaultBase as Base;
+    for (repositories, base, location) in [
+        (
+            Some(vec![repository_entry("c:/REPO/")]),
+            Base::Own("develop".into()),
+            "D:/own/x",
+        ),
+        (
+            Some(vec![repository_entry("C:/other")]),
+            Base::Named("main".into()),
+            "C:/repo-worktrees/x",
+        ),
+        (None, Base::Unknown, "C:/repo-worktrees/x"),
+    ] {
+        let (mut l, _) = fixture(1, WorktreeMode::Create);
+        l.observe_settings(&repository_settings(repositories));
         l.set_placement(Placement::of(&WorktreeLocation::Rule(
             "../{repo}-worktrees/{branch}".into(),
         )));
@@ -406,6 +415,142 @@ fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_com
         let view = l.view().unwrap();
         assert_eq!(view.default_base(), base);
         assert_eq!(view.location(), Some(Some(location.to_owned())));
+    }
+}
+/// The form's box offers a base only where keeping it changes something and can keep its word.
+#[test]
+fn a_typed_base_is_offered_as_the_default_only_where_it_would_change_and_can_be_saved() {
+    let own = || Some(vec![repository_entry("C:/repo")]);
+    let mut refused = repository_settings(Some(vec![]));
+    refused.diagnostics = serde_json::from_value(serde_json::json!({
+        "items": [{
+            "field": "worktrees.repositories",
+            "reason": "invalid-value",
+            "disposition": "ignored",
+        }],
+        "omittedCount": 0,
+    }))
+    .unwrap();
+    let mut unreadable = repository_settings(own());
+    unreadable.file = orchbee_workbench_protocol::SettingsFile::Unreadable {
+        reason: "denied".into(),
+    };
+    for (case, settings, base, offered) in [
+        ("another base", repository_settings(own()), "release", true),
+        ("its own base", repository_settings(own()), "develop", false),
+        ("blank", repository_settings(own()), "", false),
+        ("invalid", repository_settings(own()), "-", false),
+        (
+            "a first entry",
+            repository_settings(Some(vec![])),
+            "release",
+            true,
+        ),
+        (
+            "the common base",
+            repository_settings(Some(vec![])),
+            "main",
+            false,
+        ),
+        (
+            "an unnamed list",
+            repository_settings(None),
+            "release",
+            false,
+        ),
+        ("a list with a mistake", refused, "release", false),
+        ("an unreadable file", unreadable, "release", false),
+    ] {
+        let (mut l, _) = fixture(1, WorktreeMode::Create);
+        l.observe_settings(&settings);
+        edit(&mut l, WorktreeEdit::NextField);
+        l.draw(l.token());
+        edit(&mut l, WorktreeEdit::Paste(base));
+        assert_eq!(l.view().unwrap().new_default().is_some(), offered, "{case}");
+        // Tab stops at the box only while it shows.
+        edit(&mut l, WorktreeEdit::NextField);
+        let stage = l.view().unwrap().stage();
+        assert_eq!(stage == WorktreeStage::KeepBase, offered, "{case}");
+    }
+}
+/// A mistyped base kept at once would stop every later create in its repository.
+#[test]
+fn a_ticked_base_is_kept_only_once_its_worktree_exists_and_changes_nothing_else() {
+    let other = orchbee_workbench_protocol::WorktreeRepositorySettings {
+        root: "C:/other".into(),
+        directory: path("C:/other"),
+        base: None,
+        path: None,
+        after_create: vec!["pnpm install".into()],
+    };
+    for (ticked, opens, kept) in [
+        (true, true, true),
+        (true, false, false),
+        (false, true, false),
+    ] {
+        let (mut l, origin) = fixture(1, WorktreeMode::Create);
+        l.observe_settings(&repository_settings(Some(vec![
+            other.clone(),
+            repository_entry("C:/repo"),
+        ])));
+        edit(&mut l, WorktreeEdit::NextField);
+        l.draw(l.token());
+        edit(&mut l, WorktreeEdit::Paste("release"));
+        edit(&mut l, WorktreeEdit::NextField);
+        l.draw(l.token());
+        if ticked {
+            edit(&mut l, WorktreeEdit::Append(" "));
+        }
+        let plan = confirm(&mut l, &origin).unwrap();
+        assert!(l.start_settled(&plan.operation_id, Ok(pending(plan.project.clone()))));
+        assert_eq!(l.take_new_default(), None, "still running");
+        let source = &plan.discovery.source;
+        let status = if opens {
+            WorktreeOperationStatus::Opened {
+                checkout: WorktreeCheckoutFacts {
+                    repository_root: source.repository_root.clone(),
+                    common_directory: source.common_directory.clone(),
+                    path: path("C:/trees/release"),
+                    branch: None,
+                    dirty: false,
+                },
+                workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
+                reused: false,
+                terminal_outcome: None,
+            }
+        } else {
+            let WorkbenchWorktreeOutcome::Available { status, .. } = pending(None) else {
+                unreachable!("a pending operation is available");
+            };
+            let WorktreeOperationStatus::Pending { progress, .. } = *status else {
+                unreachable!("the fixture is pending");
+            };
+            WorktreeOperationStatus::Failed {
+                reason: orchbee_workbench_protocol::WorktreeOperationFailure::SourceChanged {},
+                progress,
+                resumable: false,
+            }
+        };
+        let outcome = WorkbenchWorktreeOutcome::Available {
+            project_id: plan.project.clone(),
+            attempt: 1,
+            status: Box::new(status),
+        };
+        assert!(l.observed(&plan.operation_id, Ok(outcome)));
+        let default = l.take_new_default();
+        assert_eq!(default.is_some(), kept, "ticked {ticked}, opens {opens}");
+        assert_eq!(l.take_new_default(), None, "once");
+        let Some(default) = default else { continue };
+        assert_eq!(
+            serde_json::to_value(l.default_change(&default)).unwrap(),
+            serde_json::json!({
+                "key": "worktrees.repositories",
+                "value": [
+                    { "root": "C:/other", "after_create": ["pnpm install"] },
+                    { "root": "~/repo", "base": "release", "path": "D:/own/{branch}" },
+                ],
+            })
+        );
     }
 }
 #[test]

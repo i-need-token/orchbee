@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
 	worktreePathExample,
 	worktreePathForDirectory,
+	worktreePathPatternFor,
 	worktreePathPatternRefusal,
 } from '../worktree-path-pattern';
 
@@ -82,6 +83,21 @@ it('previews the destinations the Server creates', async () => {
 	for (const { branch, pattern, repositoryRoot } of refused) {
 		expect(worktreePathExample(pattern, repositoryRoot, branch)).toBeNull();
 	}
+});
+
+// A folder typed for one branch becomes the rule for every later one, which must not share it.
+it.each([
+	['D:\\wt\\orchbee-feature-login', 'feature/login', 'D:\\wt\\orchbee-{branch}'],
+	['D:\\wt\\feature-login\\orchbee\\', 'feature/login', 'D:\\wt\\{branch}\\orchbee'],
+	['\\\\?\\D:\\wt\\login', 'login', '\\\\?\\D:\\wt\\{branch}'],
+	// Part of a longer word is not the branch.
+	['/srv/trees/blogin/app', 'login', '/srv/trees/blogin/{branch}'],
+	['/srv/trees/app', null, '/srv/trees/{branch}'],
+	['/srv/trees/app', 'login', '/srv/trees/{branch}'],
+	['D:\\', 'login', null],
+	['/srv/{trees}/login', 'login', null],
+])('reads the rule %s stands for with the branch %s', (path, branch, pattern) => {
+	expect(worktreePathPatternFor(path, branch)).toBe(pattern);
 });
 
 it('shows the patterns and examples the Rust binding does', async () => {

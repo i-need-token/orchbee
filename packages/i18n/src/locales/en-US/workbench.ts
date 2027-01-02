@@ -598,6 +598,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.path': 'Location',
 	'workbench.worktrees.form.pathDefault': 'Absolute path for this worktree only',
 	'workbench.worktrees.form.settings': 'Change defaults',
+	'workbench.worktrees.form.repositorySettings': 'Settings for this repository',
+	'workbench.worktrees.form.keep': 'Set as default for this repository',
+	'workbench.worktrees.form.keepLocation': 'New worktrees go to {location}',
+	'workbench.worktrees.defaultsNotSaved': "Couldn't save the default for this repository.",
 	'workbench.worktrees.form.locationUnavailable':
 		"This repository can't use the worktree location. Change it in Settings.",
 	'workbench.worktrees.form.pathInvalid':

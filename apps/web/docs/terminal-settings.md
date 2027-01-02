@@ -136,9 +136,11 @@ The Worktrees category's Repositories group lists the entries of `worktrees.repo
 while the Session's snapshot names them. Each has a page for its location, base and setup commands.
 The settings file takes the list whole, so every change sends all of it, built on the change before
 while that has no answer, and a list the reader refuses is not edited. Add opens the host's folder
-dialog, or a path field where there is none. A search finds the group by its name and never by a
-folder. [Repository defaults](../../orchbee/docs/windows-worktrees.md#repository-defaults) says what
-each value does.
+dialog, or a path field where there is none. The New Worktree form opens its repository's page
+directly; one without an entry gets it with the first change there. A search finds the group by its
+name and never by a folder.
+[Repository defaults](../../orchbee/docs/windows-worktrees.md#repository-defaults) says what each
+value does.
 
 ### Automatic download preference
 

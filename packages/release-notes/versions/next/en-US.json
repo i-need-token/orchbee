@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Worktree settings for a single repository",
-		"text": "Settings > Worktrees can give a repository its own location, base and setup commands."
+		"text": "A base or location you type in New Worktree can become that repository's default. Settings > Worktrees also holds its setup commands."
 	},
 	"session-name": {
 		"title": "One name for a new Session",

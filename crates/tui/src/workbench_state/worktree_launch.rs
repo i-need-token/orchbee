@@ -4,12 +4,13 @@ pub mod addressed;
 mod draft;
 mod origin;
 mod removal;
+mod repository_defaults;
 use crate::client_context::ClientContextLocation;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use draft::{Draft, intent_mode};
 pub(crate) use draft::{WorktreeEdit, WorktreeStage};
 use orchbee_workbench_protocol::{
-    SettingScalar, SettingsSnapshot, WorkbenchDirectoryPath, WorkbenchProjectId,
+    SettingChange, SettingScalar, SettingsSnapshot, WorkbenchDirectoryPath, WorkbenchProjectId,
     WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkerId, WorktreeFileCount, WorktreeIntent,
     WorktreeLocation, WorktreeOperationStatus, WorktreePathPattern, WorktreeProgress,
     WorktreeQueryEntry, WorktreeQuerySource, WorktreeRepositorySettings, WorktreeSource,
@@ -18,6 +19,8 @@ use orchbee_workbench_protocol::{
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
 pub use removal::Removal;
+use repository_defaults::Repositories;
+pub use repository_defaults::RepositoryDefault;
 
 use crate::localization::WorktreeDefaultBase;
 pub(crate) use crate::localization::WorktreeMode;
@@ -54,6 +57,8 @@ pub struct Plan {
     pub project: Option<WorkbenchProjectId>,
     pub intent: WorktreeIntent,
     pub removal: Option<Removal>,
+    /// What the repository takes as its own default once this worktree exists.
+    pub(crate) new_default: Option<RepositoryDefault>,
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Operation {
@@ -121,7 +126,9 @@ pub(crate) struct Launcher {
     /// What a blank Base takes, by the Session's settings, in a repository without its own.
     default_base: WorktreeDefaultBase,
     /// The repositories with settings of their own, as the Session's settings list them.
-    repositories: Vec<WorktreeRepositorySettings>,
+    repositories: Repositories,
+    /// The last frame had no room for the New Worktree form's box, which then takes no key.
+    box_cut: bool,
 }
 /// Where a create without a base starts by the Session's settings, in a repository without its own.
 fn default_base(settings: &SettingsSnapshot) -> WorktreeDefaultBase {
@@ -129,7 +136,7 @@ fn default_base(settings: &SettingsSnapshot) -> WorktreeDefaultBase {
         && settings
             .set
             .iter()
-            .any(|key| key.as_str() == "worktrees.repositories")
+            .any(|key| key.as_str() == repository_defaults::KEY)
     {
         return WorktreeDefaultBase::Unknown;
     }
@@ -186,7 +193,8 @@ impl Default for Launcher {
             client_directory: None,
             placement: None,
             default_base: WorktreeDefaultBase::default(),
-            repositories: Vec::new(),
+            repositories: Repositories::default(),
+            box_cut: false,
         }
     }
 }
@@ -199,7 +207,30 @@ impl Launcher {
     }
     pub(crate) fn observe_settings(&mut self, settings: &SettingsSnapshot) {
         self.default_base = default_base(settings);
-        self.repositories = settings.worktree_repositories.clone().unwrap_or_default();
+        self.repositories = Repositories::of(settings);
+    }
+    /// Records whether the frame just painted had no room for the New Worktree form's box.
+    pub(crate) const fn set_box_cut(&mut self, cut: bool) {
+        self.box_cut = cut;
+    }
+    /// What the worktree that just opened makes its repository's default, once: a create that
+    /// failed keeps nothing, so a mistyped base never stops the next one.
+    pub(crate) fn take_new_default(&mut self) -> Option<RepositoryDefault> {
+        match &mut self.phase {
+            Phase::Result(op)
+                if matches!(
+                    self.notice,
+                    WorktreeNotice::Opened | WorktreeNotice::EntryDeferred
+                ) =>
+            {
+                op.plan.new_default.take()
+            }
+            _ => None,
+        }
+    }
+    /// The settings change that keeps `default`; none while the list cannot be changed.
+    pub(crate) fn default_change(&self, default: &RepositoryDefault) -> Option<SettingChange> {
+        self.repositories.with(default)
     }
     pub(crate) fn open_sidebar(
         &mut self,
@@ -464,6 +495,7 @@ impl Launcher {
         let revokes_input_frame = matches!(
             &edit,
             WorktreeEdit::NextField
+                | WorktreeEdit::Field(_)
                 | WorktreeEdit::Previous
                 | WorktreeEdit::Next
                 | WorktreeEdit::ScrollChoices { .. }
@@ -476,10 +508,11 @@ impl Launcher {
         if matches!(edit, WorktreeEdit::Completeness(false)) {
             self.shown = None;
         }
+        let boxed = !self.box_cut && self.new_default().is_some();
         let Phase::Draft(draft) = &mut self.phase else {
             return false;
         };
-        let changed = match draft.edit(edit) {
+        let changed = match draft.edit(edit, boxed) {
             Ok(changed) => changed,
             Err(n) => {
                 self.notice = n;
@@ -567,6 +600,9 @@ impl Launcher {
         {
             return None;
         }
+        let new_default = self
+            .new_default()
+            .filter(|_| matches!(&self.phase, Phase::Draft(draft) if draft.keeps_base()));
         let Phase::Draft(draft) = &mut self.phase else {
             return None;
         };
@@ -598,6 +634,7 @@ impl Launcher {
             self.notice = WorktreeNotice::InvalidInput;
             return None;
         };
+        plan.new_default = new_default;
         // A create whose Branch was left blank takes a generated branch, so its Workspace takes
         // the first unused short name (Worktree 1, Worktree 2, …) instead of that branch.
         if let WorktreeIntent::Create {
@@ -899,6 +936,9 @@ impl Launcher {
         (self.notice != WorktreeNotice::Preparing
             || matches!(self.phase, Phase::Preparing(_) | Phase::Querying { .. }))
         .then_some(self.notice)
+    }
+    fn new_default(&self) -> Option<RepositoryDefault> {
+        WorktreeView { launcher: self }.new_default()
     }
     pub(crate) fn view(&self) -> Option<WorktreeView<'_>> {
         self.visible.then_some(WorktreeView { launcher: self })

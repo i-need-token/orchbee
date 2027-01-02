@@ -633,9 +633,9 @@ impl WorkbenchClientUi {
             .view()
             .and_then(|view| view.first_invalid_field())
         {
-            if self.worktrees.launcher.view().map(|view| view.stage()) != Some(first) {
-                self.worktrees.launcher.edit(token, WorktreeEdit::NextField);
-            }
+            self.worktrees
+                .launcher
+                .edit(token, WorktreeEdit::Field(first));
             return;
         }
         let Some(origin) = self.state.as_ref().and_then(|s| s.worktree_origin()) else {
@@ -779,6 +779,10 @@ impl WorkbenchClientUi {
                         Exchange::Read => self.worktrees.launcher.observed(&operation, result),
                     };
                     if applied {
+                        if let Some(default) = self.worktrees.launcher.take_new_default() {
+                            let change = self.worktrees.launcher.default_change(&default);
+                            self.keep_worktree_default(change);
+                        }
                         if runs {
                             self.worktrees.observation_until =
                                 Some(self.clock.now() + OBSERVATION_WINDOW);

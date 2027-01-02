@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Configuración de árboles de trabajo para un solo repositorio",
-		"text": "En Configuración › Árboles de trabajo puedes dar a un repositorio su propia ubicación, base y comandos de preparación."
+		"text": "Al crear un árbol de trabajo, la base o la ubicación que escribas puede quedar como valor predeterminado del repositorio. En Configuración › Árboles de trabajo también puedes darle comandos de preparación."
 	},
 	"session-name": {
 		"title": "Un solo nombre para una sesión nueva",

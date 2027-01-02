@@ -567,6 +567,10 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.form.path': '位置',
 	'workbench.worktrees.form.pathDefault': '仅本次使用的绝对路径，留空用默认值',
 	'workbench.worktrees.form.settings': '修改默认值',
+	'workbench.worktrees.form.repositorySettings': '此仓库的设置',
+	'workbench.worktrees.form.keep': '设为此仓库的默认值',
+	'workbench.worktrees.form.keepLocation': '以后的工作树放在 {location}',
+	'workbench.worktrees.defaultsNotSaved': '没能保存此仓库的默认值。',
 	'workbench.worktrees.form.locationUnavailable':
 		'这个仓库用不了当前的工作树位置。请在设置中修改。',
 	'workbench.worktrees.form.pathInvalid': '请输入新目录的完整绝对路径，最多 4096 字节。',

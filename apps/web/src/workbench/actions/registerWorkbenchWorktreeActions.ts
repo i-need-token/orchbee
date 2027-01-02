@@ -10,6 +10,7 @@ import { workbenchMessages } from '@orchbee/i18n';
 
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchWorktreeDefaultsKeeper } from '../model/createWorkbenchWorktreeDefaultsKeeper';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type {
 	WorkbenchWorktreeFormAnswer,
@@ -38,6 +39,8 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchWorktreeActionsOptions {
+	/** Saves what the form was asked to keep for its repository. */
+	readonly keepWorktreeDefaults: WorkbenchWorktreeDefaultsKeeper;
 	/** Asks about what closing these Workspaces would lose, and answers whether to close them. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -77,12 +80,14 @@ function openingResult(outcome: WorkbenchWorktreeOutcome): ActionResult<Workbenc
  * The Workspace menu's Worktree commands, and the TUI's `Ctrl+B W` and `Ctrl+B O` as Search's
  * commands from the focused Panel. The authority owns Git and the operation, and its notices report
  * progress and outcomes; these Actions own the person's decisions. New Worktree creates nothing
- * until the person submits the form with any overrides. Removal asks first, with the uncommitted
- * files it would delete and whether to delete the branch too; when Git refuses for changes the
- * question did not show, it asks again whether to remove anyway. A removal that stops reports its
- * cause, and Close and Remove Worktree… then asks again and continues it.
+ * until the person submits the form with any overrides, and what it was asked to keep for its
+ * repository is saved once Git took it, so that no mistyped base stops the next one. Removal asks
+ * first, with the uncommitted files it would delete and whether to delete the branch too; when Git
+ * refuses for changes the question did not show, it asks again whether to remove anyway. A removal
+ * that stops reports its cause, and Close and Remove Worktree… then asks again and continues it.
  */
 export function registerWorkbenchWorktreeActions({
+	keepWorktreeDefaults,
 	leaveWorkspaces,
 	projectWorkspaceRuntime,
 	requestWorktreeForm,
@@ -143,6 +148,16 @@ export function registerWorkbenchWorktreeActions({
 		...(answer.path === undefined ? {} : { path: answer.path }),
 		kind: 'create' as const,
 	});
+	const create = async (
+		context: ActionExecutionContext,
+		answer: WorkbenchWorktreeFormAnswer,
+		place: Omit<Extract<WorkbenchWorktreeCommand, { readonly kind: 'create' }>, 'kind'>,
+	): Promise<ActionResult<WorkbenchWorktreeOpening>> => {
+		const outcome = await send(context, { ...creation(answer), ...place });
+		if (outcome.kind === 'opened' && answer.defaults !== undefined)
+			keepWorktreeDefaults(answer.defaults);
+		return openingResult(outcome);
+	};
 	/** A removal that stops reports its cause; Close and Remove Worktree… again continues it. */
 	const removalResult = (outcome: WorkbenchWorktreeOutcome): ActionResult<void> =>
 		outcome.kind === 'opened' || outcome.kind === 'removed'
@@ -170,7 +185,7 @@ export function registerWorkbenchWorktreeActions({
 						if (workspaceName(input.workspaceId) === undefined) {
 							return { kind: 'blocked', code: 'workspace-unavailable' };
 						}
-						return openingResult(await send(context, { ...creation(answer), ...input }));
+						return create(context, answer, input);
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.createWorktree,
@@ -216,14 +231,11 @@ export function registerWorkbenchWorktreeActions({
 						);
 						if (answer === null) return { kind: 'cancelled' };
 						// Git's answer is unknown until the authority reads where the Panel stands.
-						return openingResult(
-							await send(context, {
-								...creation(answer),
-								...(agentStart === undefined ? {} : { agentStart }),
-								panel,
-								workspaceId: focused.workspaceId,
-							}),
-						);
+						return create(context, answer, {
+							...(agentStart === undefined ? {} : { agentStart }),
+							panel,
+							workspaceId: focused.workspaceId,
+						});
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.createFocusedPanelWorktree,

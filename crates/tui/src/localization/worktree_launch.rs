@@ -81,6 +81,8 @@ pub(crate) enum WorktreeStage {
     Preparing,
     Branch,
     Base,
+    /// The New Worktree form's box that makes its base the repository's default.
+    KeepBase,
     Checkout,
     Remove,
     ResumeRemove,
@@ -125,6 +127,13 @@ impl Locale {
             (Self::ZhCn, WorktreeDefaultBase::Named(base)) => format!("{base} 或 HEAD").into(),
             (Self::EnUs, WorktreeDefaultBase::Unknown) => "Default base or HEAD".into(),
             (Self::ZhCn, WorktreeDefaultBase::Unknown) => "默认起点或 HEAD".into(),
+        }
+    }
+    /// The box under a typed Base: ticked, the base becomes the repository's own default.
+    pub(crate) fn worktree_keep_base(self) -> &'static str {
+        match self {
+            Self::EnUs => "Set as default for this repository",
+            Self::ZhCn => "设为此仓库的默认值",
         }
     }
     /// The heading over the path the new checkout takes, which `worktrees.path` decides.

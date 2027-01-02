@@ -7,8 +7,8 @@ use crate::one_time_hint::OneTimeHint;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use orchbee_workbench_protocol::{
-    SettingScalar, SettingsFile, SettingsOperation, SettingsPlatform, SettingsSnapshot,
-    UserSettingsValues,
+    SettingChange, SettingScalar, SettingsFile, SettingsOperation, SettingsPlatform,
+    SettingsSnapshot, UserSettingsValues,
 };
 mod about;
 use about::About;
@@ -692,6 +692,11 @@ impl Editor {
                 &requested,
             ));
         }
+    }
+    /// Asks for a `change` no row shows, such as one repository's own default base, without the
+    /// page. It takes its turn as the `row` its value stands in for.
+    pub(crate) fn change_outside(&mut self, row: Row, change: SettingChange) {
+        self.outside.push(changes::Change::unshown(row, change));
     }
     /// Drops the changes asked for outside the page, whose answers can no longer arrive.
     pub(crate) fn forget_outside(&mut self) {

@@ -596,6 +596,10 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.form.path': '위치',
 	'workbench.worktrees.form.pathDefault': '이 작업 트리에만 사용할 절대 경로',
 	'workbench.worktrees.form.settings': '기본값 변경',
+	'workbench.worktrees.form.repositorySettings': '이 리포지토리의 설정',
+	'workbench.worktrees.form.keep': '이 리포지토리의 기본값으로 설정',
+	'workbench.worktrees.form.keepLocation': '앞으로 만드는 작업 트리의 위치: {location}',
+	'workbench.worktrees.defaultsNotSaved': '이 리포지토리의 기본값을 저장할 수 없습니다.',
 	'workbench.worktrees.form.locationUnavailable':
 		'이 리포지토리는 작업 트리 위치를 사용할 수 없습니다. 설정에서 변경하세요.',
 	'workbench.worktrees.form.pathInvalid': '새 폴더의 전체 절대 경로를 입력하세요(최대 4096바이트).',

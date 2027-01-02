@@ -76,6 +76,7 @@ import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront'
 import { WorkbenchChildTerminalTrail } from '../model/WorkbenchChildTerminalTrail';
 import { WorkbenchPanelFocusTrail } from '../model/WorkbenchPanelFocusTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchWorktreeDefaultsKeeper } from '../model/createWorkbenchWorktreeDefaultsKeeper';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type {
 	WorkbenchAgentStartMachine,
@@ -136,6 +137,8 @@ interface UseWorkbenchActionsOptions {
 	/** The host's scope, which the Workbench's own scope is created under; none for a standalone one. */
 	readonly hostActionScope?: ActionScope | undefined;
 	readonly isSidebarVisible: boolean;
+	/** Saves what a New Worktree form was asked to keep; keep it stable across renders. */
+	readonly keepWorktreeDefaults: WorkbenchWorktreeDefaultsKeeper;
 	/** Asks about what closing Workspaces would lose; keep it stable across renders. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
 	/** Takes along what is open in a Workspace that goes to another machine; keep it stable across renders. */
@@ -218,6 +221,7 @@ export function useWorkbenchActions({
 	formatCloseWarning,
 	hostActionScope,
 	isSidebarVisible,
+	keepWorktreeDefaults,
 	leaveWorkspaces,
 	machineMove,
 	navigation,
@@ -474,6 +478,7 @@ export function useWorkbenchActions({
 			...(authority.worktrees === undefined
 				? []
 				: registerWorkbenchWorktreeActions({
+						keepWorktreeDefaults,
 						leaveWorkspaces,
 						projectWorkspaceRuntime,
 						requestWorktreeForm,
@@ -645,7 +650,7 @@ export function useWorkbenchActions({
 							if (onSettingOpen === undefined) {
 								return { kind: 'blocked' as const, code: 'host-capability-unavailable' };
 							}
-							return onSettingOpen(context, input.settingId);
+							return onSettingOpen(context, input.settingId, input.repository);
 						},
 					},
 					id: WORKBENCH_ACTION_IDS.openSetting,
@@ -707,6 +712,7 @@ export function useWorkbenchActions({
 		focusRouting,
 		formatCloseWarning,
 		isSidebarVisible,
+		keepWorktreeDefaults,
 		leaveWorkspaces,
 		machineMove,
 		navigation,

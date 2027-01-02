@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import { useTerminalSettings } from '../../terminal-settings';
+import { useTerminalSettings, type TerminalSettingsLanding } from '../../terminal-settings';
 import { TERMINAL_SETTING_ENTRIES } from '../constants/terminal-setting-entries';
 import type { TERMINAL_SETTINGS_CATEGORIES } from '../constants/terminal-settings-categories';
 import { useTerminalSettingsMachines } from './useTerminalSettingsMachines';
@@ -27,6 +27,8 @@ interface TerminalSettingsSurfaceState {
 	/** The open child page holds values not yet saved. */
 	readonly holdsDraft: () => boolean;
 	readonly isBannerDismissed: (id: string) => boolean;
+	/** The repository whose page Settings opened on, by the folder of its main checkout. */
+	readonly landedRepository: string | null;
 	readonly noticeReference: (element: HTMLElement | null) => void;
 	readonly onCategorySelect: (category: TerminalSettingsCategory) => void;
 	readonly onQueryChange: (query: string) => void;
@@ -43,6 +45,13 @@ interface TerminalSettingsSurfaceState {
 const SETTING_CATEGORIES: ReadonlyMap<string, TerminalSettingsCategory> = new Map(
 	Object.values(TERMINAL_SETTING_ENTRIES).map((entry) => [entry.id, entry.category]),
 );
+
+/** The repository whose page `landing` asks for. */
+function repositoryOf(landing: TerminalSettingsLanding | null): string | null {
+	return landing !== null && typeof landing === 'object' && 'setting' in landing
+		? (landing.repository ?? null)
+		: null;
+}
 
 /** An open child page, and where leaving it returns: the scroll offset and the control it came from. */
 interface OpenChildPage {
@@ -85,15 +94,18 @@ export function useTerminalSettingsSurface({
 	// The row the latest landing named, a new value each time, which takes focus once it shows.
 	const [landingRow, setLandingRow] = React.useState<{ readonly id: string } | null>(null);
 	const [releaseNotesShown, setReleaseNotesShown] = React.useState(false);
+	const [landedRepository, setLandedRepository] = React.useState<string | null>(null);
 
 	// Settings opens on this page or without it; one left open when it closed does not come back.
 	const [wasOpen, setWasOpen] = React.useState(false);
 	if (wasOpen !== snapshot.open) {
 		setWasOpen(snapshot.open);
 		const landed = snapshot.open && snapshot.landing === 'release-notes';
+		const repository = snapshot.open ? repositoryOf(snapshot.landing) : null;
 		setReleaseNotesShown(landed);
-		if (landed) {
-			setCategory('about');
+		setLandedRepository(repository);
+		if (landed || repository !== null) {
+			setCategory(landed ? 'about' : 'worktrees');
 			setQuery('');
 		}
 	}
@@ -180,7 +192,7 @@ export function useTerminalSettingsSurface({
 		}
 		setQuery('');
 		// The page's title takes the focus as it opens.
-		if (landing === 'release-notes') return;
+		if (landing === 'release-notes' || repositoryOf(landing) !== null) return;
 		if (landing !== null && typeof landing === 'object' && 'setting' in landing) {
 			const settingCategory = SETTING_CATEGORIES.get(landing.setting);
 			if (settingCategory !== undefined) {
@@ -214,6 +226,7 @@ export function useTerminalSettingsSurface({
 		setCategory(nextCategory);
 		setQuery('');
 		setReleaseNotesShown(false);
+		setLandedRepository(null);
 		if (contentReference.current !== null) contentReference.current.scrollTop = 0;
 	};
 
@@ -225,11 +238,13 @@ export function useTerminalSettingsSurface({
 		contentReference,
 		dismissBanner: (id) => setDismissed((current) => new Set([...current, id])),
 		isBannerDismissed: (id) => dismissed.has(id),
+		landedRepository,
 		noticeReference: setNoticeHost,
 		onCategorySelect,
 		onQueryChange: (next) => {
 			setQuery(next);
 			setReleaseNotesShown(false);
+			setLandedRepository(null);
 		},
 		holdsDraft: () => drafts.current > 0,
 		onSurfaceKeyDown: (event) => {

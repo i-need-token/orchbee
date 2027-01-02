@@ -621,6 +621,11 @@ export const ptPTWorkbenchMessages = {
 	'workbench.worktrees.form.path': 'Localização',
 	'workbench.worktrees.form.pathDefault': 'Caminho absoluto apenas para esta árvore de trabalho',
 	'workbench.worktrees.form.settings': 'Alterar predefinições',
+	'workbench.worktrees.form.repositorySettings': 'Definições deste repositório',
+	'workbench.worktrees.form.keep': 'Definir como predefinição deste repositório',
+	'workbench.worktrees.form.keepLocation': 'As novas árvores de trabalho ficarão em {location}',
+	'workbench.worktrees.defaultsNotSaved':
+		'Não foi possível guardar a predefinição deste repositório.',
 	'workbench.worktrees.form.locationUnavailable':
 		'Este repositório não pode usar a localização das árvores de trabalho. Altere-a nas Definições.',
 	'workbench.worktrees.form.pathInvalid':

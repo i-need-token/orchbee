@@ -10,9 +10,11 @@ import {
 	ProductIcon,
 } from '@orchbee/ui/components';
 import {
+	sameDirectorySpelling,
 	WorkbenchDirectoryPathSchema,
 	WorktreeReferenceSchema,
 	worktreePathExample,
+	worktreePathPatternFor,
 	type SettingsSnapshot,
 } from '@orchbee/workbench-client-protocol';
 import {
@@ -25,6 +27,7 @@ import {
 } from 'react';
 
 import {
+	canChangeWorktreeRepositories,
 	findWorktreeRepository,
 	isSettingSet,
 	readSetting,
@@ -34,17 +37,22 @@ import {
 	type UserSettingsControl,
 } from '../../../user-settings';
 import type {
+	WorkbenchWorktreeDefaults,
 	WorkbenchWorktreeFormAnswer,
 	WorkbenchWorktreeSettingId,
 } from '../../types/workbench-worktree-form';
 import { ResourceDialogForm } from '../resource-dialog-form/ResourceDialogForm';
 import { ResourceDialogFooter } from '../resource-dialog-footer/ResourceDialogFooter';
 import { ResourceDialogHeader } from '../resource-dialog-header/ResourceDialogHeader';
+import { WorkbenchDialogOption } from '../workbench-dialog-option/WorkbenchDialogOption';
 import styles from './WorkbenchWorktreeFormDialog.module.css';
 
 const MAXIMUM_REFERENCE_BYTES = 1024;
 const utf8 = new TextEncoder();
-/** The form's one link to its defaults opens Settings at the first of these the Session has. */
+/**
+ * Where a repository's own settings cannot be changed, the form's one link to its defaults opens
+ * Settings at the first of these the Session has.
+ */
 const DEFAULT_SETTINGS: readonly WorkbenchWorktreeSettingId[] = [
 	'worktrees.path',
 	'worktrees.base',
@@ -59,8 +67,10 @@ interface WorkbenchWorktreeFormDialogProps {
 	readonly finalFocus?: (() => HTMLElement | null) | undefined;
 	/** Cancel, Escape, the close button and the backdrop. */
 	readonly onCancel: () => void;
-	/** Opens Settings at one of the form's defaults. */
-	readonly onOpenSetting?: ((settingId: WorkbenchWorktreeSettingId) => void) | undefined;
+	/** Opens Settings at one of the form's defaults, or at the page of `repository` in their list. */
+	readonly onOpenSetting?:
+		| ((settingId: WorkbenchWorktreeSettingId, repository?: string) => void)
+		| undefined;
 	readonly visible?: boolean;
 	readonly onSubmit: (answer: WorkbenchWorktreeFormAnswer) => void;
 	/** The repository's main checkout, once Git reports it; until then the location shows the rule. */
@@ -102,10 +112,35 @@ function defaultBase(
 }
 
 /**
+ * What the typed values, each blank while it is not valid, would change for the repository: its
+ * base, and its location as the rule the folder follows. Null while they change nothing.
+ */
+function newDefaults(
+	snapshot: SettingsSnapshot | null,
+	repository: string | null,
+	{ base, branch, path }: Readonly<Record<FieldName, string>>,
+): WorkbenchWorktreeDefaults | null {
+	if (repository === null) return null;
+	const own = findWorktreeRepository(snapshot, repository);
+	const presentBase = own?.base ?? readSetting(snapshot, 'worktrees.base') ?? 'HEAD';
+	const presentPath = own?.path ?? readWorktreePath(snapshot);
+	const presentFolder =
+		presentPath === null ? null : worktreePathExample(presentPath, repository, null);
+	const rule = path === '' ? null : worktreePathPatternFor(path, branch === '' ? null : branch);
+	const baseChanges = base !== '' && base !== presentBase;
+	const pathChanges =
+		rule !== null && (presentFolder === null || !sameDirectorySpelling(rule, presentFolder));
+	if (!baseChanges && !pathChanges) return null;
+	return { ...(baseChanges ? { base } : {}), ...(pathChanges ? { path: rule } : {}), repository };
+}
+
+/**
  * Defaults come from the Session at creation time. Only explicit overrides leave the form. Closed,
  * Base and location sums up where the checkout starts and goes as the person types: what they
  * entered, or the default base and the folder the repository's own location, else
- * `worktrees.path`, gives this branch. Open, the fields show the same defaults as placeholders.
+ * `worktrees.path`, gives this branch. Open, the fields show the same defaults as placeholders, and
+ * a box makes what is typed there the repository's own default, since most people learn that they
+ * want one right here.
  */
 export function WorkbenchWorktreeFormDialog({
 	branch: initialBranch,
@@ -138,6 +173,7 @@ export function WorkbenchWorktreeFormDialog({
 	const [branch, setBranch] = useState(initialBranch);
 	const [base, setBase] = useState('');
 	const [path, setPath] = useState('');
+	const [keepsDefaults, setKeepsDefaults] = useState(false);
 	const [validated, setValidated] = useState<ReadonlySet<FieldName>>(new Set());
 	const validate = (field: FieldName) =>
 		setValidated((current) => (current.has(field) ? current : new Set([...current, field])));
@@ -163,6 +199,12 @@ export function WorkbenchWorktreeFormDialog({
 		location === null
 			? startsFrom
 			: intl.formatMessage(workbenchMessages.worktreeFormSummary, { base: startsFrom, location });
+	const changesRepository = canChangeWorktreeRepositories(snapshot);
+	const defaults = newDefaults(snapshot, repositoryRoot, {
+		base: errors.base === null ? base : '',
+		branch: errors.branch === null ? branch : '',
+		path: errors.path === null ? path : '',
+	});
 	const message = (field: FieldName, cause: Refusal): string => {
 		if (field === 'path') return intl.formatMessage(workbenchMessages.worktreeFormPathInvalid);
 		if (cause === 'too-long') return intl.formatMessage(workbenchMessages.worktreeFormTooLong);
@@ -231,16 +273,24 @@ export function WorkbenchWorktreeFormDialog({
 	const defaultsSetting = DEFAULT_SETTINGS.find(
 		(settingId) => snapshot !== null && Object.hasOwn(snapshot.values, settingId),
 	);
+	const ownPage = changesRepository ? repositoryRoot : null;
 	const defaultsLink =
-		onOpenSetting === undefined || defaultsSetting === undefined ? null : (
+		onOpenSetting === undefined || (ownPage === null && defaultsSetting === undefined) ? null : (
 			<div>
 				<Button
 					variant='link'
 					size='xs'
 					type='button'
-					onClick={() => onOpenSetting(defaultsSetting)}
+					onClick={() => {
+						if (ownPage !== null) onOpenSetting('worktrees.repositories', ownPage);
+						else if (defaultsSetting !== undefined) onOpenSetting(defaultsSetting);
+					}}
 				>
-					{intl.formatMessage(workbenchMessages.worktreeFormSettings)}
+					{intl.formatMessage(
+						ownPage === null
+							? workbenchMessages.worktreeFormSettings
+							: workbenchMessages.worktreeFormRepositorySettings,
+					)}
 				</Button>
 			</div>
 		);
@@ -276,6 +326,7 @@ export function WorkbenchWorktreeFormDialog({
 							onSubmit({
 								base: base === '' ? null : base,
 								branch: branch === '' ? null : branch,
+								...(keepsDefaults && defaults !== null ? { defaults } : {}),
 								...(path === '' ? {} : { path }),
 							});
 							return;
@@ -337,6 +388,21 @@ export function WorkbenchWorktreeFormDialog({
 								setValue: setPath,
 								value: path,
 							})}
+							{changesRepository ? (
+								<WorkbenchDialogOption
+									checked={keepsDefaults && defaults !== null}
+									description={
+										defaults?.path === undefined
+											? undefined
+											: intl.formatMessage(workbenchMessages.worktreeFormKeepLocation, {
+													location: defaults.path,
+												})
+									}
+									disabled={defaults === null}
+									label={intl.formatMessage(workbenchMessages.worktreeFormKeep)}
+									onCheckedChange={setKeepsDefaults}
+								/>
+							) : null}
 							{unplaceable ? null : defaultsLink}
 						</div>
 					</details>

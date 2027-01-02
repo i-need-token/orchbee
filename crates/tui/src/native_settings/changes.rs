@@ -48,6 +48,16 @@ impl Change {
         }
     }
 
+    /// A change whose value no row shows.
+    pub(super) fn unshown(row: Row, change: SettingChange) -> Self {
+        Self {
+            row,
+            changes: vec![change],
+            value: None,
+            overlay: Map::new(),
+        }
+    }
+
     pub(super) fn changes(&self) -> &[SettingChange] {
         &self.changes
     }

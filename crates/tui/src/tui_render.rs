@@ -427,6 +427,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let mut prompt = None;
     let mut panel_prompt = None;
     let mut close_box = false;
+    let mut worktree_box_cut = false;
     let mut workspace_prompt = None;
     let mut link_box = None;
     let mut end_prompt = None;
@@ -967,13 +968,14 @@ pub fn render_terminal_shell_with_resize<'a>(
             && let Some(native) = workbench_client.as_ref()
             && let Some(draft) = native.worktree()
         {
-            let (area, token) = worktree_launch::render(frame, locale, draft, theme, hits);
-            status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(area));
+            let draw = worktree_launch::render(frame, locale, draft, theme, hits);
+            status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(draw.area));
             prompt = None;
             panel_prompt = None;
             rename = None;
             setup = None;
-            worktree = Some(token);
+            worktree = Some(draw.presentation);
+            worktree_box_cut = draw.box_cut;
         }
     } else {
         // Geometry is a draw fact, not consent or cancellation. The owner
@@ -1341,7 +1343,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_copy_crop(copy_crop)
         .with_hidden_caret(hidden_caret)
         .with_hint_room(hint_room);
-    let receipt = receipt.with_worktree(worktree);
+    let receipt = receipt.with_worktree(worktree, worktree_box_cut);
     let receipt = receipt.with_attention(match workbench_client.as_ref() {
         Some(native)
             if capture_owner.is_none()

@@ -30,10 +30,11 @@ export type WorkbenchHostActionCallback = (
 	context: ActionExecutionContext,
 ) => WorkbenchHostActionResult;
 
-/** Opens Settings at one setting's row, by the row's id. */
+/** Opens Settings at one setting's row, by the row's id, or at the page of a repository in its list. */
 export type WorkbenchSettingOpenCallback = (
 	context: ActionExecutionContext,
 	settingId: string,
+	repository?: string,
 ) => WorkbenchHostActionResult;
 
 export type WorkbenchTerminalFontSizeChange = 'decrease' | 'increase' | 'reset';

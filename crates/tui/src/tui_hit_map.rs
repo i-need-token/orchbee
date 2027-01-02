@@ -488,9 +488,12 @@ pub enum GlobalChromeAction {
 pub enum ModalControl {
     Choice(usize),
     NextField,
+    /// One field of a form that also has a box, by its place.
+    Field(usize),
     /// A retained Worktree removal's Stop Tracking button.
     Abandon,
-    /// The Worktree removal decision's box that also deletes the branch.
+    /// The Worktree removal decision's box that also deletes the branch, or the New Worktree
+    /// form's that keeps its base.
     Toggle,
     Submit,
     Cancel,

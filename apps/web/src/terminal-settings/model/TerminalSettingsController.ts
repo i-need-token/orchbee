@@ -42,9 +42,10 @@ import {
 
 /**
  * A Settings section that an opening asks to show first; a theme landing returns to that theme's
- * control, and a setting landing goes to that setting's row, as Search's does. `update-this-computer`
- * opens About and checks for this computer's update, as a machine's Update this computer does, and
- * `release-notes` About's page of what the version changed.
+ * control, and a setting landing goes to that setting's row, as Search's does, or to the page of a
+ * `repository` in the list that setting is, by the folder of its main checkout.
+ * `update-this-computer` opens About and checks for this computer's update, as a machine's Update
+ * this computer does, and `release-notes` About's page of what the version changed.
  */
 export type TerminalSettingsLanding =
 	| 'keyboard-shortcuts'
@@ -52,7 +53,7 @@ export type TerminalSettingsLanding =
 	| 'release-notes'
 	| 'update-this-computer'
 	| { readonly colorTheme: TerminalColorTheme['polarity'] }
-	| { readonly setting: string };
+	| { readonly repository?: string; readonly setting: string };
 
 export interface TerminalSettingsSnapshot {
 	/** The section the latest opening asked for; null shows the surface's own choice. */

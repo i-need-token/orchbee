@@ -32,6 +32,8 @@ pub struct DrawReceipt {
     rename: Option<ModalPresentation<super::RenameDraftToken>>,
     setup: Option<ModalPresentation<super::SetupToken>>,
     worktree: Option<ModalPresentation<super::WorktreeToken>>,
+    /// Whether the New Worktree form the frame showed had no room for its box.
+    worktree_box_cut: bool,
     panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
     /// Whether the close question the frame showed had its box.
     close_box: bool,
@@ -143,8 +145,10 @@ impl DrawReceipt {
     pub(crate) const fn with_worktree(
         mut self,
         worktree: Option<ModalPresentation<super::WorktreeToken>>,
+        box_cut: bool,
     ) -> Self {
         self.worktree = worktree;
+        self.worktree_box_cut = box_cut;
         self
     }
 
@@ -166,6 +170,7 @@ impl DrawReceipt {
             rename: None,
             setup: None,
             worktree: None,
+            worktree_box_cut: false,
             menu: None,
             settings: None,
             panel_prompt: None,
@@ -1051,6 +1056,9 @@ impl WorkbenchClientUi {
         self.after_rename_draw(receipt.rename);
         self.after_setup_draw(receipt.setup);
         self.after_worktree_draw(receipt.worktree);
+        self.worktrees
+            .launcher
+            .set_box_cut(receipt.worktree_box_cut);
         self.after_agent_board_draw(receipt.agent_board);
         self.after_link_box_draw(receipt.link_box);
         self.after_end_question_draw(receipt.end_question);

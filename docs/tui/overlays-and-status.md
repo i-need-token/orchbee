@@ -310,6 +310,10 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
   takes along its idle terminals and web pages, and that of a Tab, Panel or Tab set close turns
   such questions off. There `Tab` moves through the box and the buttons, `←` and `→` between the
   buttons, and `Space` or `Enter` on the box or a click on it turns it over.
+- A form may offer one box below a field's value, in the row its error takes, as the New Worktree
+  form does below Base to keep the typed base for the repository. `Tab` reaches it after its field,
+  `Space` or a click turns it over, and `Enter` submits as from any field. A window too low for the
+  box shows the form without it.
 - A confirmed decision that must wait for work holding its resource keeps the confirmation open
   and armed, with no notice of its own, until the decision goes out. `Esc` withdraws it, a drifted
   target closes the confirmation with the changed-target notice, and a wait past its bound ends

@@ -15,9 +15,13 @@ use orchbee_workbench_protocol::{
 pub enum WorktreeEdit<'a> {
     /// The retained removal's Stop Tracking button, the same as its `x` key.
     Abandon,
-    /// A press on the removal decision's box, which turns it over wherever the keys are.
+    /// A press on the removal decision's box or the form's, which turns it over wherever the keys
+    /// are.
     Toggle,
+    /// The next of the form's fields, or the box it shows.
     NextField,
+    /// One of the form's [`FIELDS`].
+    Field(usize),
     Append(&'a str),
     Paste(&'a str),
     Backspace,
@@ -37,6 +41,9 @@ pub enum WorktreeEdit<'a> {
         lines: usize,
     },
 }
+/// The fields of the New Worktree form, by their places.
+const FIELDS: [WorktreeStage; 2] = [WorktreeStage::Branch, WorktreeStage::Base];
+
 pub(super) struct Draft {
     pub(crate) removal: Option<super::Removal>,
     pub(crate) sidebar: Option<Box<super::addressed::SidebarDiscovery>>,
@@ -49,6 +56,8 @@ pub(super) struct Draft {
     selected_checkout: usize,
     branch: LineEditor,
     base: LineEditor,
+    /// The form's box is ticked: the base becomes the repository's own default.
+    keeps_base: bool,
     pub(crate) complete: bool,
     fault: bool,
     /// The Agent the new Workspace's first shell runs, for a create the Start Agent picker opened.
@@ -100,6 +109,7 @@ impl Draft {
             selected_checkout: 0,
             branch: LineEditor::new(String::new(), LengthLimit::Bytes(1024)),
             base: LineEditor::new(String::new(), LengthLimit::Bytes(1024)),
+            keeps_base: false,
             complete: true,
             fault: false,
             agent: None,
@@ -121,8 +131,12 @@ impl Draft {
     pub(super) fn is_checkout(&self) -> bool {
         self.stage == WorktreeStage::Checkout
     }
+    pub(super) const fn keeps_base(&self) -> bool {
+        self.keeps_base
+    }
+    /// The field that holds the keys, or the one whose box does.
     fn field(&self) -> &LineEditor {
-        if self.stage == WorktreeStage::Base {
+        if matches!(self.stage, WorktreeStage::Base | WorktreeStage::KeepBase) {
             &self.base
         } else {
             &self.branch
@@ -135,7 +149,13 @@ impl Draft {
             &mut self.branch
         }
     }
-    pub(crate) fn edit(&mut self, edit: WorktreeEdit<'_>) -> Result<bool, WorktreeNotice> {
+    /// `boxed` says whether the New Worktree form shows its box, which takes the keys and presses
+    /// only then.
+    pub(crate) fn edit(
+        &mut self,
+        edit: WorktreeEdit<'_>,
+        boxed: bool,
+    ) -> Result<bool, WorktreeNotice> {
         if self.stage == WorktreeStage::Remove {
             let key = match edit {
                 WorktreeEdit::NextField => DecisionKey::Next,
@@ -180,15 +200,33 @@ impl Draft {
             }
             return Ok(old != *selected);
         }
+        if self.stage == WorktreeStage::KeepBase && !boxed {
+            self.stage = WorktreeStage::Base;
+        }
         let changed = match edit {
             WorktreeEdit::NextField => {
-                self.stage = if self.stage == WorktreeStage::Branch {
-                    WorktreeStage::Base
-                } else {
-                    WorktreeStage::Branch
+                self.stage = match self.stage {
+                    WorktreeStage::Branch => WorktreeStage::Base,
+                    WorktreeStage::Base if boxed => WorktreeStage::KeepBase,
+                    _ => WorktreeStage::Branch,
                 };
                 true
             }
+            WorktreeEdit::Field(index) => {
+                let stage = FIELDS.get(index).copied().unwrap_or(self.stage);
+                std::mem::replace(&mut self.stage, stage) != stage
+            }
+            WorktreeEdit::Toggle => {
+                self.keeps_base ^= boxed;
+                boxed
+            }
+            // The box takes Space and no other text.
+            WorktreeEdit::Append(text) if self.stage == WorktreeStage::KeepBase => {
+                let turned = text == " ";
+                self.keeps_base ^= turned;
+                turned
+            }
+            _ if self.stage == WorktreeStage::KeepBase => false,
             WorktreeEdit::Append(text) | WorktreeEdit::Paste(text) => {
                 if text.chars().any(char::is_control) {
                     self.fault = true;
@@ -310,6 +348,7 @@ impl Draft {
             origin: self.origin.clone(),
             source: self.source.clone(),
             discovery: self.discovery.clone(),
+            new_default: None,
             project: self
                 .sidebar
                 .as_ref()
@@ -342,6 +381,12 @@ impl<'a> WorktreeView<'a> {
     pub(crate) fn stage(&self) -> WorktreeStage {
         match &self.launcher.phase {
             Phase::Preparing(_) | Phase::Querying { .. } => WorktreeStage::Preparing,
+            // Another Client may have given the repository this base while the box held the keys.
+            Phase::Draft(d)
+                if d.stage == WorktreeStage::KeepBase && self.new_default().is_none() =>
+            {
+                WorktreeStage::Base
+            }
             Phase::Draft(d) => d.stage,
             Phase::Confirm(_, super::Recovery::Resume) => WorktreeStage::ResumeRemove,
             Phase::Confirm(_, super::Recovery::Abandon) => WorktreeStage::AbandonRemove,
@@ -399,11 +444,35 @@ impl<'a> WorktreeView<'a> {
         let Phase::Draft(d) = &self.launcher.phase else {
             return None;
         };
-        let root = d.discovery.source.repository_root.as_str();
         self.launcher
             .repositories
-            .iter()
-            .find(|entry| entry.names(root))
+            .find(d.discovery.source.repository_root.as_str())
+    }
+    /// What the typed base would change for the repository, which the form's box offers to keep:
+    /// nothing while it is blank, invalid or what a create there takes anyway, and nothing where
+    /// the repository's settings cannot be changed.
+    pub(crate) fn new_default(&self) -> Option<super::RepositoryDefault> {
+        use super::WorktreeDefaultBase as Base;
+        let Phase::Draft(d) = &self.launcher.phase else {
+            return None;
+        };
+        if d.mode != WorktreeMode::Create || !self.launcher.repositories.changeable() {
+            return None;
+        }
+        let base = WorktreeReference::parse(d.base.text()).ok()?;
+        let present = match self.default_base() {
+            Base::Unknown => return None,
+            Base::Head => "HEAD".to_owned(),
+            Base::Named(base) | Base::Own(base) => base,
+        };
+        (base.as_str() != present).then(|| super::RepositoryDefault {
+            repository: d.discovery.source.repository_root.clone(),
+            base,
+        })
+    }
+    /// Whether the form's box is ticked.
+    pub(crate) fn keeps_base(&self) -> bool {
+        matches!(&self.launcher.phase, Phase::Draft(d) if d.keeps_base)
     }
     /// What a blank Base takes.
     pub(crate) fn default_base(&self) -> super::WorktreeDefaultBase {
@@ -533,13 +602,11 @@ impl<'a> WorktreeView<'a> {
         (!text.is_empty() && WorktreeReference::parse(text).is_err())
             .then_some(WorktreeFieldError::Invalid)
     }
-    /// The first field whose error blocks submission.
-    pub(crate) fn first_invalid_field(&self) -> Option<WorktreeStage> {
-        if self.field_error(false).is_some() {
-            Some(WorktreeStage::Branch)
-        } else {
-            self.field_error(true).map(|_| WorktreeStage::Base)
-        }
+    /// The first field whose error blocks submission, by its place in the form.
+    pub(crate) fn first_invalid_field(&self) -> Option<usize> {
+        [false, true]
+            .into_iter()
+            .position(|base| self.field_error(base).is_some())
     }
 }
 pub(super) fn intent_mode(intent: &WorktreeIntent) -> WorktreeMode {

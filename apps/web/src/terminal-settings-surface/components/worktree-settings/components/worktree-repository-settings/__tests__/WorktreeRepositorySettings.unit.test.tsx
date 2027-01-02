@@ -13,10 +13,15 @@ import { WorktreeRepositorySettings } from '../WorktreeRepositorySettings';
 
 afterEach(cleanup);
 
-function show(userSettings: MemoryUserSettings): void {
+function show(userSettings: MemoryUserSettings, landedRepository: string | null = null): void {
 	render(
 		<OrchbeeI18nProvider locale='en-US'>
-			<WorktreeRepositorySettings query='' selectFolder={undefined} userSettings={userSettings} />
+			<WorktreeRepositorySettings
+				landedRepository={landedRepository}
+				query=''
+				selectFolder={undefined}
+				userSettings={userSettings}
+			/>
 		</OrchbeeI18nProvider>,
 	);
 }
@@ -52,6 +57,22 @@ it('keeps the other repositories and the last change, answered or not', async ()
 				root: '~/app',
 			},
 			other,
+		]),
+	);
+});
+
+// The New Worktree form opens a repository's page also before it has settings of its own; only
+// looking at it writes nothing.
+it('lists a repository it was opened for with its first value', async () => {
+	const settings = memoryUserSettings({ platform: 'linux', worktreeRepositories: [] });
+	show(settings, '/srv/app');
+	const base = screen.getByRole('textbox', { name: 'Default base' });
+	expect(settings.getSnapshot().snapshot?.worktreeRepositories).toEqual([]);
+	fireEvent.change(base, { target: { value: 'develop' } });
+	fireEvent.blur(base);
+	await waitFor(() =>
+		expect(settings.getSnapshot().snapshot?.worktreeRepositories).toEqual([
+			{ afterCreate: [], base: 'develop', directory: '/srv/app', root: '/srv/app' },
 		]),
 	);
 });

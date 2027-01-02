@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Des paramètres d’arbres de travail propres à un dépôt",
-		"text": "Paramètres › Arbres de travail permet de donner à un dépôt son propre emplacement, sa base et ses commandes d’initialisation."
+		"text": "À la création d’un arbre de travail, la base ou l’emplacement saisi peut devenir la valeur par défaut du dépôt. Ses commandes d’initialisation se trouvent dans Paramètres › Arbres de travail."
 	},
 	"session-name": {
 		"title": "Un seul nom pour une nouvelle session",

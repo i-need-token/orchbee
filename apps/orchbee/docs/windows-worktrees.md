@@ -28,7 +28,12 @@ The Worker deletes the checkout's folder itself, then has Git forget the checkou
 
 The Server uses the user's `config.toml` for GUI, TUI and CLI creation and alone places a new checkout: Clients send a path only when the person gives one. `worktrees.path` is the location rule for every repository without a `path` of its own. `{repo}` stands for the repository folder's name and `{branch}`, which the rule must hold, for the branch as one folder name, so `feature/login` becomes `feature-login`. A relative rule starts in the main repository's folder and `~` in the home folder; the default `../{repo}-worktrees/{branch}` puts checkouts beside the repository. Settings → Worktrees shows where the rule puts a branch of an example repository, and the New Worktree forms show where this checkout goes. The earlier `worktrees.directory` still places checkouts under `<directory>/{repo}/{branch}` while `worktrees.path` is unset, and saving the location in Settings removes it. An explicit GUI location or CLI `--path` specifies the entire destination for one creation. A Server whose handshake answer lacks `worktrees-path`, such as 0.1.0-beta.31, publishes only its `worktrees.directory`: there GUI, TUI and CLI place a create under that folder themselves as that release's Clients did, or send no path without one, and show neither the location nor its setting.
 
-Add one `[[worktrees.repositories]]` entry per trusted repository, in the window's Settings → Worktrees → Repositories or by hand. The TUI follows the entries and leaves editing them to those two, as a repository is set up once. `root` names the main checkout, even when you start in a linked checkout or subdirectory.
+Add one `[[worktrees.repositories]]` entry per trusted repository, in the window's Settings →
+Worktrees → Repositories or by hand. The New Worktree forms write one too: ticked, “Set as default
+for this repository” keeps the base typed there, and in the window also the location, as the rule it
+stands for. The Client saves them once the worktree exists, so a create that fails keeps nothing.
+Everything else in an entry the TUI follows without editing it, as a repository is set up once.
+`root` names the main checkout, even when you start in a linked checkout or subdirectory.
 
 ```toml
 worktrees.path = '~/worktrees/{repo}/{branch}'

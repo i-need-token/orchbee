@@ -8,6 +8,7 @@ import {
 	areWorktreeRepositoriesRefused,
 	isSettingsFileReadOnly,
 	readWorktreeRepositories,
+	withWorktreeRepository,
 	WORKTREE_REPOSITORIES_KEY,
 	worktreeRepositoryChange,
 	type UserSettingsControl,
@@ -28,6 +29,8 @@ import { WorktreeRepositoryAddRow } from './components/worktree-repository-add-r
 import { WorktreeRepositoryPage } from './components/worktree-repository-page/WorktreeRepositoryPage';
 
 interface WorktreeRepositorySettingsProps {
+	/** The repository whose page shows at once, by the folder of its main checkout. */
+	readonly landedRepository: string | null;
 	readonly query: string;
 	readonly selectFolder: TerminalSettingsFolderPicker | undefined;
 	readonly userSettings: UserSettingsControl;
@@ -35,17 +38,20 @@ interface WorktreeRepositorySettingsProps {
 
 /**
  * The repositories with values of their own, each on a line with what it sets and Edit, which opens
- * its page. A list the reader refuses is not edited, since saving would drop what the file says.
+ * its page. A page that Settings opened on may be one of a repository without any, which joins the
+ * list with its first value. A list the reader refuses is not edited, since saving would drop what
+ * the file says.
  */
 export function WorktreeRepositorySettings({
+	landedRepository,
 	query,
 	selectFolder,
 	userSettings,
 }: WorktreeRepositorySettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { failure, snapshot } = useUserSettings(userSettings);
-	/** The root of the repository whose page is open. */
-	const [editing, setEditing] = React.useState<string | null>(null);
+	/** The repository whose page is open: its root as the file has it, or the folder landed on. */
+	const [editing, setEditing] = React.useState(landedRepository);
 	const [filter, setFilter] = React.useState('');
 	/** The list last asked for, until it is answered. */
 	const sent = React.useRef<readonly WorktreeRepositoryEntry[] | null>(null);
@@ -62,8 +68,13 @@ export function WorktreeRepositorySettings({
 		? repositories.filter(({ directory, root }) => matchesSettingsQuery(filter, [root, directory]))
 		: repositories;
 	// A repository removed elsewhere closes its page, as a search does.
+	const open = query.trim() === '' ? editing : null;
+	const landed = open !== null && open === landedRepository;
+	const listed = repositories.find(
+		({ directory, root }) => root === open || (landed && sameDirectorySpelling(directory, open)),
+	);
 	const edited =
-		query.trim() === '' ? repositories.find(({ root }) => root === editing) : undefined;
+		listed ?? (landed && !refused ? { afterCreate: [], directory: open, root: open } : undefined);
 	const current = () => readWorktreeRepositories(userSettings.getSnapshot().snapshot) ?? [];
 	// The file takes the list whole, so a change made before the last one is answered builds on it.
 	const save = async (
@@ -76,10 +87,10 @@ export function WorktreeRepositorySettings({
 		return result.kind === 'edited';
 	};
 	const add = async (root: string): Promise<void> => {
-		const listed = current().find(
+		const present = current().find(
 			(repository) => repository.root === root || sameDirectorySpelling(repository.directory, root),
 		);
-		if (listed !== undefined) setEditing(listed.root);
+		if (present !== undefined) setEditing(present.root);
 		else if (await save((list) => [...list, { afterCreate: [], root }])) setEditing(root);
 	};
 	return (
@@ -143,13 +154,19 @@ export function WorktreeRepositorySettings({
 					title={folderName(edited.root)}
 					onBack={() => setEditing(null)}
 					onChange={(values) => {
-						void save((list) =>
-							list.map((item) => (item.root === edited.root ? { ...item, ...values } : item)),
-						);
+						void save((list) => withWorktreeRepository(list, edited.root, values));
 					}}
-					onRemove={() => {
-						void save((list) => list.filter((item) => item.root !== edited.root));
-					}}
+					onRemove={
+						listed === undefined
+							? undefined
+							: () => {
+									void save((list) => list.filter((item) => item.root !== listed.root)).then(
+										(saved) => {
+											if (saved) setEditing(null);
+										},
+									);
+								}
+					}
 				/>
 			)}
 		</SettingsGroup>

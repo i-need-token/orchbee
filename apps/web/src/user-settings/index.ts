@@ -13,8 +13,10 @@ export {
 export { isWorktreePathSet, readWorktreePath, worktreePathChanges } from './worktree-path-setting';
 export {
 	areWorktreeRepositoriesRefused,
+	canChangeWorktreeRepositories,
 	findWorktreeRepository,
 	readWorktreeRepositories,
+	withWorktreeRepository,
 	WORKTREE_REPOSITORIES_KEY,
 	worktreeRepositoryChange,
 } from './worktree-repository-settings';

@@ -11,7 +11,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { WorkbenchConfirmationOption } from '../../../workbench-confirmation-option/WorkbenchConfirmationOption';
+import { WorkbenchDialogOption } from '../../../workbench-dialog-option/WorkbenchDialogOption';
 import type { WorkbenchPanelWorkspaceView } from '../../types/panel-workspace-view';
 import styles from './WorkbenchPanelCloseDialog.module.css';
 
@@ -60,7 +60,7 @@ export function WorkbenchPanelCloseDialog({
 					)}
 				</AlertDialogHeader>
 				{close?.offersStopAsking === true ? (
-					<WorkbenchConfirmationOption
+					<WorkbenchDialogOption
 						checked={stopAsking}
 						description={view.messages.closeStopAskingEffect}
 						label={view.messages.closeStopAsking}
