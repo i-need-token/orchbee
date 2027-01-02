@@ -55,7 +55,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': '이름 바꾸기',
 	'workbench.workspaces.rename.title': '작업 영역 이름 바꾸기',
 	'workbench.projects.menu.dissolve': '그룹 해제',
-	'workbench.projects.menu.new': '새 프로젝트',
 	'workbench.projects.menu.rename': '이름 바꾸기',
 	'workbench.projects.rename.title': '프로젝트 이름 바꾸기',
 	'workbench.names.required': '이름을 입력하세요.',
@@ -71,7 +70,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {작업 영역을 닫을까요?} =1 {작업 영역을 닫을까요?} other {작업 영역 #개를 닫을까요?}}',
 	'workbench.sidebar.items.newWorkspace': '새 작업 영역',
-	'workbench.projects.newFolder.title': '새 폴더',
 	'workbench.projects.newFolder.description': '선택한 상위 폴더에 폴더를 만들고 프로젝트로 엽니다.',
 	'workbench.projects.newFolder.parent': '상위 폴더',
 	'workbench.projects.newFolder.name': '폴더 이름',
@@ -79,16 +77,12 @@ export const koKRWorkbenchMessages = {
 		'경로나 끝의 마침표 또는 공백 없이 새 이름 하나를 입력하세요.',
 	'workbench.projects.newFolder.creating': '폴더를 만드는 중…',
 	'workbench.projects.newFolder.opening': '프로젝트를 여는 중…',
-	'workbench.projects.newFolder.retained':
-		'폴더가 만들어졌으며 유지됩니다. 프로젝트가 열렸는지 확인되지 않았습니다. 사이드바에 프로젝트가 없으면 폴더 선택을 사용하여 기존 폴더를 여세요.',
 	'workbench.projects.newFolder.unknown':
 		'완료되었는지 확실하지 않습니다. 확인한 후 다시 시도하세요.',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'이 이름의 항목이 이미 있습니다. 다른 이름을 입력하세요.',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'경로 구분 기호나 예약된 장치 이름이 없는 최대 255바이트의 올바른 단일 폴더 이름을 사용하세요.',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'선택한 상위 폴더를 더 이상 사용할 수 없습니다. 이 대화 상자를 닫고 새 폴더를 다시 선택하세요.',
 	'workbench.actions.categories.navigation': '탐색',
 	'workbench.actions.categories.panels': '패널',
 	'workbench.actions.categories.projects': '프로젝트',
@@ -241,7 +235,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': '프로젝트 끝',
 	'workbench.projects.actions.collapse': '프로젝트 축소',
 	'workbench.projects.actions.create': '프로젝트 만들기',
-	'workbench.projects.actions.createWorkspaceAtDirectory': '새 작업 영역의 디렉터리 선택…',
 	'workbench.projects.actions.createWorkspace': '새 작업 영역',
 	'workbench.projects.actions.expand': '프로젝트 확장',
 	'workbench.projects.actions.manage': '프로젝트 관리…',
@@ -250,7 +243,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.actions.options': '프로젝트 옵션',
 	'workbench.projects.actions.remove': '그룹 해제',
 	'workbench.projects.actions.reorder': '프로젝트 순서 변경',
-	'workbench.projects.actions.selectFolder': '폴더 선택…',
 	'workbench.sidebar.actions.chooseScope': '사이드바에 표시할 프로젝트 선택',
 	'workbench.projects.actions.toggleExpansion': '프로젝트 확장/축소 전환',
 	'workbench.projects.create.description':
@@ -261,7 +253,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'{machine}의 폴더입니다.{home, select, known { ~는 해당 머신의 홈 폴더입니다.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
-	'workbench.projects.create.title': '프로젝트 폴더 선택',
 	'workbench.projects.folderAcquisition.failure.busy': '다른 폴더 선택이 이미 진행 중입니다.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'Desktop 폴더 선택을 더 이상 사용할 수 없습니다. 창이 다시 연결된 후 다시 시도하세요.',
@@ -275,7 +266,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.title': '폴더를 추가할 수 없음',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'선택한 폴더를 확인할 수 없습니다.',
-	'workbench.projects.groups.folders': '폴더에 새 작업 영역 만들기',
 	'workbench.resource.actions.cancel': '취소',
 	'workbench.resource.actions.close': '닫기',
 	'workbench.resource.actions.create': '만들기',
@@ -577,12 +567,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': '저장되지 않은 변경 내용',
 	'workbench.tabs.announcements.groupMembership':
 		'탭을 {groupKind, select, named {{groupTitle} 그룹} other {이름 없는 그룹}}{action, select, added {에 추가했습니다} other {에서 제거했습니다}}, {contents}',
-	'workbench.worktrees.defaultLabel': '작업 트리 {ordinal}',
-	'workbench.worktrees.new': '새 작업 트리…',
-	'workbench.worktrees.form.title': '새 작업 트리',
-	'workbench.worktrees.form.branch': '분기',
-	'workbench.worktrees.form.branchHelp':
-		'기존 분기를 체크 아웃하려면 분기 이름을 입력하고, 이름을 자동으로 생성하려면 비워 두세요.',
 	'workbench.worktrees.form.branchInvalid': '올바른 분기 이름을 사용하세요.',
 	'workbench.worktrees.form.base': '기준',
 	'workbench.worktrees.form.baseDefault': '기본 기준 또는 HEAD',
@@ -601,18 +585,9 @@ export const koKRWorkbenchMessages = {
 		'이 리포지토리는 작업 트리 위치를 사용할 수 없습니다. 설정에서 변경하세요.',
 	'workbench.worktrees.form.pathInvalid': '새 폴더의 전체 절대 경로를 입력하세요(최대 4096바이트).',
 	'workbench.worktrees.form.tooLong': '1024바이트 이내로 입력하세요.',
-	'workbench.worktrees.open': '작업 트리 열기',
-	'workbench.worktrees.menu': '작업 트리',
-	'workbench.worktrees.openExisting': '기존 작업 트리 열기',
-	'workbench.worktrees.search': '작업 트리 검색',
-	'workbench.worktrees.noMatch': '일치하는 작업 트리 없음',
 	'workbench.worktrees.remove': '작업 트리 닫기 및 제거…',
 	'workbench.worktrees.reading': '리포지토리를 읽는 중…',
-	'workbench.worktrees.noOtherCheckouts': '다른 체크 아웃 없음',
-	'workbench.worktrees.allOpen': '다른 작업 트리가 모두 열려 있음',
 	'workbench.worktrees.notRepository': 'Git 리포지토리에 있지 않음',
-	'workbench.worktrees.listingUnavailable': '체크 아웃을 사용할 수 없음',
-	'workbench.worktrees.removeTitle': '작업 트리를 제거할까요?',
 	'workbench.worktrees.removeDescription':
 		'Orchbee가 “{workspace}”{terminals, plural, =0 {} other {과(와) 해당 터미널 #개}}을(를) 닫은 후 {path}의 체크 아웃을 삭제합니다.{kept, select, true { {branch} 분기는 유지됩니다.} other {}}',
 	'workbench.worktrees.removeConfirm': '제거',

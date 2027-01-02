@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Des paramètres d’arbres de travail propres à un dépôt",
-		"text": "À la création d’un arbre de travail, la base ou l’emplacement saisi peut devenir la valeur par défaut du dépôt. Ses commandes d’initialisation se trouvent dans Paramètres › Arbres de travail."
+		"text": "À la création d’un arbre de travail, la base ou l’emplacement saisi peut devenir la valeur par défaut du dépôt. Ses commandes d’initialisation se trouvent dans Paramètres › Arbres de travail. Quand Git refuse de créer un arbre de travail, Orchbee dit pourquoi. L’interface en terminal peut désormais en créer un même à côté d’un terminal arrêté, d’un fichier ou d’une page web."
 	},
 	"session-name": {
 		"title": "Un seul nom pour une nouvelle session",
@@ -143,9 +143,6 @@
 	},
 	"installed-agents": {
 		"text": "Un agent installé pendant qu’Orchbee est ouvert apparaît dans tous les menus qui lancent des agents."
-	},
-	"worktree-reasons": {
-		"text": "Quand Git refuse de créer un arbre de travail, Orchbee dit pourquoi. L’interface en terminal peut désormais en créer un même à côté d’un terminal arrêté, d’un fichier ou d’une page web."
 	},
 	"agy-error": {
 		"text": "Quand Antigravity CLI échoue avant d’interroger son modèle, sa conversation affiche l’erreur et permet de renvoyer le message. Auparavant, il semblait réfléchir sans fin."

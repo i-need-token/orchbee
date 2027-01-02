@@ -25,8 +25,14 @@ import {
 } from '../types/workbench-agent-start';
 import type { WorkbenchAgentConfirmationAnswer } from '../types/workbench-agent-confirmations';
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
+import type { WorkbenchPanelTerminal } from '../types/workbench-focused-panel';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
-import type { WorkbenchWorktreeFailureCause } from '../types/workbench-worktrees';
+import type {
+	WorkbenchBranchOpening,
+	WorkbenchLeftWorktrees,
+	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktreeRemoval,
+} from '../types/workbench-worktrees';
 import type {
 	WorkbenchAreaDestination,
 	WorkbenchAreaReference,
@@ -248,10 +254,11 @@ export const WORKBENCH_ACTION_IDS = {
 	updateWorkspace: 'workbench.workspace.update',
 	createWorktree: 'workbench.worktree.create',
 	createFocusedPanelWorktree: 'workbench.worktree.active.create',
-	openWorktree: 'workbench.worktree.open',
-	openFocusedPanelWorktree: 'workbench.worktree.active.open',
+	openBranch: 'workbench.branch.open',
+	addWorkspaceRepository: 'workbench.workspace.repository.add',
 	removeWorktree: 'workbench.worktree.remove',
 	resumeWorktreeRemoval: 'workbench.worktree.resume-removal',
+	deleteLeftWorktrees: 'workbench.worktree.delete-left',
 } as const;
 
 /** The terminal whose Agent is answered for, and the answer. */
@@ -301,35 +308,22 @@ export interface WorkbenchProjectNewInput {
 	readonly folder: 'existing' | 'new';
 }
 
-/** A Workspace, with the folder of the repository to read in place of where the Workspace stands. */
+/** A Workspace, with the folder whose repository to read in place of those in its reach. */
 export interface WorkbenchWorktreeCreationInput {
-	readonly directory?: string;
+	readonly directory?: string | undefined;
 	readonly workspaceId: string;
 }
 
-/** A checkout the Workspace's menu offered to open, or one of the repository that holds a folder. */
-export interface WorkbenchWorktreeCheckoutInput {
-	readonly directory?: string;
-	readonly path: string;
-	readonly workspaceId: string;
+/** A branch that exists, as a list of those in reach of the Workspace, a Panel or a folder gave it. */
+export interface WorkbenchBranchInput extends WorkbenchWorktreeCreationInput {
+	readonly opening: WorkbenchBranchOpening;
+	/** The Panel in whose reach it is, in place of the Workspace's. */
+	readonly panel?: WorkbenchPanelTerminal | undefined;
 }
 
-/** A checkout Git listed where the focused Panel's terminal stands, read for that Panel. */
-export interface WorkbenchFocusedPanelWorktreeCheckoutInput {
-	readonly panelId: string;
-	readonly path: string;
-	readonly presentationId: string;
-	readonly workspaceId: string;
-}
-
-/** The Workspace's own checkout as its menu showed it, which the confirmation repeats. */
-export interface WorkbenchWorktreeRemovalInput {
-	readonly branch: string | null;
-	/** The folder Git was read in, in place of where the Workspace stands. */
-	readonly directory?: string;
-	readonly path: string;
-	readonly terminalCount: number;
-	readonly workspaceId: string;
+/** What the Workspace's menu showed that it may remove, which the question repeats. */
+export interface WorkbenchWorktreeRemovalInput extends WorkbenchWorktreeCreationInput {
+	readonly removal: WorkbenchWorktreeRemoval;
 }
 
 /** A removal the authority reported as stopped where it may continue. */
@@ -337,11 +331,6 @@ export interface WorkbenchWorktreeResumeInput {
 	readonly workspaceId?: string | undefined;
 	readonly cause: WorkbenchWorktreeFailureCause;
 	readonly operationId: string;
-}
-
-/** The Workspace a Worktree command opened. */
-export interface WorkbenchWorktreeOpening {
-	readonly workspaceId: string;
 }
 
 export interface WorkbenchWorkspaceInput {
@@ -355,12 +344,15 @@ interface WorkbenchWorkspaceActivationInput extends WorkbenchWorkspaceInput {
 /** Nothing for a default Workspace, a Project for a default one in it, or a recorded directory. */
 type WorkbenchWorkspaceCreateInput =
 	| void
-	| { readonly projectId: string }
+	/** In the folder where that Workspace stands, on its machine and in its Project. */
+	| { readonly besideWorkspaceId: string }
 	| {
-			readonly projectId: string;
+			readonly projectId: string | null;
 			readonly path: string;
 			/** The machine whose folder `path` is; absent for this computer. */
 			readonly machine?: string | undefined;
+			/** Its name, where it does not take the folder's. */
+			readonly name?: string | undefined;
 	  }
 	| {
 			readonly projectId: string | null;
@@ -983,24 +975,13 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.toggleRecentsExpansion]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleSidebar]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.updateWorkspace]: ActionSignature<WorkbenchWorkspaceUpdateInput>;
-	readonly [WORKBENCH_ACTION_IDS.createWorktree]: ActionSignature<
-		WorkbenchWorktreeCreationInput,
-		WorkbenchWorktreeOpening
-	>;
-	readonly [WORKBENCH_ACTION_IDS.createFocusedPanelWorktree]: ActionSignature<
-		WorkbenchAgentStartOption,
-		WorkbenchWorktreeOpening
-	>;
-	readonly [WORKBENCH_ACTION_IDS.openWorktree]: ActionSignature<
-		WorkbenchWorktreeCheckoutInput,
-		WorkbenchWorktreeOpening
-	>;
-	readonly [WORKBENCH_ACTION_IDS.openFocusedPanelWorktree]: ActionSignature<
-		WorkbenchFocusedPanelWorktreeCheckoutInput,
-		WorkbenchWorktreeOpening
-	>;
+	readonly [WORKBENCH_ACTION_IDS.createWorktree]: ActionSignature<WorkbenchWorktreeCreationInput>;
+	readonly [WORKBENCH_ACTION_IDS.createFocusedPanelWorktree]: ActionSignature<WorkbenchAgentStartOption>;
+	readonly [WORKBENCH_ACTION_IDS.openBranch]: ActionSignature<WorkbenchBranchInput>;
+	readonly [WORKBENCH_ACTION_IDS.addWorkspaceRepository]: ActionSignature<WorkbenchWorkspaceInput>;
 	readonly [WORKBENCH_ACTION_IDS.removeWorktree]: ActionSignature<WorkbenchWorktreeRemovalInput>;
 	readonly [WORKBENCH_ACTION_IDS.resumeWorktreeRemoval]: ActionSignature<WorkbenchWorktreeResumeInput>;
+	readonly [WORKBENCH_ACTION_IDS.deleteLeftWorktrees]: ActionSignature<WorkbenchLeftWorktrees>;
 }
 
 const AGENT_CONFIRMATION_ANSWERS: readonly WorkbenchAgentConfirmationAnswer[] = [
@@ -2124,87 +2105,103 @@ export const workbenchProjectReorderInput: ActionInputValidation<WorkbenchProjec
 			: { success: false, code: 'expected-workbench-project-reorder-input' },
 };
 
-/** The folder a Worktree command reads Git in, if any; null for one that is none. */
-function worktreeDirectory(
-	input: Readonly<Record<string, unknown>>,
-): { readonly directory?: string } | null {
-	const directory = input['directory'];
-	if (directory === undefined) return {};
-	return typeof directory === 'string' ? { directory } : null;
-}
-
+const worktreeSourceShape = {
+	directory: z.string().optional(),
+	workspaceId: z.string().min(1),
+};
+const worktreeCreationSchema = z.strictObject(worktreeSourceShape);
 export const workbenchWorktreeCreationInput: ActionInputValidation<WorkbenchWorktreeCreationInput> =
 	{
 		name: 'WorkbenchWorktreeCreationInput',
 		parse: (input) => {
-			const directory = isRecord(input) ? worktreeDirectory(input) : null;
-			return isRecord(input) && directory !== null && typeof input['workspaceId'] === 'string'
-				? { success: true, data: { ...directory, workspaceId: input['workspaceId'] } }
+			const result = worktreeCreationSchema.safeParse(input);
+			return result.success
+				? { success: true, data: result.data }
 				: { success: false, code: 'expected-workbench-worktree-creation-input' };
 		},
 	};
 
-export const workbenchWorktreeCheckoutInput: ActionInputValidation<WorkbenchWorktreeCheckoutInput> =
-	{
-		name: 'WorkbenchWorktreeCheckoutInput',
-		parse: (input) => {
-			const directory = isRecord(input) ? worktreeDirectory(input) : null;
-			return isRecord(input) &&
-				directory !== null &&
-				typeof input['path'] === 'string' &&
-				typeof input['workspaceId'] === 'string'
-				? {
-						success: true,
-						data: { ...directory, path: input['path'], workspaceId: input['workspaceId'] },
-					}
-				: { success: false, code: 'expected-workbench-worktree-checkout-input' };
-		},
-	};
+const branchSchema = z.strictObject({
+	...worktreeSourceShape,
+	opening: z.discriminatedUnion('kind', [
+		z.strictObject({ kind: z.literal('enter'), workspaceId: z.string().min(1) }),
+		z.strictObject({ kind: z.literal('open'), path: z.string().min(1) }),
+		z.strictObject({
+			branch: z.string().min(1),
+			kind: z.literal('create'),
+			onDisk: z.boolean().optional(),
+			path: z.string().min(1).optional(),
+			repositories: z
+				.array(
+					z.strictObject({
+						base: z.string().min(1).optional(),
+						directory: z.string().min(1),
+						root: z.string().min(1),
+					}),
+				)
+				.min(1),
+			together: z.boolean(),
+		}),
+	]),
+	panel: z
+		.strictObject({ panelId: z.string().min(1), presentationId: z.string().min(1) })
+		.optional(),
+});
+export const workbenchBranchInput: ActionInputValidation<WorkbenchBranchInput> = {
+	name: 'WorkbenchBranchInput',
+	parse: (input) => {
+		const result = branchSchema.safeParse(input);
+		return result.success
+			? { success: true, data: result.data }
+			: { success: false, code: 'expected-workbench-branch-input' };
+	},
+};
 
-export const workbenchFocusedPanelWorktreeCheckoutInput: ActionInputValidation<WorkbenchFocusedPanelWorktreeCheckoutInput> =
-	{
-		name: 'WorkbenchFocusedPanelWorktreeCheckoutInput',
-		parse: (input) =>
-			isRecord(input) &&
-			typeof input['panelId'] === 'string' &&
-			typeof input['path'] === 'string' &&
-			typeof input['presentationId'] === 'string' &&
-			typeof input['workspaceId'] === 'string'
-				? {
-						success: true,
-						data: {
-							panelId: input['panelId'],
-							path: input['path'],
-							presentationId: input['presentationId'],
-							workspaceId: input['workspaceId'],
-						},
-					}
-				: { success: false, code: 'expected-workbench-focused-panel-worktree-checkout-input' },
-	};
-
+const removedBranchSchema = z.string().nullable();
+const ownWorktreesShape = {
+	branch: removedBranchSchema,
+	members: z
+		.array(
+			z.strictObject({
+				branch: removedBranchSchema,
+				name: z.string().min(1),
+				path: z.string().min(1),
+			}),
+		)
+		.min(1)
+		.optional(),
+	path: z.string().min(1),
+};
+const worktreeRemovalSchema = z.strictObject({
+	...worktreeSourceShape,
+	removal: z.strictObject({
+		...ownWorktreesShape,
+		terminalCount: z.number().int().nonnegative(),
+	}),
+});
 export const workbenchWorktreeRemovalInput: ActionInputValidation<WorkbenchWorktreeRemovalInput> = {
 	name: 'WorkbenchWorktreeRemovalInput',
 	parse: (input) => {
-		const directory = isRecord(input) ? worktreeDirectory(input) : null;
-		return isRecord(input) &&
-			directory !== null &&
-			(input['branch'] === null || typeof input['branch'] === 'string') &&
-			typeof input['path'] === 'string' &&
-			typeof input['terminalCount'] === 'number' &&
-			Number.isSafeInteger(input['terminalCount']) &&
-			input['terminalCount'] >= 0 &&
-			typeof input['workspaceId'] === 'string'
-			? {
-					success: true,
-					data: {
-						...directory,
-						branch: input['branch'],
-						path: input['path'],
-						terminalCount: input['terminalCount'],
-						workspaceId: input['workspaceId'],
-					},
-				}
+		const result = worktreeRemovalSchema.safeParse(input);
+		return result.success
+			? { success: true, data: result.data }
 			: { success: false, code: 'expected-workbench-worktree-removal-input' };
+	},
+};
+
+const leftWorktreesSchema = z.strictObject({
+	...ownWorktreesShape,
+	name: z.string(),
+	named: z.boolean(),
+	projectId: z.string().min(1).nullable(),
+});
+export const workbenchLeftWorktreesInput: ActionInputValidation<WorkbenchLeftWorktrees> = {
+	name: 'WorkbenchLeftWorktreesInput',
+	parse: (input) => {
+		const result = leftWorktreesSchema.safeParse(input);
+		return result.success
+			? { success: true, data: result.data }
+			: { success: false, code: 'expected-workbench-left-worktrees-input' };
 	},
 };
 
@@ -2260,15 +2257,16 @@ export const workbenchWorkspaceReorderInput: ActionInputValidation<WorkbenchWork
 
 const workspaceCreateSchema = z.union([
 	z.strictObject({
-		projectId: z.string().min(1),
+		projectId: z.string().min(1).nullable(),
 		path: z.string().trim().min(1),
 		machine: z.string().min(1).optional(),
+		name: z.string().min(1).optional(),
 	}),
 	z.strictObject({
 		projectId: z.string().min(1).nullable(),
 		directoryId: z.string().min(1),
 	}),
-	z.strictObject({ projectId: z.string().min(1) }),
+	z.strictObject({ besideWorkspaceId: z.string().min(1) }),
 ]);
 export const workbenchWorkspaceCreateInput: ActionInputValidation<WorkbenchWorkspaceCreateInput> = {
 	name: 'WorkbenchWorkspaceCreateInput',

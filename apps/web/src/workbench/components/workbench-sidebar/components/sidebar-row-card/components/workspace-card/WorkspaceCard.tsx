@@ -47,7 +47,7 @@ export function WorkspaceCard({
 	workspaceName,
 }: WorkspaceCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { added = 0, branch = null, folder = null, removed = 0 } = location ?? {};
+	const { added = 0, branch = null, folder = null, line = null, removed = 0 } = location ?? {};
 	// Counts read before the machine disconnected may be out of date, so the card shows none.
 	const changed = (added > 0 || removed > 0) && machine?.disconnected !== true;
 	return (
@@ -68,6 +68,11 @@ export function WorkspaceCard({
 							<CardMachine mark={machine} />
 						</SidebarCardLine>
 					)}
+					{line?.kind === 'repositories' ? (
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardRepositories)}>
+							<bdi>{line.text}</bdi>
+						</SidebarCardLine>
+					) : null}
 					{branch === null ? null : (
 						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardBranch)}>
 							<span className={styles['branch']}>

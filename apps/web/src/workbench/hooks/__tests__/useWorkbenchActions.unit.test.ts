@@ -52,7 +52,6 @@ const unavailableFocusRouting = {
 	focus: () => ({ kind: 'unavailable', reason: 'no-available-region' }) as const,
 	getResolution: () => ({ kind: 'unavailable', reason: 'no-available-region' }) as const,
 };
-const worktreeTestLabel = (ordinal: number) => `Worktree ${ordinal}`;
 const closeWarningTestText = () => 'Ends its terminals.';
 const startsHere = () => 'local';
 const takesNothingAlong: WorkbenchMachineMovePorts = {
@@ -158,7 +157,9 @@ function WorkbenchActionsHarness({
 		tabMoveMenu,
 		tabStripOrientation: 'horizontal',
 		toggleSidebar: () => setIsSidebarVisible((visible) => !visible),
-		worktreeLabel: worktreeTestLabel,
+		beginWorkspaceActivation: () => () => undefined,
+		goToWorkspace: () => undefined,
+		workspaceClosing: () => () => undefined,
 	});
 	captureActions?.(actions);
 	captureScope?.(actions.scope);
@@ -394,7 +395,9 @@ describe('useWorkbenchActions', () => {
 						// Only one whose Server also starts an Agent in a terminal that already runs starts
 						// one there.
 						actionId !== WORKBENCH_ACTION_IDS.startAgentInTerminal &&
-						// Worktree Actions exist only where an authority reaches Git.
+						// The Actions on branches and worktrees exist only where an authority reaches Git.
+						actionId !== WORKBENCH_ACTION_IDS.addWorkspaceRepository &&
+						actionId !== WORKBENCH_ACTION_IDS.openBranch &&
 						!actionId.startsWith('workbench.worktree.') &&
 						// A page's Actions, and the browser profiles', register with the commands of the pages
 						// the Workbench shows.
@@ -692,7 +695,7 @@ describe('useWorkbenchActions', () => {
 		expect(projectWorkspaceRuntime.getSnapshot()).toBe(before);
 	});
 
-	it('opens New Workspace from Search where the focused Panel stands, and from a Project where its Workspace does', async () => {
+	it('opens New Workspace beside the focused Workspace, or beside the one that a menu names', async () => {
 		const runtime = new ActionRuntime();
 		const create = vi.fn<WorkbenchAuthority['create']>(() =>
 			Promise.resolve({ kind: 'cancelled' }),
@@ -720,25 +723,23 @@ describe('useWorkbenchActions', () => {
 			}).completion;
 			await runtime.execute(
 				WORKBENCH_ACTION_IDS.createWorkspace,
-				{ projectId: fixtureProjectId(1) },
+				{ besideWorkspaceId: fixtureWorkspaceId(1) },
 				{ scope, source: 'menu' },
 			).completion;
 		});
 
-		// The TUI's Quick Workspace rule: a key or Search reads the focused Panel's terminal, while a
-		// Project row names no Panel, so the Server answers for the Workspace's first terminal.
-		expect(create.mock.calls.map(([, creation]) => creation)).toEqual([
-			{
-				focusedPanel: {
-					panelId: fixturePanelId(1),
-					presentationId: fixturePresentationId(1),
-					workspaceId: fixtureWorkspaceId(1),
-				},
-				projectId: null,
-				type: 'workspace-created-default',
+		// Both start from the same Workspace, where the focused Panel's terminal says where the person is.
+		const beside = {
+			focusedPanel: {
+				panelId: fixturePanelId(1),
+				presentationId: fixturePresentationId(1),
+				workspaceId: fixtureWorkspaceId(1),
 			},
-			{ focusedPanel: null, projectId: fixtureProjectId(1), type: 'workspace-created-default' },
-		]);
+			projectId: fixtureProjectId(1),
+			type: 'workspace-created-beside',
+			workspaceId: fixtureWorkspaceId(1),
+		};
+		expect(create.mock.calls.map(([, creation]) => creation)).toEqual([beside, beside]);
 	});
 
 	it('passes cancellation and terminal-result ownership to an asynchronous host operation', async () => {

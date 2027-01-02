@@ -34,6 +34,15 @@ const corpusSchema = z.strictObject({
 		}),
 	),
 	folderNames: z.array(z.strictObject({ branch: z.string(), folder: z.string() })),
+	groups: z.array(
+		z.strictObject({
+			branch: z.string(),
+			group: z.string(),
+			path: z.string(),
+			pattern: z.string(),
+			repositoryRoot: z.string(),
+		}),
+	),
 	invalidPatterns: z.array(
 		z.strictObject({
 			pattern: z.string(),
@@ -82,6 +91,12 @@ it('previews the destinations the Server creates', async () => {
 	const refused = cases.unresolvable.filter(({ pattern }) => !pattern.startsWith('~'));
 	for (const { branch, pattern, repositoryRoot } of refused) {
 		expect(worktreePathExample(pattern, repositoryRoot, branch)).toBeNull();
+	}
+});
+
+it('previews the folder that holds the worktrees of several repositories', async () => {
+	for (const { branch, group, path, pattern, repositoryRoot } of (await corpus()).groups) {
+		expect(worktreePathExample(pattern, repositoryRoot, branch, group)).toBe(path);
 	}
 });
 

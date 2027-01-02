@@ -159,12 +159,16 @@ export function worktreePathForDirectory(
 	return under(`${settingsFile.slice(0, end)}${join}${folder}`);
 }
 
-function substitute(parsed: readonly Part[], root: string, branch: string | null): string {
-	const windows = !root.startsWith('/');
+function substitute(
+	parsed: readonly Part[],
+	root: string,
+	branch: string | null,
+	groupName: string | undefined,
+): string {
 	let text = '';
 	for (const part of parsed) {
 		if (part.kind === 'text') text += part.text;
-		else if (part.kind === 'repo') text += repositoryName(root, windows);
+		else if (part.kind === 'repo') text += groupName ?? repositoryName(root, !root.startsWith('/'));
 		else text += branch === null ? BRANCH : worktreeFolderName(branch);
 	}
 	return text;
@@ -172,18 +176,23 @@ function substitute(parsed: readonly Part[], root: string, branch: string | null
 
 /**
  * Where a checkout of `branch` goes for the repository at `repositoryRoot`, as a form or settings
- * page shows it: a leading `~` stays as written, and a null branch keeps `{branch}`. Null where
+ * page shows it: a leading `~` stays as written, and a null branch keeps `{branch}`. With a
+ * `groupName` for `{repo}`, where the folder goes that holds a worktree of the branch of each of
+ * several repositories, the first of which is at `repositoryRoot`. Null where
  * {@link resolveWorktreePath} is.
  */
 export function worktreePathExample(
 	pattern: string,
 	repositoryRoot: string,
 	branch: string | null,
+	groupName?: string,
 ): string | null {
 	const parsed = parts(pattern);
 	if ('refusal' in parsed) return null;
-	if (worktreePathStartsAtHome(pattern)) return substitute(parsed.parts, repositoryRoot, branch);
-	return resolveWorktreePath(pattern, repositoryRoot, branch);
+	if (worktreePathStartsAtHome(pattern)) {
+		return substitute(parsed.parts, repositoryRoot, branch, groupName);
+	}
+	return resolveWorktreePath(pattern, repositoryRoot, branch, groupName);
 }
 
 /**
@@ -240,11 +249,12 @@ function resolveWorktreePath(
 	pattern: string,
 	repositoryRoot: string,
 	branch: string | null,
+	groupName: string | undefined,
 ): string | null {
 	const parsed = parts(pattern);
 	if ('refusal' in parsed) return null;
 	const windows = !repositoryRoot.startsWith('/');
-	const text = substitute(parsed.parts, repositoryRoot, branch);
+	const text = substitute(parsed.parts, repositoryRoot, branch, groupName);
 	if (worktreePathStartsAtHome(text)) return null;
 	let joined: string;
 	if (absolute(text, windows)) {

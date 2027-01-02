@@ -1,8 +1,7 @@
-/** A Workspace row's second line: a branch says Git answers where the Workspace stands. */
-interface WorktreeRowLine {
-	readonly kind: 'branch' | 'folder';
-	readonly text: string;
-}
+import type { WorkbenchWorkspaceLocationLine } from './workbench-workspace-location-line';
+
+/** A Workspace row's second line: all but a folder's say that Git answers where it stands. */
+type WorktreeRowLine = WorkbenchWorkspaceLocationLine;
 
 /** What the sidebar knows of Git where a Workspace stands. */
 export interface WorktreeRowsEvidence {
@@ -21,16 +20,16 @@ export function sameWorktreeRowLine(
 ): boolean {
 	return left === null || right === null
 		? left === right
-		: left.kind === right.kind && left.text === right.text;
+		: left.kind === right.kind && left.text === right.text && left.branch === right.branch;
 }
 
 /**
  * Worktree rows show only where Git is known, decided before the menu paints, so a Workspace outside
  * Git never shows them, not even while its first read runs. The last settled discovery decides while
  * the row still shows what it showed then: one that found Git shows the rows, and any failure hides
- * them. Otherwise only a branch on the row shows them; a folder alone says nothing about Git.
+ * them. Otherwise only a row that Git said something for shows them; a folder alone says nothing.
  */
 export function worktreeRowsShown({ line, settled }: WorktreeRowsEvidence): boolean {
 	if (settled !== null && sameWorktreeRowLine(settled.line, line)) return settled.git;
-	return line?.kind === 'branch';
+	return line !== null && line.kind !== 'folder';
 }

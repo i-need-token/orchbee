@@ -104,6 +104,14 @@ async function askGit(
 				branch: outcome.branch,
 				changes: outcome.changes ?? null,
 				divergence: outcome.divergence,
+				...(outcome.repositories === undefined
+					? {}
+					: {
+							repositories: outcome.repositories.map(({ branch, folder }) => ({
+								branch,
+								name: folder,
+							})),
+						}),
 			},
 			kind: 'observed',
 			revision: outcome.workbenchRevision,

@@ -54,7 +54,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': '名前の変更',
 	'workbench.workspaces.rename.title': 'ワークスペース名の変更',
 	'workbench.projects.menu.dissolve': 'グループ解除',
-	'workbench.projects.menu.new': '新しいプロジェクト',
 	'workbench.projects.menu.rename': '名前の変更',
 	'workbench.projects.rename.title': 'プロジェクト名の変更',
 	'workbench.names.required': '名前を入力してください。',
@@ -70,7 +69,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {ワークスペースを閉じますか?} =1 {ワークスペースを閉じますか?} other {#個のワークスペースを閉じますか?}}',
 	'workbench.sidebar.items.newWorkspace': '新しいワークスペース',
-	'workbench.projects.newFolder.title': '新しいフォルダー',
 	'workbench.projects.newFolder.description':
 		'選択した親フォルダーにフォルダーを作成し、プロジェクトとして開きます。',
 	'workbench.projects.newFolder.parent': '親フォルダー',
@@ -79,16 +77,12 @@ export const jaJPWorkbenchMessages = {
 		'新しい名前を1つ入力してください。パス、末尾のドットやスペースは使用できません。',
 	'workbench.projects.newFolder.creating': 'フォルダーを作成しています…',
 	'workbench.projects.newFolder.opening': 'プロジェクトを開いています…',
-	'workbench.projects.newFolder.retained':
-		'フォルダーは作成され、保持されています。プロジェクトが開いたかどうかは確認できませんでした。サイドバーにプロジェクトがない場合は、「フォルダーの選択」で既存のフォルダーを開いてください。',
 	'workbench.projects.newFolder.unknown':
 		'完了したかどうかわかりません。確認してから、もう一度お試しください。',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'この名前の項目は既に存在します。別の名前を入力してください。',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'255バイト以内の有効なフォルダー名を1つ使用してください。パス区切り文字や予約済みのデバイス名は使用できません。',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'選択した親フォルダーは使用できなくなりました。このダイアログを閉じて、もう一度「新しいフォルダー」を選択してください。',
 	'workbench.actions.categories.navigation': 'ナビゲーション',
 	'workbench.actions.categories.panels': 'パネル',
 	'workbench.actions.categories.projects': 'プロジェクト',
@@ -243,8 +237,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': 'プロジェクト一覧の末尾',
 	'workbench.projects.actions.collapse': 'プロジェクトを折りたたむ',
 	'workbench.projects.actions.create': 'プロジェクトの作成',
-	'workbench.projects.actions.createWorkspaceAtDirectory':
-		'新しいワークスペースのディレクトリを選択…',
 	'workbench.projects.actions.createWorkspace': '新しいワークスペース',
 	'workbench.projects.actions.expand': 'プロジェクトを展開',
 	'workbench.projects.actions.manage': 'プロジェクトの管理…',
@@ -253,7 +245,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.actions.options': 'プロジェクトのオプション',
 	'workbench.projects.actions.remove': 'グループ解除',
 	'workbench.projects.actions.reorder': 'プロジェクトの並べ替え',
-	'workbench.projects.actions.selectFolder': 'フォルダーの選択…',
 	'workbench.sidebar.actions.chooseScope': 'サイドバーに一覧表示するプロジェクトを選択',
 	'workbench.projects.actions.toggleExpansion': 'プロジェクトの展開の切り替え',
 	'workbench.projects.create.description':
@@ -264,7 +255,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'{machine}上のフォルダーです。{home, select, known {~はそのホーム フォルダーです。} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
-	'workbench.projects.create.title': 'プロジェクト フォルダーの選択',
 	'workbench.projects.folderAcquisition.failure.busy': '別のフォルダーの選択が既に進行中です。',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'デスクトップのフォルダー選択は使用できなくなりました。ウィンドウが再接続してから、もう一度お試しください。',
@@ -278,7 +268,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.title': 'フォルダーを追加できませんでした',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'選択したフォルダーを確認できませんでした。',
-	'workbench.projects.groups.folders': 'フォルダー内の新しいワークスペース',
 	'workbench.resource.actions.cancel': 'キャンセル',
 	'workbench.resource.actions.close': '閉じる',
 	'workbench.resource.actions.create': '作成',
@@ -584,12 +573,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': '未保存の変更あり',
 	'workbench.tabs.announcements.groupMembership':
 		'タブを{groupKind, select, named {グループ「{groupTitle}」} other {名前のないグループ}}{action, select, added {に追加しました} other {から除外しました}}、{contents}',
-	'workbench.worktrees.defaultLabel': 'ワークツリー{ordinal}',
-	'workbench.worktrees.new': '新しいワークツリー…',
-	'workbench.worktrees.form.title': '新しいワークツリー',
-	'workbench.worktrees.form.branch': 'ブランチ',
-	'workbench.worktrees.form.branchHelp':
-		'既存のブランチを入力するとチェックアウトします。空欄にすると名前が自動生成されます。',
 	'workbench.worktrees.form.branchInvalid': '有効なブランチ名を使用してください。',
 	'workbench.worktrees.form.base': 'ベース',
 	'workbench.worktrees.form.baseDefault': '既定のベースまたはHEAD',
@@ -610,18 +593,9 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.form.pathInvalid':
 		'新しいフォルダーの完全な絶対パスを入力してください（4096バイト以内）。',
 	'workbench.worktrees.form.tooLong': '1024バイト以内で入力してください。',
-	'workbench.worktrees.open': 'ワークツリーを開く',
-	'workbench.worktrees.menu': 'ワークツリー',
-	'workbench.worktrees.openExisting': '既存のワークツリーを開く',
-	'workbench.worktrees.search': 'ワークツリーを検索',
-	'workbench.worktrees.noMatch': '一致するワークツリーはありません',
 	'workbench.worktrees.remove': '閉じてワークツリーを削除…',
 	'workbench.worktrees.reading': 'リポジトリを読み取っています…',
-	'workbench.worktrees.noOtherCheckouts': 'ほかのチェックアウトはありません',
-	'workbench.worktrees.allOpen': 'ほかのワークツリーはすべて開いています',
 	'workbench.worktrees.notRepository': 'Gitリポジトリ内ではありません',
-	'workbench.worktrees.listingUnavailable': 'チェックアウトを一覧表示できません',
-	'workbench.worktrees.removeTitle': 'ワークツリーを削除しますか?',
 	'workbench.worktrees.removeDescription':
 		'Orchbeeは「{workspace}」{terminals, plural, =0 {} other {とその#個のターミナル}}を閉じてから、{path}のチェックアウトを削除します。{kept, select, true {ブランチ{branch}は保持されます。} other {}}',
 	'workbench.worktrees.removeConfirm': '削除',

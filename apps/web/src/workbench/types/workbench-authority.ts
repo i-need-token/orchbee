@@ -156,22 +156,24 @@ export type WorkbenchBusyTerminals = ReadonlyMap<string, 'running' | 'unknown'>;
 /** A Workspace with its first terminal. The authority names it and commits it as one change. */
 export type WorkbenchAuthorityCreation =
 	/**
-	 * What New Workspace asks for: the authority chooses the directory from this Client's current
-	 * location, and the Workspace joins the Project named, or none. A command that names no row
-	 * carries the focused Panel, whose terminal says where the person works; a Project row carries
-	 * none, so the focused Workspace's first terminal answers.
+	 * What New Workspace asks for: one in the folder where `workspaceId` stands, on its machine, or
+	 * for null where this Client works, and in the Project named, or in none. The focused Panel, where
+	 * it is that Workspace's, says where the person works in it; else its first terminal answers.
 	 */
 	| {
 			readonly focusedPanel: WorkbenchFocusedPanel | null;
 			readonly projectId: string | null;
-			readonly type: 'workspace-created-default';
+			readonly type: 'workspace-created-beside';
+			readonly workspaceId: string | null;
 	  }
 	| {
 			readonly type: 'workspace-created-at-path';
 			/** The machine whose folder `path` is, which the Workspace runs on; absent for this computer. */
 			readonly machine?: string | undefined;
+			/** Its name; absent for one the authority takes from the folder. */
+			readonly name?: string | undefined;
 			readonly path: string;
-			readonly projectId: string;
+			readonly projectId: string | null;
 	  }
 	| {
 			readonly type: 'workspace-created';

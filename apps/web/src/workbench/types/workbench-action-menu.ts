@@ -35,6 +35,8 @@ export interface WorkbenchActionMenuCommand {
 	/** Why it is unavailable, in a phrase that stands under the label and never cuts it short. */
 	readonly reason?: string | undefined;
 	readonly shortcut?: string | undefined;
+	/** The menu widens to show the whole label, as for one that says in words what the row makes. */
+	readonly whole?: boolean | undefined;
 }
 
 export interface WorkbenchActionMenuGroup {
@@ -63,6 +65,8 @@ interface WorkbenchActionMenuSubmenu {
 	readonly label: string;
 	/** Hears the submenu open and close, as a list that reads live facts only while open does. */
 	readonly onOpenChange?: ((open: boolean) => void) | undefined;
+	/** The menu widens to show the whole label, as it does for a command. */
+	readonly whole?: boolean | undefined;
 }
 
 /**
@@ -88,6 +92,8 @@ interface WorkbenchActionMenuNested {
 export interface WorkbenchActionMenuCatalog {
 	readonly emptyLabel: (query: string) => string;
 	readonly groups: (query: string) => readonly WorkbenchActionMenuGroup[];
+	/** Hears each query as it is typed, for a list that also looks further than its own rows. */
+	readonly onQueryChange?: ((query: string) => void) | undefined;
 	/** The search field's name. Absent, there is no field, as for a list short enough without one. */
 	readonly searchLabel?: string | undefined;
 }
@@ -112,6 +118,8 @@ export interface WorkbenchActionMenuSearchSubmenu extends WorkbenchActionMenuCat
 	readonly onOpenChange?: ((open: boolean) => void) | undefined;
 	readonly onSelect?: (() => void) | undefined;
 	readonly submenuLabel?: string | undefined;
+	/** Its rows hold names as long as a branch's, for which the submenu is a wide one. */
+	readonly wide?: boolean | undefined;
 }
 
 /**

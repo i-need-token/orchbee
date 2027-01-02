@@ -25,11 +25,13 @@ it.each<{ readonly kept: number; readonly outcome: WorkbenchWorktreeOutcome }>([
 	{ kept: 0, outcome: { cause: 'git-failed', kind: 'failed', resumable: null } },
 	{ kept: 0, outcome: { kind: 'unknown', operationId: 'operation' } },
 ])('keeps what the form asked for only after a worktree opened: $outcome.kind', async (given) => {
-	const defaults = { base: 'release', repository: '/srv/app' };
+	const defaults = [{ base: 'release', repository: '/srv/app' }];
 	const keepWorktreeDefaults = vi.fn<WorkbenchWorktreeDefaultsKeeper>();
 	const actionRuntime = new ActionRuntime({ confirm: () => true });
 	const scope = actionRuntime.createScope('workbench');
 	registerWorkbenchWorktreeActions({
+		beginWorkspaceActivation: () => () => undefined,
+		goToWorkspace: () => undefined,
 		keepWorktreeDefaults,
 		projectWorkspaceRuntime: createSnapshotRuntime(
 			workbenchSnapshot(
@@ -42,15 +44,35 @@ it.each<{ readonly kept: number; readonly outcome: WorkbenchWorktreeOutcome }>([
 				[snapshotContext(1, [snapshotTab(1)])],
 			),
 		),
-		requestWorktreeForm: () => Promise.resolve({ base: 'release', branch: 'x', defaults }),
+		requestWorktreeForm: () =>
+			Promise.resolve({
+				defaults,
+				draft: {
+					added: [],
+					bases: new Map([['/srv/app/.git', 'release']]),
+					keepsDefaults: true,
+					name: 'x',
+					path: '',
+					ticks: new Map(),
+				},
+				opening: {
+					branch: 'x',
+					kind: 'create',
+					repositories: [{ base: 'release', directory: '/srv/app', root: '/srv/app' }],
+					together: false,
+				},
+			}),
 		requestWorktreeRemoval: unused,
 		scope,
 		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(actionRuntime),
-		worktreeLabel: String,
 		worktrees: {
-			discover: unused,
-			locate: () => Promise.resolve('/srv/app'),
+			branches: unused,
+			discover: () =>
+				Promise.resolve({ kind: 'failed', reason: 'unavailable', stoppedRemoval: null }),
+			known: () => null,
+			leftBy: () => unused,
 			removalFacts: unused,
+			repositoriesIn: unused,
 			run: () => Promise.resolve(given.outcome),
 		},
 	});

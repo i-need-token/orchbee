@@ -55,7 +55,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Umbenennen',
 	'workbench.workspaces.rename.title': 'Arbeitsbereich umbenennen',
 	'workbench.projects.menu.dissolve': 'Gruppierung aufheben',
-	'workbench.projects.menu.new': 'Neues Projekt',
 	'workbench.projects.menu.rename': 'Umbenennen',
 	'workbench.projects.rename.title': 'Projekt umbenennen',
 	'workbench.names.required': 'Geben Sie einen Namen ein.',
@@ -71,7 +70,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Arbeitsbereiche schließen?} =1 {Arbeitsbereich schließen?} other {# Arbeitsbereiche schließen?}}',
 	'workbench.sidebar.items.newWorkspace': 'Neuer Arbeitsbereich',
-	'workbench.projects.newFolder.title': 'Neuer Ordner',
 	'workbench.projects.newFolder.description':
 		'Erstellt einen Ordner im ausgewählten übergeordneten Ordner und öffnet ihn als Projekt.',
 	'workbench.projects.newFolder.parent': 'Übergeordneter Ordner',
@@ -80,16 +78,12 @@ export const deDEWorkbenchMessages = {
 		'Geben Sie einen einzelnen neuen Namen ein, ohne Pfad und ohne Punkte oder Leerzeichen am Ende.',
 	'workbench.projects.newFolder.creating': 'Ordner wird erstellt…',
 	'workbench.projects.newFolder.opening': 'Projekt wird geöffnet…',
-	'workbench.projects.newFolder.retained':
-		'Der Ordner wurde erstellt und bleibt erhalten. Das Öffnen des Projekts wurde nicht bestätigt. Wenn das Projekt nicht in der Seitenleiste erscheint, öffnen Sie den vorhandenen Ordner über „Ordner auswählen“.',
 	'workbench.projects.newFolder.unknown':
 		'Nicht sicher, ob der Vorgang abgeschlossen wurde. Prüfen Sie es und versuchen Sie es dann erneut.',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'Ein Element mit diesem Namen ist bereits vorhanden. Geben Sie einen anderen Namen ein.',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'Verwenden Sie einen gültigen einzelnen Ordnernamen mit höchstens 255 Byte, ohne Pfadtrennzeichen und ohne reservierte Gerätenamen.',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'Der ausgewählte übergeordnete Ordner ist nicht mehr verfügbar. Schließen Sie diesen Dialog und wählen Sie erneut „Neuer Ordner“.',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panels',
 	'workbench.actions.categories.projects': 'Projekte',
@@ -247,8 +241,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': 'Ende der Projekte',
 	'workbench.projects.actions.collapse': 'Projekt reduzieren',
 	'workbench.projects.actions.create': 'Projekt erstellen',
-	'workbench.projects.actions.createWorkspaceAtDirectory':
-		'Verzeichnis für neuen Arbeitsbereich auswählen…',
 	'workbench.projects.actions.createWorkspace': 'Neuer Arbeitsbereich',
 	'workbench.projects.actions.expand': 'Projekt erweitern',
 	'workbench.projects.actions.manage': 'Projekt verwalten…',
@@ -257,7 +249,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.actions.options': 'Projektoptionen',
 	'workbench.projects.actions.remove': 'Gruppierung aufheben',
 	'workbench.projects.actions.reorder': 'Projekt neu anordnen',
-	'workbench.projects.actions.selectFolder': 'Ordner auswählen…',
 	'workbench.sidebar.actions.chooseScope': 'Projekt für die Seitenleiste wählen',
 	'workbench.projects.actions.toggleExpansion': 'Projekt erweitern/reduzieren',
 	'workbench.projects.create.description':
@@ -268,7 +259,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'Ein Ordner auf {machine}.{home, select, known { ~ ist dort der Benutzerordner.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
-	'workbench.projects.create.title': 'Projektordner auswählen',
 	'workbench.projects.folderAcquisition.failure.busy':
 		'Es wird bereits ein anderer Ordner ausgewählt.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
@@ -284,7 +274,6 @@ export const deDEWorkbenchMessages = {
 		'Der Ordner konnte nicht hinzugefügt werden',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'Der ausgewählte Ordner konnte nicht geprüft werden.',
-	'workbench.projects.groups.folders': 'Neuer Arbeitsbereich in Ordner',
 	'workbench.resource.actions.cancel': 'Abbrechen',
 	'workbench.resource.actions.close': 'Schließen',
 	'workbench.resource.actions.create': 'Erstellen',
@@ -606,12 +595,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'nicht gespeicherte Änderungen',
 	'workbench.tabs.announcements.groupMembership':
 		'Tab {action, select, added {zu} other {aus}} {groupKind, select, named {Gruppe {groupTitle}} other {unbenannter Gruppe}} {action, select, added {hinzugefügt} other {entfernt}}, {contents}',
-	'workbench.worktrees.defaultLabel': 'Worktree {ordinal}',
-	'workbench.worktrees.new': 'Neuer Worktree…',
-	'workbench.worktrees.form.title': 'Neuer Worktree',
-	'workbench.worktrees.form.branch': 'Branch',
-	'workbench.worktrees.form.branchHelp':
-		'Geben Sie einen vorhandenen Branch ein, um ihn auszuchecken, oder lassen Sie das Feld leer für einen generierten Namen.',
 	'workbench.worktrees.form.branchInvalid': 'Verwenden Sie einen gültigen Branchnamen.',
 	'workbench.worktrees.form.base': 'Basis',
 	'workbench.worktrees.form.baseDefault': 'Standardbasis oder HEAD',
@@ -632,18 +615,9 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.form.pathInvalid':
 		'Geben Sie den vollständigen absoluten Pfad zum neuen Ordner ein (höchstens 4096 Byte).',
 	'workbench.worktrees.form.tooLong': 'Verwenden Sie höchstens 1024 Byte.',
-	'workbench.worktrees.open': 'Worktree öffnen',
-	'workbench.worktrees.menu': 'Worktrees',
-	'workbench.worktrees.openExisting': 'Vorhandenen Worktree öffnen',
-	'workbench.worktrees.search': 'Worktrees durchsuchen',
-	'workbench.worktrees.noMatch': 'Keine passenden Worktrees',
 	'workbench.worktrees.remove': 'Worktree schließen und entfernen…',
 	'workbench.worktrees.reading': 'Repository wird gelesen…',
-	'workbench.worktrees.noOtherCheckouts': 'Keine anderen Checkouts',
-	'workbench.worktrees.allOpen': 'Alle anderen Worktrees sind geöffnet',
 	'workbench.worktrees.notRepository': 'Nicht in einem Git-Repository',
-	'workbench.worktrees.listingUnavailable': 'Checkouts nicht verfügbar',
-	'workbench.worktrees.removeTitle': 'Worktree entfernen?',
 	'workbench.worktrees.removeDescription':
 		'Orchbee schließt „{workspace}“{terminals, plural, =0 {} one { und sein Terminal} other { und seine # Terminals}} und löscht dann den Checkout unter {path}.{kept, select, true { Der Branch {branch} bleibt erhalten.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Entfernen',

@@ -55,7 +55,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Renomear',
 	'workbench.workspaces.rename.title': 'Renomear espaço de trabalho',
 	'workbench.projects.menu.dissolve': 'Desagrupar',
-	'workbench.projects.menu.new': 'Novo projeto',
 	'workbench.projects.menu.rename': 'Renomear',
 	'workbench.projects.rename.title': 'Renomear projeto',
 	'workbench.names.required': 'Digite um nome.',
@@ -71,7 +70,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fechar espaços de trabalho?} =1 {Fechar espaço de trabalho?} other {Fechar # espaços de trabalho?}}',
 	'workbench.sidebar.items.newWorkspace': 'Novo espaço de trabalho',
-	'workbench.projects.newFolder.title': 'Nova pasta',
 	'workbench.projects.newFolder.description':
 		'Crie uma pasta dentro da pasta pai selecionada e abra-a como um projeto.',
 	'workbench.projects.newFolder.parent': 'Pasta pai',
@@ -80,16 +78,12 @@ export const ptBRWorkbenchMessages = {
 		'Digite um único nome novo, sem caminho e sem pontos ou espaços no final.',
 	'workbench.projects.newFolder.creating': 'Criando pasta…',
 	'workbench.projects.newFolder.opening': 'Abrindo projeto…',
-	'workbench.projects.newFolder.retained':
-		'A pasta foi criada e mantida. A abertura do projeto não foi confirmada. Se o projeto não aparecer na barra lateral, use Selecionar pasta para abrir a pasta existente.',
 	'workbench.projects.newFolder.unknown':
 		'Não foi possível confirmar se terminou. Verifique e tente novamente.',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'Já existe um item com este nome. Digite outro nome.',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'Use um nome de pasta único e válido, com no máximo 255 bytes, sem separadores de caminho nem nomes de dispositivo reservados.',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'A pasta pai selecionada não está mais disponível. Feche esta caixa de diálogo e escolha Nova pasta novamente.',
 	'workbench.actions.categories.navigation': 'Navegação',
 	'workbench.actions.categories.panels': 'Painéis',
 	'workbench.actions.categories.projects': 'Projetos',
@@ -246,8 +240,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': 'Fim dos projetos',
 	'workbench.projects.actions.collapse': 'Recolher projeto',
 	'workbench.projects.actions.create': 'Criar projeto',
-	'workbench.projects.actions.createWorkspaceAtDirectory':
-		'Escolher diretório para o novo espaço de trabalho…',
 	'workbench.projects.actions.createWorkspace': 'Novo espaço de trabalho',
 	'workbench.projects.actions.expand': 'Expandir projeto',
 	'workbench.projects.actions.manage': 'Gerenciar projeto…',
@@ -256,7 +248,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.projects.actions.options': 'Opções do projeto',
 	'workbench.projects.actions.remove': 'Desagrupar',
 	'workbench.projects.actions.reorder': 'Reordenar projeto',
-	'workbench.projects.actions.selectFolder': 'Selecionar pasta…',
 	'workbench.sidebar.actions.chooseScope': 'Escolher o projeto listado na barra lateral',
 	'workbench.projects.actions.toggleExpansion': 'Alternar expansão do projeto',
 	'workbench.projects.create.description':
@@ -267,7 +258,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'Uma pasta em {machine}.{home, select, known { ~ é a pasta pessoal dela.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/caminho/para/projeto',
-	'workbench.projects.create.title': 'Selecionar pasta do projeto',
 	'workbench.projects.folderAcquisition.failure.busy': 'Já há outra seleção de pasta em andamento.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'A seleção de pasta da área de trabalho não está mais disponível. Tente novamente depois que a janela se reconectar.',
@@ -281,7 +271,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.title': 'Não foi possível adicionar a pasta',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'Não foi possível verificar a pasta selecionada.',
-	'workbench.projects.groups.folders': 'Novo espaço de trabalho na pasta',
 	'workbench.resource.actions.cancel': 'Cancelar',
 	'workbench.resource.actions.close': 'Fechar',
 	'workbench.resource.actions.create': 'Criar',
@@ -597,12 +586,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'alterações não salvas',
 	'workbench.tabs.announcements.groupMembership':
 		'Aba {action, select, added {adicionada ao} other {removida do}} {groupKind, select, named {grupo {groupTitle}} other {grupo sem nome}}, {contents}',
-	'workbench.worktrees.defaultLabel': 'Árvore de trabalho {ordinal}',
-	'workbench.worktrees.new': 'Nova árvore de trabalho…',
-	'workbench.worktrees.form.title': 'Nova árvore de trabalho',
-	'workbench.worktrees.form.branch': 'Branch',
-	'workbench.worktrees.form.branchHelp':
-		'Digite um branch existente para fazer checkout dele ou deixe em branco para gerar um nome.',
 	'workbench.worktrees.form.branchInvalid': 'Use um nome de branch válido.',
 	'workbench.worktrees.form.base': 'Base',
 	'workbench.worktrees.form.baseDefault': 'Base padrão ou HEAD',
@@ -622,18 +605,9 @@ export const ptBRWorkbenchMessages = {
 	'workbench.worktrees.form.pathInvalid':
 		'Digite o caminho absoluto completo da nova pasta (até 4096 bytes).',
 	'workbench.worktrees.form.tooLong': 'Use no máximo 1024 bytes.',
-	'workbench.worktrees.open': 'Abrir árvore de trabalho',
-	'workbench.worktrees.menu': 'Árvores de trabalho',
-	'workbench.worktrees.openExisting': 'Abrir árvore de trabalho existente',
-	'workbench.worktrees.search': 'Pesquisar árvores de trabalho',
-	'workbench.worktrees.noMatch': 'Nenhuma árvore de trabalho correspondente',
 	'workbench.worktrees.remove': 'Fechar e remover árvore de trabalho…',
 	'workbench.worktrees.reading': 'Lendo o repositório…',
-	'workbench.worktrees.noOtherCheckouts': 'Nenhum outro checkout',
-	'workbench.worktrees.allOpen': 'Todas as outras árvores de trabalho estão abertas',
 	'workbench.worktrees.notRepository': 'Não está em um repositório Git',
-	'workbench.worktrees.listingUnavailable': 'Checkouts indisponíveis',
-	'workbench.worktrees.removeTitle': 'Remover árvore de trabalho?',
 	'workbench.worktrees.removeDescription':
 		'O Orchbee fecha “{workspace}”{terminals, plural, =0 {} one { e o terminal dele} other { e os # terminais dele}} e depois exclui o checkout em {path}.{kept, select, true { O branch {branch} é mantido.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Remover',

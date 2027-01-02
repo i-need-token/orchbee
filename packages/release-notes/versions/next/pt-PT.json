@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Árvores de trabalho configuradas por repositório",
-		"text": "Ao criar uma árvore de trabalho, a base ou a localização introduzida pode passar a ser a predefinição do repositório. Em Definições > Árvores de trabalho, também pode dar-lhe comandos de preparação."
+		"text": "Ao criar uma árvore de trabalho, a base ou a localização introduzida pode passar a ser a predefinição do repositório. Em Definições > Árvores de trabalho, também pode dar-lhe comandos de preparação. Quando o Git recusa criar uma árvore de trabalho, o Orchbee diz porquê. A interface de terminal agora também cria uma quando o painel à frente mostra um terminal terminado, um ficheiro ou uma página Web."
 	},
 	"session-name": {
 		"title": "Um só nome para uma nova sessão",
@@ -143,9 +143,6 @@
 	},
 	"installed-agents": {
 		"text": "Um agente que instale com o Orchbee em execução aparece em todos os menus que iniciam agentes."
-	},
-	"worktree-reasons": {
-		"text": "Quando o Git recusa criar uma árvore de trabalho, o Orchbee diz porquê. A interface de terminal agora também cria uma quando o painel à frente mostra um terminal terminado, um ficheiro ou uma página Web."
 	},
 	"agy-error": {
 		"text": "Quando o Antigravity CLI falha antes de consultar o seu modelo, a conversa mostra o erro e permite enviar a mensagem novamente. Antes, ficava a pensar sem parar."

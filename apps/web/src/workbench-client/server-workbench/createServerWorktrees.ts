@@ -1,11 +1,16 @@
+import { deriveProjectNameFromPath } from '../../project-workspace';
 import type {
+	WorkbenchLeftWorktrees,
 	WorkbenchPanelTerminal,
+	WorkbenchRepository,
+	WorkbenchRepositorySurvey,
 	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
 	WorkbenchWorktreeFinding,
 	WorkbenchWorktreeInUse,
+	WorkbenchWorktreeMember,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktreeRemoval,
 	WorkbenchWorktreeRemovalFacts,
@@ -21,11 +26,18 @@ import {
 	type WorkbenchResponse,
 	type WorkbenchSnapshot,
 	workspaceTerminalContexts,
+	workspaceWorktrees,
 } from '@orchbee/workbench-client-protocol';
 
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
+import {
+	readServerRepositories,
+	repositoriesFrom,
+	type ServerRepositoriesScope,
+} from './server-repositories';
 import type { ServerWorkbenchAnswer, ServerWorkbenchSession } from './ServerWorkbenchSession';
+import { shownPanelTerminalIsElsewhere } from './shown-panel-terminal';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
 import { worktreeDestination } from './worktreeDestination';
 
@@ -43,22 +55,15 @@ type WorktreeFoundListing = Extract<
 	Extract<WorkbenchResponse, { readonly kind: 'workbench.worktree.query.result' }>['outcome'],
 	{ readonly kind: 'found' }
 >;
-type WorktreeOperationFailure = Extract<
-	Extract<WorktreeOperationOutcome, { readonly kind: 'available' }>['status'],
-	{ readonly kind: 'failed' }
->['reason'];
-
-/** What a discovery reported, with the source it read and the repository it found. */
-interface DiscoveryFacts {
-	readonly discovery: WorkbenchWorktreeDiscovery;
-	readonly repositoryRoot: string;
-	readonly source: WorktreeSource;
-	/** The checkout that holds the source, which the discovery does not offer. */
-	readonly sourceCheckout: string;
-}
+type WorktreeOperationStatus = Extract<
+	WorktreeOperationOutcome,
+	{ readonly kind: 'available' }
+>['status'];
+type WorktreeFailedStatus = Extract<WorktreeOperationStatus, { readonly kind: 'failed' }>;
+type WorktreeOperationFailure = WorktreeFailedStatus['reason'];
 
 type DiscoveryReading =
-	| { readonly kind: 'discovered'; readonly facts: DiscoveryFacts }
+	| { readonly kind: 'discovered'; readonly discovery: WorkbenchWorktreeDiscovery }
 	| {
 			readonly kind: 'failed';
 			readonly reason: Extract<
@@ -67,13 +72,28 @@ type DiscoveryReading =
 			>['reason'];
 	  };
 
+type CreateCommand = Extract<WorkbenchWorktreeCommand, { readonly kind: 'create' }>;
+type OpenCommand = Extract<WorkbenchWorktreeCommand, { readonly kind: 'open' }>;
+type RemoveCommand = Extract<WorkbenchWorktreeCommand, { readonly kind: 'remove' }>;
+type DeleteCommand = Extract<WorkbenchWorktreeCommand, { readonly kind: 'delete' }>;
+
 /** Told what a command finds out while it runs. */
 type OnFinding = ((finding: WorkbenchWorktreeFinding) => void) | undefined;
 
 /** What a settled operation must report to be the one this Client asked for. */
 type Expectation =
 	| { readonly kind: 'opened'; readonly path: string | null }
-	| { readonly kind: 'removed'; readonly path: string; readonly workspaceId: string };
+	| {
+			/**
+			 * The branches it was asked to delete, each with the worktree that has it checked out; null for
+			 * the one at `path`.
+			 */
+			readonly branches: readonly { readonly branch: string; readonly path: string | null }[];
+			readonly kind: 'removed';
+			readonly path: string;
+			/** Null where no Workspace had it. */
+			readonly workspaceId: string | null;
+	  };
 
 interface FollowedOperation {
 	readonly attempt: number;
@@ -88,7 +108,10 @@ interface StoppedOperation {
 	readonly workspaceId: string;
 }
 
-/** The native Clients' discovery deadline, which covers the directory sample and Git's listing. */
+/** The worktrees of one Workspace, as what may be done with them names them. */
+type OwnWorktrees = Omit<WorkbenchWorktreeRemoval, 'terminalCount'>;
+
+/** The native Clients' discovery deadline, which covers the directory sample and Git's answers. */
 const DISCOVERY_MILLISECONDS = 10_000;
 /** Longer than the Server's own budget for the read, so its answer names why it gave up. */
 const REMOVAL_FACTS_MILLISECONDS = 8_000;
@@ -101,7 +124,7 @@ const START_MILLISECONDS = 20_000;
  */
 const OPERATION_MILLISECONDS = 120_000;
 const FIRST_READ_MILLISECONDS = 250;
-const LAST_READ_MILLISECONDS = 2_000;
+const LAST_READ_MILLISECONDS = 500;
 const MAXIMUM_OPERATION_ATTEMPTS = 64;
 /** Stopped removals kept for Resume; one person rarely leaves more than one behind. */
 const MAXIMUM_STOPPED_REMOVALS = 16;
@@ -179,36 +202,98 @@ function workspaceSource(
 	return directory === null && observed === null ? null : { kind: 'workspace', workspaceId };
 }
 
-/**
- * The Workspace's own directory when Git lists it as a linked, non-bare checkout associated with this
- * Workspace on the Worker that read the listing; the TUI offers removal under the same proof.
- */
-function removalTarget(
-	snapshot: WorkbenchSnapshot,
-	workspaceId: string,
-	listing: WorktreeFoundListing,
-): WorkbenchWorktreeRemoval | null {
-	const directory = primaryDirectory(snapshot, workspaceId);
-	if (directory === null || directory.workerId !== listing.workerId) return null;
-	const entry = listing.entries.find(
-		(candidate) =>
-			candidate.linked &&
-			!candidate.checkout.bare &&
-			sameDirectorySpelling(directory.path, candidate.checkout.worktreePath) &&
-			candidate.workspaces.some((workspace) => workspace.workspaceId === workspaceId),
-	);
-	if (entry === undefined) return null;
+/** The folder right above a repository's main checkout; null where it lies in none. */
+function folderAbove(path: string): string | null {
+	const text = path.replace(/[\\/]+$/u, '');
+	const cut = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'));
+	return cut <= 0 ? null : text.slice(0, cut);
+}
+
+function terminalCount(snapshot: WorkbenchSnapshot, workspaceId: string): number {
 	const workspace = snapshot.navigation.workspaces.find(
 		(candidate) => candidate.workspaceId === workspaceId,
 	);
 	const areas = new Set(workspace === undefined ? [] : workspaceTerminalContexts(workspace));
+	return snapshot.terminalContexts
+		.filter(({ terminalContextId }) => areas.has(terminalContextId))
+		.flatMap(({ tabs }) => tabs)
+		.reduce((count, tab) => count + boundTerminals(tab.root), 0);
+}
+
+/**
+ * What is at `path` where Git lists it as a linked checkout that belongs to `workspaceId`, or for
+ * null to no Workspace, or as the folder that holds such checkouts of several repositories.
+ */
+function ownWorktrees(
+	path: string,
+	workspaceId: string | null,
+	{ repositories, together }: WorkbenchRepositorySurvey,
+): OwnWorktrees | null {
+	const worktrees = workspaceWorktrees(repositories, path);
+	// A Session that knows one worktree at a time removes none from a folder that holds them.
+	if (worktrees === null || (worktrees.together && !together)) return null;
+	const members: WorkbenchWorktreeMember[] = [];
+	for (const [repository, checkout] of worktrees.members) {
+		const found = repositories[repository];
+		const worktree = found?.checkouts[checkout];
+		if (found === undefined || worktree === undefined) return null;
+		const { workspaces } = worktree;
+		if (
+			workspaceId === null
+				? workspaces.length > 0
+				: !workspaces.some((workspace) => workspace.workspaceId === workspaceId)
+		) {
+			return null;
+		}
+		members.push({ branch: worktree.branch, name: found.name, path: worktree.path });
+	}
+	return { branch: worktrees.branch, ...(worktrees.together ? { members } : {}), path };
+}
+
+/** What closing the Workspace may remove; the TUI offers removal under the same proof. */
+function removalTarget(
+	snapshot: WorkbenchSnapshot,
+	workspaceId: string,
+	survey: WorkbenchRepositorySurvey,
+): WorkbenchWorktreeRemoval | null {
+	const path = primaryDirectory(snapshot, workspaceId)?.path;
+	const own = path === undefined ? null : ownWorktrees(path, workspaceId, survey);
+	return own === null ? null : { ...own, terminalCount: terminalCount(snapshot, workspaceId) };
+}
+
+/** Whether a removal names the worktrees that are in the Workspace's folder now, each once. */
+function namesMembers(
+	named: readonly { readonly path: string }[] | undefined,
+	members: readonly WorkbenchWorktreeMember[] | undefined,
+): boolean {
+	if (named === undefined || members === undefined) return named === members;
+	return (
+		named.length === members.length &&
+		members.every((member) => named.some(({ path }) => sameDirectorySpelling(path, member.path)))
+	);
+}
+
+/** The one repository that an earlier Session lists, in the form of several. */
+function listedRepository(listing: WorktreeFoundListing): WorkbenchRepository {
+	const { checkoutPath, commonDirectory, repositoryRoot } = listing.source;
 	return {
-		branch: shortBranch(entry.checkout.branch),
-		path: directory.path,
-		terminalCount: snapshot.terminalContexts
-			.filter(({ terminalContextId }) => areas.has(terminalContextId))
-			.flatMap(({ tabs }) => tabs)
-			.reduce((count, tab) => count + boundTerminals(tab.root), 0),
+		base: null,
+		branches: [],
+		checkouts: listing.entries
+			.filter(({ checkout }) => !checkout.bare)
+			.map(({ checkout, linked, workspaces }) => ({
+				branch: shortBranch(checkout.branch),
+				linked,
+				missing: checkout.prunable,
+				path: checkout.worktreePath,
+				workspaces: workspaces.map(({ workspaceId }) => ({ workspaceId })),
+			})),
+		commonDirectory,
+		directory: checkoutPath,
+		moreBranches: false,
+		name: deriveProjectNameFromPath(repositoryRoot),
+		root: repositoryRoot,
+		stoodIn: true,
 	};
 }
 
@@ -232,8 +317,10 @@ function failureCause(reason: WorktreeOperationFailure): WorkbenchWorktreeFailur
 	switch (reason.kind) {
 		case 'launch-request-too-large':
 			return reason.kind;
+		case 'branch-checked-out':
 		case 'checkout-in-use':
 		case 'close-incomplete':
+		case 'folder-taken':
 		case 'session-stopping':
 		case 'source-changed':
 		case 'unsupported':
@@ -269,11 +356,30 @@ function whyGitRefused(reason: WorktreeOperationFailure): { readonly gitReason?:
 	return { gitReason: gitReason.replaceAll(/\p{Cc}/gu, ' ').slice(0, MAXIMUM_GIT_REASON_LENGTH) };
 }
 
+/** The place a failure is about, and the repository it stopped at where it has several. */
+function whereItStopped({ progress, reason }: WorktreeFailedStatus): {
+	readonly path?: string;
+	readonly repository?: string;
+} {
+	return {
+		...(reason.kind === 'branch-checked-out' || reason.kind === 'folder-taken'
+			? { path: reason.path }
+			: {}),
+		...(progress.repository === undefined ? {} : { repository: progress.repository }),
+	};
+}
+
 function failed(cause: WorkbenchWorktreeFailureCause): WorkbenchWorktreeOutcome {
 	return { kind: 'failed', cause, resumable: null };
 }
 
 interface ServerWorktreesOptions {
+	/**
+	 * The Session's handshake answer lists `worktree-sets`, so it finds every repository in reach with
+	 * its branches, and makes, opens and removes the worktrees of several at once. Elsewhere this
+	 * window lists the checkouts of the one repository that a source stands in.
+	 */
+	readonly findsRepositories?: boolean;
 	/**
 	 * The Session's handshake answer lists `worktrees-path`, so the Server places a create without a
 	 * path by its `worktrees.path` rule; any other Session's configuration may name a folder this
@@ -293,10 +399,14 @@ interface ServerWorktreesOptions {
  */
 export function createServerWorktrees(
 	session: WorktreeSession,
-	{ placesByRule = false, readsRemovalFacts = false }: ServerWorktreesOptions = {},
+	{
+		findsRepositories = false,
+		placesByRule = false,
+		readsRemovalFacts = false,
+	}: ServerWorktreesOptions = {},
 ): WorkbenchWorktrees {
 	/** The latest discovery of each source, which its commands act on. */
-	const discoveries = new Map<string, DiscoveryFacts>();
+	const discoveries = new Map<string, WorkbenchWorktreeDiscovery>();
 	const readings = new Map<string, number>();
 	/** Oldest first, so the newest of a Workspace is the last one listed. */
 	const stoppedRemovals = new Map<string, StoppedOperation>();
@@ -359,13 +469,22 @@ export function createServerWorktrees(
 						sameDirectorySpelling(expectation.path, status.checkout.path))
 					? { kind: 'opened', workspaceId: status.workspaceId }
 					: failed('source-changed');
+			case 'deleted':
 			case 'removed':
 				return expectation.kind === 'removed' &&
 					sameDirectorySpelling(expectation.path, status.path) &&
-					expectation.workspaceId === status.workspaceId
+					expectation.workspaceId === (status.kind === 'removed' ? status.workspaceId : null)
 					? {
+							branches: expectation.branches.flatMap(({ branch, path }) => {
+								const deletion =
+									path === null
+										? status.branch
+										: status.members?.find((member) => sameDirectorySpelling(member.path, path))
+												?.branch;
+								return deletion === undefined ? [] : [{ branch, outcome: deletion.kind }];
+							}),
+							folderKept: status.folderKept === true,
 							kind: 'removed',
-							...(status.branch === undefined ? {} : { branch: status.branch.kind }),
 						}
 					: failed('source-changed');
 			case 'failed': {
@@ -384,9 +503,12 @@ export function createServerWorktrees(
 					cause: failureCause(reason),
 					...whatIsInUse(reason),
 					...whyGitRefused(reason),
+					...whereItStopped(status),
 				} as const;
 				if (
 					expectation.kind !== 'removed' ||
+					// What no Workspace has is asked about again rather than resumed.
+					expectation.workspaceId === null ||
 					!status.resumable ||
 					outcome.attempt >= MAXIMUM_OPERATION_ATTEMPTS ||
 					(status.progress.restoration?.unknown ?? 0) !== 0 ||
@@ -426,7 +548,7 @@ export function createServerWorktrees(
 		if (started.kind === 'not-submitted') return failed('not-submitted');
 		let lost = performance.now() + OPERATION_MILLISECONDS;
 		let answer: ServerWorkbenchAnswer = started;
-		let counted = false;
+		let told = false;
 		let decisive = true;
 		let wait = FIRST_READ_MILLISECONDS;
 		for (;;) {
@@ -444,9 +566,10 @@ export function createServerWorktrees(
 					outcome.status.kind === 'pending'
 				) {
 					lost = performance.now() + OPERATION_MILLISECONDS;
-					const files = outcome.status.progress.files ?? null;
-					if (files !== null || counted) onFinding?.({ files });
-					counted = files !== null;
+					const { files = null, repository = null } = outcome.status.progress;
+					const tells = files !== null || repository !== null;
+					if (tells || told) onFinding?.({ files, repository });
+					told = tells;
 				}
 			}
 			// Asked again before it counts as lost, however long the computer slept meanwhile.
@@ -497,157 +620,300 @@ export function createServerWorktrees(
 		return { root: answer.response.outcome.snapshot.worktreesDirectory ?? null };
 	}
 
-	async function run(
-		command: WorkbenchWorktreeCommand,
-		onFinding?: OnFinding,
+	async function resume(
+		stoppedId: string,
+		onFinding: OnFinding,
 	): Promise<WorkbenchWorktreeOutcome> {
-		if (command.kind === 'resume') {
-			const stopped = stoppedRemovals.get(command.operationId);
-			if (stopped === undefined) return failed('source-changed');
-			const { operation } = stopped;
-			const outcome = await start(
-				{ kind: 'resume', operationId: operation.operationId, expectedAttempt: operation.attempt },
-				{ ...operation, attempt: operation.attempt + 1 },
-				onFinding,
-			);
-			// A Resume that never left keeps the removal resumable; any other end replaced or retired it.
-			if (
-				!(outcome.kind === 'failed' && outcome.cause === 'not-submitted') &&
-				(outcome.kind !== 'failed' || outcome.resumable === null)
-			) {
-				stoppedRemovals.delete(command.operationId);
-			}
-			return outcome;
-		}
-		let facts: DiscoveryFacts | undefined;
-		const folder = command.directory;
-		const panel = command.kind === 'remove' ? undefined : command.panel;
+		const stopped = stoppedRemovals.get(stoppedId);
+		if (stopped === undefined) return failed('source-changed');
+		const { operation } = stopped;
+		const outcome = await start(
+			{ kind: 'resume', operationId: operation.operationId, expectedAttempt: operation.attempt },
+			{ ...operation, attempt: operation.attempt + 1 },
+			onFinding,
+		);
+		// A Resume that never left keeps the removal resumable; any other end replaced or retired it.
 		if (
-			(command.kind === 'create' && panel !== undefined) ||
-			(command.kind !== 'remove' && folder !== undefined)
+			!(outcome.kind === 'failed' && outcome.cause === 'not-submitted') &&
+			(outcome.kind !== 'failed' || outcome.resumable === null)
 		) {
-			// The person was shown nothing, so the command reads Git where its source stands first.
-			const reading = await discoverSource(command.workspaceId, panel, folder);
+			stoppedRemovals.delete(stoppedId);
+		}
+		return outcome;
+	}
+
+	/** What a creation and an opening from `repository` of a discovery's both say. */
+	function launchFrom(workspaceId: string, repository: { readonly directory: string }) {
+		return {
+			source: { kind: 'workspace-directory', path: repository.directory, workspaceId },
+			geometry: DEFAULT_TERMINAL_GEOMETRY,
+			trustRepository: false,
+		} as const;
+	}
+
+	async function create(
+		{ agentStart, branch, repositories, together, workspaceId, ...command }: CreateCommand,
+		onFinding: OnFinding,
+	): Promise<WorkbenchWorktreeOutcome> {
+		const [first, ...others] = repositories;
+		if (first === undefined) return failed('source-changed');
+		// Only a Session that finds several repositories knows how to make worktrees in them at once.
+		if (together ? !findsRepositories : others.length > 0) return failed('unsupported');
+		const operationId = createWorkbenchRequestId();
+		onFinding?.({
+			projectFolder: together ? (folderAbove(first.root) ?? first.root) : first.root,
+		});
+		// Without an exact path the Server places the checkout by the Session's `worktrees.path`, or an
+		// earlier Server's configured folder takes it, just as CLI --path wins over it.
+		let { path } = command;
+		if (path === undefined && !placesByRule) {
+			const configured = await worktreesDirectory();
+			if (configured === null) return failed('configuration-unavailable');
+			if (configured.root !== null) {
+				const destination = worktreeDestination(configured.root, first.root, branch);
+				if (destination === null) return failed('internal');
+				path = destination;
+			}
+		}
+		return start(
+			{
+				kind: 'start',
+				operationId,
+				projectId: null,
+				intent: {
+					kind: 'create',
+					...launchFrom(workspaceId, first),
+					...(agentStart === undefined ? {} : { agentStart }),
+					branch,
+					...(together
+						? {
+								repositories: repositories.map(({ base, directory }) => ({
+									...(base === undefined ? {} : { base }),
+									directory,
+								})),
+							}
+						: {}),
+					...(together || first.base === undefined ? {} : { base: first.base }),
+					...(path === undefined ? {} : { path }),
+				},
+			},
+			{ attempt: 1, expectation: { kind: 'opened', path: null }, operationId },
+			onFinding,
+		);
+	}
+
+	async function open(
+		{ directory, panel, path, workspaceId }: OpenCommand,
+		onFinding: OnFinding,
+	): Promise<WorkbenchWorktreeOutcome> {
+		let discovery = discoveries.get(sourceKey(workspaceId, panel, directory));
+		if (directory !== undefined) {
+			// The person was shown nothing of the folder, so the command reads Git there first.
+			const reading = await discoverSource(workspaceId, panel, directory);
 			if (reading.kind === 'failed') {
 				return failed(
 					reading.reason === 'not-repository' ? 'not-repository' : 'listing-unavailable',
 				);
 			}
-			facts = reading.facts;
-		} else {
-			facts = discoveries.get(sourceKey(command.workspaceId, panel, folder));
+			({ discovery } = reading);
 		}
-		if (facts === undefined) return failed('source-changed');
-		const operationId = createWorkbenchRequestId();
-		const launch = {
-			source: facts.source,
-			geometry: DEFAULT_TERMINAL_GEOMETRY,
-			trustRepository: false,
+		for (const repository of discovery?.survey.repositories ?? []) {
+			const checkout = repository.checkouts.find((each) => sameDirectorySpelling(each.path, path));
+			if (checkout === undefined) continue;
+			const operationId = createWorkbenchRequestId();
+			onFinding?.({ projectFolder: repository.root });
+			return start(
+				{
+					kind: 'start',
+					operationId,
+					projectId: null,
+					intent: {
+						kind: 'open',
+						...launchFrom(workspaceId, repository),
+						selector: { kind: 'path', path: checkout.path },
+					},
+				},
+				{ attempt: 1, expectation: { kind: 'opened', path: checkout.path }, operationId },
+				onFinding,
+			);
+		}
+		return failed('source-changed');
+	}
+
+	/** What a removal and a deletion both say of the worktrees and their branches. */
+	function removedWorktrees({ deleteBranch, force, members, path }: DeleteCommand | RemoveCommand) {
+		return {
+			branches: (members ?? [{ deleteBranch, path: null }]).flatMap(
+				({ deleteBranch: deletion, path: worktree }) =>
+					deletion === undefined ? [] : [{ branch: deletion.branch, path: worktree }],
+			),
+			intent: {
+				...(deleteBranch === undefined ? {} : { deleteBranch }),
+				force: force === true,
+				...(members === undefined
+					? {}
+					: {
+							members: members.map(({ deleteBranch: deletion, path: worktree }) => ({
+								...(deletion === undefined ? {} : { deleteBranch: deletion }),
+								path: worktree,
+							})),
+						}),
+				trustRepository: false,
+			},
+			path,
 		};
+	}
+
+	async function remove(
+		command: RemoveCommand,
+		onFinding: OnFinding,
+	): Promise<WorkbenchWorktreeOutcome> {
+		const { members, workspaceId } = command;
+		const removal =
+			discoveries.get(sourceKey(workspaceId, undefined, command.directory))?.removal ?? null;
+		const directory = primaryDirectory(session.snapshot, workspaceId);
+		// What the person confirmed must still be what Git offered and what the Workspace stands in.
+		if (
+			removal === null ||
+			directory === null ||
+			!sameDirectorySpelling(removal.path, command.path) ||
+			!sameDirectorySpelling(directory.path, removal.path) ||
+			!namesMembers(members, removal.members)
+		) {
+			return failed('source-changed');
+		}
+		const { branches, intent } = removedWorktrees(command);
+		// Only a Session that reads removal facts knows the branch field.
+		if (branches.length > 0 && !readsRemovalFacts) return failed('unsupported');
+		const operationId = createWorkbenchRequestId();
+		return start(
+			{
+				kind: 'start',
+				operationId,
+				projectId: null,
+				intent: {
+					...intent,
+					kind: 'remove',
+					workspaceId,
+					...(command.leaveConfirmed === true ? { leaveConfirmed: true } : {}),
+				},
+			},
+			{
+				attempt: 1,
+				expectation: { branches, kind: 'removed', path: removal.path, workspaceId },
+				operationId,
+			},
+			onFinding,
+		);
+	}
+
+	/** The Session refuses it where a Workspace has one of the worktrees meanwhile. */
+	async function deleteLeft(
+		command: DeleteCommand,
+		onFinding: OnFinding,
+	): Promise<WorkbenchWorktreeOutcome> {
+		// Only a Session that finds several repositories deletes what no Workspace has.
+		if (!findsRepositories) return failed('unsupported');
+		const { branches, intent, path } = removedWorktrees(command);
+		const operationId = createWorkbenchRequestId();
+		return start(
+			{
+				kind: 'start',
+				operationId,
+				projectId: null,
+				intent: { ...intent, kind: 'delete', path },
+			},
+			{
+				attempt: 1,
+				expectation: { branches, kind: 'removed', path, workspaceId: null },
+				operationId,
+			},
+			onFinding,
+		);
+	}
+
+	async function run(
+		command: WorkbenchWorktreeCommand,
+		onFinding?: OnFinding,
+	): Promise<WorkbenchWorktreeOutcome> {
 		switch (command.kind) {
-			case 'create': {
-				onFinding?.({ repositoryRoot: facts.repositoryRoot });
-				// Without an exact path the Server places the checkout by the Session's `worktrees.path`,
-				// or an earlier Server's configured folder takes it, just as CLI --path wins over it.
-				let { path } = command;
-				if (path === undefined && !placesByRule) {
-					const configured = await worktreesDirectory();
-					if (configured === null) return failed('configuration-unavailable');
-					if (configured.root !== null) {
-						const destination = worktreeDestination(
-							configured.root,
-							facts.repositoryRoot,
-							command.branch ?? `worktree/${operationId}`,
-						);
-						if (destination === null) return failed('internal');
-						path = destination;
-					}
-				}
-				return start(
-					{
-						kind: 'start',
-						operationId,
-						projectId: null,
-						intent: {
-							kind: 'create',
-							...launch,
-							...(command.agentStart === undefined ? {} : { agentStart: command.agentStart }),
-							...(command.branch === undefined ? {} : { branch: command.branch }),
-							...(command.base === undefined ? {} : { base: command.base }),
-							...(command.label === undefined ? {} : { label: command.label }),
-							...(path === undefined ? {} : { path }),
-						},
-					},
-					{ attempt: 1, expectation: { kind: 'opened', path: null }, operationId },
-					onFinding,
-				);
-			}
-			case 'open': {
-				onFinding?.({ repositoryRoot: facts.repositoryRoot });
-				// Nobody was shown the checkouts of a folder, so the one that holds it can be meant as well.
-				const path = [
-					...facts.discovery.checkouts.map((checkout) => checkout.path),
-					...(folder === undefined ? [] : [facts.sourceCheckout]),
-				].find((candidate) => sameDirectorySpelling(candidate, command.path));
-				if (path === undefined) return failed('source-changed');
-				return start(
-					{
-						kind: 'start',
-						operationId,
-						projectId: null,
-						intent: { kind: 'open', ...launch, selector: { kind: 'path', path } },
-					},
-					{ attempt: 1, expectation: { kind: 'opened', path }, operationId },
-					onFinding,
-				);
-			}
-			case 'remove': {
-				const { workspaceId } = command;
-				const { removal } = facts.discovery;
-				const directory = primaryDirectory(session.snapshot, workspaceId);
-				// What the person confirmed must still be what Git offered and what the Workspace stands in.
-				if (
-					removal === null ||
-					directory === null ||
-					!sameDirectorySpelling(removal.path, command.path) ||
-					!sameDirectorySpelling(directory.path, removal.path)
-				) {
-					return failed('source-changed');
-				}
-				// Only a Session that reads removal facts knows the branch field.
-				if (command.deleteBranch !== undefined && !readsRemovalFacts) return failed('unsupported');
-				return start(
-					{
-						kind: 'start',
-						operationId,
-						projectId: null,
-						intent: {
-							kind: 'remove',
-							workspaceId,
-							force: command.force === true,
-							trustRepository: false,
-							...(command.deleteBranch === undefined ? {} : { deleteBranch: command.deleteBranch }),
-							...(command.leaveConfirmed === true ? { leaveConfirmed: true } : {}),
-						},
-					},
-					{
-						attempt: 1,
-						expectation: { kind: 'removed', path: removal.path, workspaceId },
-						operationId,
-					},
-					onFinding,
-				);
-			}
+			case 'create':
+				return create(command, onFinding);
+			case 'delete':
+				return deleteLeft(command, onFinding);
+			case 'open':
+				return open(command, onFinding);
+			case 'remove':
+				return remove(command, onFinding);
+			case 'resume':
+				return resume(command.operationId, onFinding);
 		}
 	}
 
+	/** Where the Workspace's first terminal stands as the Session last said, else its own directory. */
+	function standing(workspaceId: string): string | null {
+		const { snapshot } = session;
+		const workspace = snapshot.navigation.workspaces.find(
+			(candidate) => candidate.workspaceId === workspaceId,
+		);
+		return workspace?.terminalDirectory ?? primaryDirectory(snapshot, workspaceId)?.path ?? null;
+	}
+
+	function find(
+		scope: ServerRepositoriesScope,
+		source: string,
+		branchesLike?: string,
+	): Promise<WorkbenchRepositorySurvey | null> {
+		return findsRepositories
+			? readServerRepositories(session, {
+					branchesLike,
+					milliseconds: DISCOVERY_MILLISECONDS,
+					scope,
+					source,
+				})
+			: Promise.resolve(null);
+	}
+
+	/** The repositories in reach of a source; null where the Session cannot say. */
+	async function survey(
+		workspaceId: string,
+		panel: WorkbenchPanelTerminal | undefined,
+		directory: string | undefined,
+		branchesLike?: string,
+	): Promise<WorkbenchRepositorySurvey | null> {
+		if (!findsRepositories) return null;
+		if (directory !== undefined) {
+			return find({ kind: 'directory', path: directory }, directory, branchesLike);
+		}
+		const around = find(
+			{ kind: 'workspace', workspaceId },
+			standing(workspaceId) ?? '',
+			branchesLike,
+		);
+		// The folder of a terminal on another machine says nothing of this computer's.
+		if (
+			panel === undefined ||
+			shownPanelTerminalIsElsewhere(session.snapshot, workspaceId, panel)
+		) {
+			return around;
+		}
+		const shown = await readServerCurrentDirectory(session, workspaceId, panel);
+		if (shown === null) return null;
+		const [here, project] = await Promise.all([
+			find({ kind: 'directory', path: shown.directory }, shown.directory, branchesLike),
+			around,
+		]);
+		return here === null ? null : repositoriesFrom(here, project);
+	}
+
+	/** What a Session without `worktree-sets` lists: the checkouts of the source's repository. */
 	async function listCheckouts(
 		workspaceId: string,
 		panel: WorkbenchPanelTerminal | undefined,
 		directory: string | undefined,
+		deadline: number,
 	): Promise<DiscoveryReading> {
 		const unavailable: DiscoveryReading = { kind: 'failed', reason: 'unavailable' };
-		const deadline = performance.now() + DISCOVERY_MILLISECONDS;
 		const observed =
 			directory ??
 			(await readServerCurrentDirectory(session, workspaceId, panel))?.directory ??
@@ -680,28 +946,42 @@ export function createServerWorktrees(
 				? { kind: 'failed', reason: 'not-repository' }
 				: unavailable;
 		}
-		const discovery: WorkbenchWorktreeDiscovery = {
-			checkouts: listing.entries
-				.filter(
-					(entry) =>
-						!entry.checkout.bare && entry.checkout.worktreePath !== listing.source.checkoutPath,
-				)
-				.map((entry) => ({
-					branch: shortBranch(entry.checkout.branch),
-					path: entry.checkout.worktreePath,
-					// The Server names the Workspaces standing there, the ones Open would reuse.
-					workspaceStands: entry.workspaces.length > 0,
-				})),
-			removal: removalTarget(session.snapshot, workspaceId, listing),
-			workspaceId,
+		const listed: WorkbenchRepositorySurvey = {
+			groupName: null,
+			repositories: [listedRepository(listing)],
+			source: listing.source.requestedPath,
+			together: false,
 		};
+		const own = primaryDirectory(session.snapshot, workspaceId);
 		return {
 			kind: 'discovered',
-			facts: {
-				discovery,
-				repositoryRoot: listing.source.repositoryRoot,
-				source,
-				sourceCheckout: listing.source.checkoutPath,
+			discovery: {
+				removal:
+					own?.workerId === listing.workerId
+						? removalTarget(session.snapshot, workspaceId, listed)
+						: null,
+				survey: listed,
+				workspaceId,
+			},
+		};
+	}
+
+	async function readSource(
+		workspaceId: string,
+		panel: WorkbenchPanelTerminal | undefined,
+		directory: string | undefined,
+	): Promise<DiscoveryReading> {
+		const deadline = performance.now() + DISCOVERY_MILLISECONDS;
+		const found = await survey(workspaceId, panel, directory);
+		// A Session that cannot say, as for a Workspace on another machine, still lists what it can.
+		if (found === null) return listCheckouts(workspaceId, panel, directory, deadline);
+		if (found.repositories.length === 0) return { kind: 'failed', reason: 'not-repository' };
+		return {
+			kind: 'discovered',
+			discovery: {
+				removal: removalTarget(session.snapshot, workspaceId, found),
+				survey: found,
+				workspaceId,
 			},
 		};
 	}
@@ -714,24 +994,53 @@ export function createServerWorktrees(
 		const key = sourceKey(workspaceId, panel, directory);
 		const reading = (readings.get(key) ?? 0) + 1;
 		readings.set(key, reading);
-		const result = await listCheckouts(workspaceId, panel, directory);
+		const result = await readSource(workspaceId, panel, directory);
 		// Only the newest read speaks for the source, as only it reaches the menu or picker.
 		if (readings.get(key) === reading) {
-			if (result.kind === 'discovered') discoveries.set(key, result.facts);
+			if (result.kind === 'discovered') discoveries.set(key, result.discovery);
 			else discoveries.delete(key);
 		}
 		return result;
 	}
 
-	async function removalFacts(workspaceId: string): Promise<WorkbenchWorktreeRemovalFacts | null> {
-		if (!readsRemovalFacts) return null;
+	function leftBy(workspaceId: string): () => Promise<WorkbenchLeftWorktrees | null> {
+		const { snapshot } = session;
+		const workspace = snapshot.navigation.workspaces.find(
+			(candidate) => candidate.workspaceId === workspaceId,
+		);
+		const directory = primaryDirectory(snapshot, workspaceId);
+		return async () => {
+			// Git is read on this computer alone.
+			if (workspace === undefined || directory === null || directory.machine !== undefined) {
+				return null;
+			}
+			const { path } = directory;
+			const found = await find({ kind: 'directory', path }, path);
+			const own = found === null ? null : ownWorktrees(path, null, found);
+			return own === null
+				? null
+				: {
+						...own,
+						name: workspace.label,
+						named: workspace.automaticLabel !== true,
+						projectId: workspace.projectId,
+					};
+		};
+	}
+
+	async function removalFacts(
+		workspaceId: string | null,
+		checkout?: string,
+	): Promise<WorkbenchWorktreeRemovalFacts | null> {
+		if (!readsRemovalFacts || (checkout !== undefined && !findsRepositories)) return null;
 		const requestId = createWorkbenchRequestId();
 		const request = readRequest({
 			kind: 'workbench.worktree-removal-facts',
 			protocolVersion: WORKBENCH_PROTOCOL_VERSION,
 			requestId,
 			sessionId: session.snapshot.sessionId,
-			workspaceId,
+			...(workspaceId === null ? {} : { workspaceId }),
+			...(checkout === undefined ? {} : { checkout }),
 		});
 		if (request === null) return null;
 		const answer = await session.ask(request, REMOVAL_FACTS_MILLISECONDS);
@@ -761,6 +1070,7 @@ export function createServerWorktrees(
 	}
 
 	return {
+		branches: (workspaceId, text, panel) => survey(workspaceId, panel, undefined, text),
 		async discover(
 			workspaceId: string,
 			panel?: WorkbenchPanelTerminal,
@@ -768,25 +1078,13 @@ export function createServerWorktrees(
 		): Promise<WorkbenchWorktreeDiscoveryResult> {
 			const result = await discoverSource(workspaceId, panel, directory);
 			const stoppedRemoval = stoppedRemovalOf(workspaceId);
-			return result.kind === 'discovered'
-				? { kind: 'discovered', discovery: result.facts.discovery, stoppedRemoval }
-				: { ...result, stoppedRemoval };
+			return { ...result, stoppedRemoval };
 		},
-		async locate(
-			workspaceId: string,
-			panel?: WorkbenchPanelTerminal,
-			directory?: string,
-		): Promise<string | null> {
-			// A Panel's terminal may have moved since it was last read, so Git is read where it stands now.
-			const known =
-				panel === undefined
-					? discoveries.get(sourceKey(workspaceId, undefined, directory))
-					: undefined;
-			if (known !== undefined) return known.repositoryRoot;
-			const reading = await listCheckouts(workspaceId, panel, directory);
-			return reading.kind === 'discovered' ? reading.facts.repositoryRoot : null;
-		},
+		known: (workspaceId) =>
+			discoveries.get(sourceKey(workspaceId, undefined, undefined))?.survey ?? null,
+		leftBy,
 		removalFacts,
+		repositoriesIn: (directory) => find({ kind: 'directory', path: directory }, directory),
 		run,
 	};
 }

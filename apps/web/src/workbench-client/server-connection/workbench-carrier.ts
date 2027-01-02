@@ -64,6 +64,7 @@ const REQUEST_FRAME_KINDS: Readonly<
 	'workbench.worktree.operation': 19,
 	'workbench.worktree.query': 21,
 	'workbench.worktree-removal-facts': 85,
+	'workbench.repositories': 101,
 };
 
 const RESPONSE_FRAME_KINDS: Readonly<
@@ -112,6 +113,7 @@ const RESPONSE_FRAME_KINDS: Readonly<
 	'workbench.worktree.operation.result': 20,
 	'workbench.worktree.query.result': 22,
 	'workbench.worktree-removal-facts.result': 86,
+	'workbench.repositories.result': 102,
 };
 
 /**

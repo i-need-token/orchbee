@@ -27,6 +27,7 @@ import type {
 	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeOutcome,
 } from '../types/workbench-worktrees';
+import { nativePath } from '../utils/nativePath';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 import {
 	readWorkbenchDirectoryRefusal,
@@ -725,11 +726,13 @@ export function workbenchWorktreeProgressNotice(
 ): WorkbenchAuthorityNotice {
 	const descriptors = {
 		create: workbenchMessages.worktreeCreating,
+		delete: workbenchMessages.worktreeDeleting,
 		open: workbenchMessages.worktreeOpening,
 		remove: workbenchMessages.worktreeRemoving,
 		resume: workbenchMessages.worktreeRemoving,
 	} as const;
-	return { descriptor: descriptors[command.kind], lifetime: 'until-replaced' };
+	const opens = command.kind === 'create' && command.onDisk === true;
+	return { descriptor: descriptors[opens ? 'open' : command.kind], lifetime: 'until-replaced' };
 }
 
 const BRANCH_OUTCOMES = {
@@ -741,8 +744,9 @@ const BRANCH_OUTCOMES = {
 /**
  * What a settled Worktree command says. An opened Worktree shows as its Workspace and a removal as
  * the Workspace leaving, so success says nothing, unless a branch it was asked to delete stayed or
- * may have. A failure stays until a press, so a stopped removal keeps its cause in view; a removal
- * Git refused for changes the person was not shown says nothing, as its Action asks again.
+ * may have, or the folder that held several worktrees did. A failure stays until a press, so a
+ * stopped removal keeps its cause in view; a removal Git refused for changes the person was not
+ * shown says nothing, as its Action asks again.
  */
 export function workbenchWorktreeOutcomeNotice(
 	command: WorkbenchWorktreeCommand,
@@ -752,27 +756,48 @@ export function workbenchWorktreeOutcomeNotice(
 		case 'opened':
 			return null;
 		case 'removed':
-			return command.kind !== 'remove' ||
-				command.deleteBranch === undefined ||
-				outcome.branch === undefined ||
-				outcome.branch === 'deleted'
-				? null
-				: {
-						descriptor: BRANCH_OUTCOMES[outcome.branch],
+			for (const { branch, outcome: became } of outcome.branches) {
+				if (became === 'deleted') continue;
+				return {
+					descriptor: BRANCH_OUTCOMES[became],
+					lifetime: 'until-press',
+					values: { branch },
+				};
+			}
+			return outcome.folderKept && (command.kind === 'delete' || command.kind === 'remove')
+				? {
+						descriptor: workbenchMessages.worktreeFolderKept,
 						lifetime: 'until-press',
-						values: { branch: command.deleteBranch.branch },
-					};
+						values: { path: nativePath(command.path) },
+					}
+				: null;
 		case 'unknown':
 			return { descriptor: workbenchMessages.worktreeOutcomeUnknown, lifetime: 'until-press' };
 		case 'failed':
-			if (command.kind === 'remove' && command.force !== true && outcome.cause === 'dirty') {
+			if (
+				(command.kind === 'delete' || command.kind === 'remove') &&
+				command.force !== true &&
+				outcome.cause === 'dirty'
+			) {
 				return null;
 			}
 			// The person is asked about the page that refused it, or told that it did not answer.
 			if (outcome.cause === 'page-unsaved') return null;
 			return {
-				...workbenchWorktreeFailureMessage(command.kind, outcome),
+				...workbenchWorktreeFailureMessage(command, outcome),
 				lifetime: 'until-press',
 			};
 	}
+}
+
+const CREATION_REFUSALS: ReadonlySet<WorkbenchAuthorityNotice['descriptor']> = new Set([
+	workbenchMessages.worktreeBranchCheckedOut,
+	workbenchMessages.worktreeCreateRefused,
+	workbenchMessages.worktreeCreateRefusedIn,
+	workbenchMessages.worktreeFolderTaken,
+]);
+
+/** Whether the notice says why Git refused a creation, which the New Branch form then shows itself. */
+export function isWorkbenchWorktreeRefusalNotice(notice: WorkbenchAuthorityNotice): boolean {
+	return CREATION_REFUSALS.has(notice.descriptor);
 }

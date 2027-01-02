@@ -448,6 +448,9 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expect(screen.queryByRole('heading', { name: /Workspaces/u })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Collapse Workspaces' })).toBeNull();
 		fireEvent.click(newWorkspace);
+		fireEvent.click(
+			await screen.findByRole('menuitem', { name: /^New Workspace in Your Home Folder/u }),
+		);
 		await waitFor(() => expect(runtime.getSnapshot().workspaces).toHaveLength(1));
 		fireEvent.click(screen.getByRole('button', { name: 'Collapse Workspaces' }));
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Workspace' })).toBeNull());
@@ -457,7 +460,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
 			focusedPanel: null,
 			projectId: null,
-			type: 'workspace-created-default',
+			type: 'workspace-created-beside',
+			workspaceId: null,
 		});
 		const workspaceId = fixtureWorkspaceId(1);
 		const openMove = async () => {
@@ -1133,8 +1137,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			pathDescription: 'Enter an absolute path. The browser cannot verify that it exists.',
 			pathLabel: 'Folder path',
 			pathPlaceholder: '/path/to/project',
-			selectFolder: 'Select Folder…',
-			title: 'Select Project Folder',
+			selectFolder: 'Open Folder…',
+			title: 'Open Folder',
 		},
 		{
 			cancel: '取消',
@@ -1147,8 +1151,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			pathDescription: '请输入绝对路径。浏览器无法验证该路径是否存在。',
 			pathLabel: '文件夹路径',
 			pathPlaceholder: '/path/to/project',
-			selectFolder: '选择文件夹…',
-			title: '选择项目文件夹',
+			selectFolder: '打开文件夹…',
+			title: '打开文件夹',
 		},
 	])(
 		'creates a Project from a manually entered Folder path in $locale',
@@ -1333,7 +1337,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		const rail = document.querySelector<HTMLElement>('[data-slot="workbench-rail"]');
 		if (rail === null) throw new Error('Expected the rail.');
 		fireEvent.contextMenu(rail, { clientX: 20, clientY: 300 });
-		fireEvent.click(await screen.findByRole('menuitem', { name: 'New Project…' }));
+		fireEvent.click(await screen.findByRole('menuitem', { name: 'Open Folder…' }));
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
 				path: '/workspace/orchbee',
@@ -1358,7 +1362,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			projectWorkspaceRuntime,
 		});
 
-		await startNewProject('新建项目…', '选择文件夹…');
+		await startNewProject('新建项目…', '打开文件夹…');
 		const failure = await screen.findByRole('alertdialog');
 		expect(within(failure).getByText('没能添加文件夹')).toBeDefined();
 		expect(within(failure).getByText('Orchbee 无法读取或进入所选文件夹。')).toBeDefined();
@@ -1393,11 +1397,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 					.closest<HTMLElement>('[data-slot="context-menu-trigger"]');
 				if (row === null) throw new Error('Expected the Project row.');
 				fireEvent.contextMenu(row, { clientX: 120, clientY: 160 });
-				fireEvent.click(await screen.findByRole('menuitem', { name: /^New Workspace$/u }));
 			}
-			fireEvent.click(
-				await screen.findByRole('menuitem', { name: 'Choose directory for new Workspace…' }),
-			);
+			fireEvent.click(await screen.findByRole('menuitem', { name: 'Open Folder…' }));
 			await waitFor(() =>
 				expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
 					kind: 'workspace',
@@ -1415,7 +1416,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		},
 	);
 
-	it('selects the Workspace created from a current Project Folder', async () => {
+	it('selects the Workspace created in the same folder from its Project', async () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(orchbeeSnapshot(1));
 		const create = publishingCreate(
 			projectWorkspaceRuntime,
@@ -1426,8 +1427,9 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 
 		fireEvent.click(screen.getByRole('button', { name: 'Project options: orchbee' }));
 		const projectMenu = await screen.findByRole('menu');
-		fireEvent.click(within(projectMenu).getByRole('menuitem', { name: 'New Workspace' }));
-		fireEvent.click(await screen.findByRole('menuitem', { name: 'orchbee' }));
+		fireEvent.click(
+			within(projectMenu).getByRole('menuitem', { name: /^Another Workspace in the Same Folder/u }),
+		);
 
 		await waitFor(() =>
 			expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
@@ -1444,9 +1446,14 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 				?.getAttribute('aria-current'),
 		).toBe('page');
 		expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-			path: '/workspace/orchbee',
+			focusedPanel: {
+				panelId: fixturePanelId(1),
+				presentationId: fixturePresentationId(1),
+				workspaceId: fixtureWorkspaceId(1),
+			},
 			projectId: fixtureProjectId(1),
-			type: 'workspace-created-at-path',
+			type: 'workspace-created-beside',
+			workspaceId: fixtureWorkspaceId(1),
 		});
 	});
 
@@ -1473,6 +1480,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expectActionableMenuItemsToHaveIcons(workspaceMenu);
 		const workspaceMenuPresentation = getActionableMenuPresentation(workspaceMenu);
 		expect(workspaceMenuPresentation).toEqual([
+			{ icon: 'add', label: 'Another Workspace in the Same Folder⇧⌘N' },
 			{ icon: 'folder', label: 'Move to Project' },
 			{ icon: 'edit', label: 'Rename' },
 			{ icon: 'close', label: 'Close' },
@@ -1550,7 +1558,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expectActionableMenuItemsToHaveIcons(projectContextMenu);
 		const projectContextMenuPresentation = getActionableMenuPresentation(projectContextMenu);
 		expect(projectContextMenuPresentation.map(({ label }) => label)).toEqual([
-			'New Workspace',
+			'Another Workspace in the Same Folder⇧⌘N',
+			'Open Folder…',
 			'Rename',
 			'Ungroup',
 		]);

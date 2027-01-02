@@ -3,6 +3,7 @@ import {
 	panelPresentations,
 	type TerminalPresentationId,
 	type WorkbenchPanelNode,
+	type WorkbenchPresentation,
 	type WorkbenchSnapshot,
 	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
@@ -11,6 +12,25 @@ type SnapshotPanel = Extract<WorkbenchPanelNode, { readonly kind: 'panel' }>;
 
 function panelsOf(node: WorkbenchPanelNode): readonly SnapshotPanel[] {
 	return node.kind === 'panel' ? [node] : node.children.flatMap((child) => panelsOf(child.node));
+}
+
+function findShown(
+	snapshot: WorkbenchSnapshot,
+	workspaceId: string,
+	shown: WorkbenchPanelTerminal,
+): { readonly panel: SnapshotPanel; readonly presentation: WorkbenchPresentation } | null {
+	const workspace = snapshot.navigation.workspaces.find(
+		(candidate) => candidate.workspaceId === workspaceId,
+	);
+	const areas = new Set(workspace === undefined ? [] : workspaceTerminalContexts(workspace));
+	const panel = snapshot.terminalContexts
+		.filter(({ terminalContextId }) => areas.has(terminalContextId))
+		.flatMap(({ tabs }) => tabs.flatMap((tab) => panelsOf(tab.root)))
+		.find((candidate) => candidate.panelId === shown.panelId);
+	const presentation = (panel === undefined ? [] : panelPresentations(panel)).find(
+		(candidate) => candidate.presentationId === shown.presentationId,
+	);
+	return panel === undefined || presentation === undefined ? null : { panel, presentation };
 }
 
 /**
@@ -25,18 +45,17 @@ export function shownPanelTerminal(
 	readonly panelId: SnapshotPanel['panelId'];
 	readonly presentationId: TerminalPresentationId;
 } | null {
-	const workspace = snapshot.navigation.workspaces.find(
-		(candidate) => candidate.workspaceId === workspaceId,
-	);
-	const areas = new Set(workspace === undefined ? [] : workspaceTerminalContexts(workspace));
-	const panel = snapshot.terminalContexts
-		.filter(({ terminalContextId }) => areas.has(terminalContextId))
-		.flatMap(({ tabs }) => tabs.flatMap((tab) => panelsOf(tab.root)))
-		.find((candidate) => candidate.panelId === shown.panelId);
-	const presentation = (panel === undefined ? [] : panelPresentations(panel)).find(
-		(candidate) => candidate.presentationId === shown.presentationId,
-	);
-	return panel === undefined || presentation === undefined
+	const found = findShown(snapshot, workspaceId, shown);
+	return found === null
 		? null
-		: { panelId: panel.panelId, presentationId: presentation.presentationId };
+		: { panelId: found.panel.panelId, presentationId: found.presentation.presentationId };
+}
+
+/** Whether the terminal shown in the Panel runs on another machine than its Workspace's. */
+export function shownPanelTerminalIsElsewhere(
+	snapshot: WorkbenchSnapshot,
+	workspaceId: string,
+	shown: WorkbenchPanelTerminal,
+): boolean {
+	return findShown(snapshot, workspaceId, shown)?.presentation.machine !== undefined;
 }

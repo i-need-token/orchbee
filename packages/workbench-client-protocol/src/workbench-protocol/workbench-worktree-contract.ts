@@ -22,6 +22,7 @@ import {
 
 export const WORKBENCH_MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES = 384 * 1024;
 const WORKBENCH_MAXIMUM_WORKTREE_OPERATION_ATTEMPTS = 64;
+const WORKBENCH_MAXIMUM_WORKTREE_SET_MEMBERS = 16;
 
 /** A commit's full object name: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256. */
 export const WorktreeCommitSchema = z
@@ -57,6 +58,84 @@ const WorktreeBranchOutcomeSchema = z.discriminatedUnion('kind', [
 	/** Whether the branch was deleted could not be proven. */
 	z.strictObject({ kind: z.literal('unknown') }).readonly(),
 ]);
+/** The name of a repository's folder, which a worktree of it takes beside those of others. */
+export const RepositoryNameSchema = z
+	.string()
+	.min(1)
+	.refine(
+		(value) =>
+			!/[\p{Cc}/\\\uD800-\uDFFF]/u.test(value) && new TextEncoder().encode(value).length <= 255,
+		'A folder name is bounded and holds no separator or control character',
+	);
+/** One of the repositories a create makes the same branch in. */
+const WorktreeSetRepositorySchema = z
+	.strictObject({
+		/**
+		 * A checkout of the repository, or its own folder where it is bare. A branch that starts at
+		 * `HEAD` starts at the one of this checkout.
+		 */
+		directory: WorkbenchDirectoryPathSchema,
+		/** Where its new branch starts, before the create's own `base`. */
+		base: WorktreeReferenceSchema.optional(),
+	})
+	.readonly();
+/** One of the worktrees a removal deletes from the Workspace's folder. */
+const WorktreeSetRemovalSchema = z
+	.strictObject({
+		path: WorkbenchDirectoryPathSchema,
+		/** The branch to delete once this checkout is gone. */
+		deleteBranch: WorktreeBranchDeletionSchema.optional(),
+	})
+	.readonly();
+/** What a removal says of the worktrees it deletes, whether a Workspace has them or none. */
+const removal = {
+	force: z.boolean(),
+	trustRepository: z.boolean(),
+	deleteBranch: WorktreeBranchDeletionSchema.optional(),
+	/**
+	 * The worktrees that the folder holds, each with its own branch to delete, where the folder is no
+	 * checkout itself. Sent only to a Server that lists `worktree-sets`.
+	 */
+	members: z
+		.array(WorktreeSetRemovalSchema)
+		.min(1)
+		.max(WORKBENCH_MAXIMUM_WORKTREE_SET_MEMBERS)
+		.refine(
+			(members) => new Set(members.map((member) => member.path)).size === members.length,
+			'Each worktree is named once',
+		)
+		.readonly()
+		.optional(),
+};
+const namesBranchesOnce = (value: { deleteBranch?: unknown; members?: unknown }) =>
+	value.members === undefined || value.deleteBranch === undefined;
+const BRANCHES_NAMED_ONCE = 'A removal of several worktrees names each branch beside its worktree';
+/** What a removal deleted. */
+const removedWorktrees = {
+	path: WorkbenchDirectoryPathSchema,
+	/** Present only when the removal was asked to delete the branch. */
+	branch: WorktreeBranchOutcomeSchema.optional(),
+	/** Every worktree of a removal that named its `members`; `path` is the folder they were in. */
+	members: z
+		.array(
+			z
+				.strictObject({
+					path: WorkbenchDirectoryPathSchema,
+					branch: WorktreeBranchOutcomeSchema.optional(),
+				})
+				.readonly(),
+		)
+		.min(1)
+		.max(WORKBENCH_MAXIMUM_WORKTREE_SET_MEMBERS)
+		.readonly()
+		.optional(),
+	/** Something else is in the folder that held them, so the folder was kept. */
+	folderKept: z.boolean().optional(),
+};
+const sharesOneFolder = (status: { branch?: unknown; folderKept?: unknown; members?: unknown }) =>
+	status.members === undefined ? status.folderKept === undefined : status.branch === undefined;
+const ONLY_SEVERAL_SHARE_A_FOLDER =
+	'Several worktrees name their branches themselves, and only they share a folder';
 const attemptSchema = z.number().int().min(1).max(WORKBENCH_MAXIMUM_WORKTREE_OPERATION_ATTEMPTS);
 export const WorktreeSourceSchema = z.discriminatedUnion('kind', [
 	z
@@ -89,6 +168,17 @@ const WorktreeIntentSchema = z.discriminatedUnion('kind', [
 			branch: WorktreeReferenceSchema.optional(),
 			base: WorktreeReferenceSchema.optional(),
 			path: WorkbenchDirectoryPathSchema.optional(),
+			/**
+			 * The repositories to make the branch in, all or none of them, each with a worktree named as
+			 * the repository's folder in the folder that `path` names. Sent only to a Server that lists
+			 * `worktree-sets`; without it, `path` names the worktree of the source's repository itself.
+			 */
+			repositories: z
+				.array(WorktreeSetRepositorySchema)
+				.min(1)
+				.max(WORKBENCH_MAXIMUM_WORKTREE_SET_MEMBERS)
+				.readonly()
+				.optional(),
 			/** The Agent the new Workspace's first shell runs first; a reused Workspace starts nothing. */
 			agentStart: WorkbenchAgentStartProviderSchema.optional(),
 			/** Only beside agentStart, to a Server that lists `agent-start-choices`. */
@@ -116,12 +206,19 @@ const WorktreeIntentSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('remove'),
 			workspaceId: WorkbenchWorkspaceIdSchema,
-			force: z.boolean(),
-			trustRepository: z.boolean(),
-			deleteBranch: WorktreeBranchDeletionSchema.optional(),
+			...removal,
 			// A person confirmed leaving the Workspace's pages that are known to ask before they are left.
 			leaveConfirmed: z.boolean().optional(),
 		})
+		.refine(namesBranchesOnce, BRANCHES_NAMED_ONCE)
+		.readonly(),
+	/**
+	 * Deletes worktrees that no Workspace has, as a Close leaves them on disk: the one at `path`, or
+	 * `members` of the folder there. Sent only to a Server that lists `worktree-sets`.
+	 */
+	z
+		.strictObject({ kind: z.literal('delete'), path: WorkbenchDirectoryPathSchema, ...removal })
+		.refine(namesBranchesOnce, BRANCHES_NAMED_ONCE)
 		.readonly(),
 ]);
 const WorkbenchWorktreeActionSchema = z.discriminatedUnion('kind', [
@@ -135,7 +232,8 @@ const WorkbenchWorktreeActionSchema = z.discriminatedUnion('kind', [
 		.refine(
 			(value) =>
 				value.projectId === null ||
-				(value.intent.kind !== 'remove' && value.intent.source.kind === 'directory'),
+				((value.intent.kind === 'create' || value.intent.kind === 'open') &&
+					value.intent.source.kind === 'directory'),
 			'Only a Directory source accepts an explicit destination Project',
 		)
 		.readonly(),
@@ -246,6 +344,17 @@ const WorktreeOperationFailureSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	/**
+	 * `branch-checked-out`: another checkout, at `path`, has the branch. `folder-taken`: something
+	 * else is at `path`, where the worktree goes. Only a Server that lists `worktree-sets` sends
+	 * either.
+	 */
+	z
+		.strictObject({
+			kind: z.enum(['branch-checked-out', 'folder-taken']),
+			path: WorkbenchDirectoryPathSchema,
+		})
+		.readonly(),
+	/**
 	 * A program has something of the checkout open, so it could not be deleted. `path` leads from the
 	 * checkout down and is null for its own folder; `program` is null where the system names none.
 	 */
@@ -299,6 +408,8 @@ const WorktreeProgressSchema = z
 			.refine((files) => files.done <= files.total, 'No more files than there are')
 			.readonly()
 			.optional(),
+		/** The repository the operation is at or stopped at, where it has several. */
+		repository: RepositoryNameSchema.optional(),
 		restoration: WorktreeShellRestorationSchema.optional(),
 	})
 	.refine(
@@ -329,7 +440,19 @@ const WorktreeOperationStatusSchema = z.discriminatedUnion('kind', [
 			workspaceId: WorkbenchWorkspaceIdSchema,
 			reused: z.boolean(),
 			terminalOutcome: WorkbenchTerminalOutcomeSchema.nullable(),
+			/** Every worktree of a create that named its `repositories`; `checkout` is the first. */
+			members: z
+				.array(WorktreeCheckoutFactsSchema)
+				.min(1)
+				.max(WORKBENCH_MAXIMUM_WORKTREE_SET_MEMBERS)
+				.readonly()
+				.optional(),
 		})
+		.refine(
+			({ checkout, members }) =>
+				members === undefined || JSON.stringify(members[0]) === JSON.stringify(checkout),
+			'The first worktree is the one the status names',
+		)
 		.refine(
 			(status) => status.reused === (status.terminalOutcome === null),
 			'Only a reused Workspace omits terminal launch outcome',
@@ -338,11 +461,15 @@ const WorktreeOperationStatusSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('removed'),
-			path: WorkbenchDirectoryPathSchema,
 			workspaceId: WorkbenchWorkspaceIdSchema,
-			/** Present only when the removal was asked to delete the branch. */
-			branch: WorktreeBranchOutcomeSchema.optional(),
+			...removedWorktrees,
 		})
+		.refine(sharesOneFolder, ONLY_SEVERAL_SHARE_A_FOLDER)
+		.readonly(),
+	/** What a `delete` took away, without a Workspace. */
+	z
+		.strictObject({ kind: z.literal('deleted'), ...removedWorktrees })
+		.refine(sharesOneFolder, ONLY_SEVERAL_SHARE_A_FOLDER)
 		.readonly(),
 	z
 		.strictObject({

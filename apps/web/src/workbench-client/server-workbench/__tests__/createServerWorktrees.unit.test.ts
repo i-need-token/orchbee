@@ -95,8 +95,9 @@ async function run(command: WorkbenchWorktreeCommand, status: () => FixtureRecor
 
 const CREATE: WorkbenchWorktreeCommand = {
 	branch: 'topic',
-	directory: CHECKOUT,
 	kind: 'create',
+	repositories: [{ directory: CHECKOUT, root: REPOSITORY }],
+	together: false,
 	workspaceId: WORKSPACE,
 };
 
@@ -142,12 +143,15 @@ describe('createServerWorktrees', () => {
 					workspaceId: fixtureWorkspaceId(2),
 				};
 			}
-			done += 20;
+			done += 5;
 			return writing(done);
 		});
 		expect(outcome).toEqual({ kind: 'opened', workspaceId: fixtureWorkspaceId(2) });
 		expect(performance.now() - began).toBeGreaterThan(600_000);
-		expect(findings.at(-1)).toEqual({ files: { done: 10_000, total: 10_000 } });
+		expect(findings.at(-1)).toEqual({
+			files: { done: 10_000, total: 10_000 },
+			repository: null,
+		});
 	});
 
 	it('takes an operation for lost once nobody has answered about it for a while', async () => {

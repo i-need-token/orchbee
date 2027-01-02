@@ -55,7 +55,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Renommer',
 	'workbench.workspaces.rename.title': 'Renommer l’espace de travail',
 	'workbench.projects.menu.dissolve': 'Dissocier',
-	'workbench.projects.menu.new': 'Nouveau projet',
 	'workbench.projects.menu.rename': 'Renommer',
 	'workbench.projects.rename.title': 'Renommer le projet',
 	'workbench.names.required': 'Saisissez un nom.',
@@ -71,7 +70,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fermer les espaces de travail ?} =1 {Fermer l’espace de travail ?} other {Fermer # espaces de travail ?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nouvel espace de travail',
-	'workbench.projects.newFolder.title': 'Nouveau dossier',
 	'workbench.projects.newFolder.description':
 		'Crée un dossier dans le dossier parent sélectionné et l’ouvre en tant que projet.',
 	'workbench.projects.newFolder.parent': 'Dossier parent',
@@ -80,16 +78,12 @@ export const frFRWorkbenchMessages = {
 		'Saisissez un seul nouveau nom, sans chemin, ni points ou espaces à la fin.',
 	'workbench.projects.newFolder.creating': 'Création du dossier…',
 	'workbench.projects.newFolder.opening': 'Ouverture du projet…',
-	'workbench.projects.newFolder.retained':
-		'Le dossier a été créé et a été conservé. L’ouverture du projet n’a pas été confirmée. Si le projet n’apparaît pas dans la barre latérale, utilisez Sélectionner un dossier pour ouvrir le dossier existant.',
 	'workbench.projects.newFolder.unknown':
 		'Impossible de savoir si l’opération a abouti. Vérifiez, puis réessayez.',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'Un élément portant ce nom existe déjà. Saisissez un autre nom.',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'Utilisez un nom de dossier unique et valide de 255 octets au maximum, sans séparateur de chemin ni nom de périphérique réservé.',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'Le dossier parent sélectionné n’est plus disponible. Fermez cette boîte de dialogue et choisissez de nouveau Nouveau dossier.',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panneaux',
 	'workbench.actions.categories.projects': 'Projets',
@@ -247,8 +241,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': 'Fin des projets',
 	'workbench.projects.actions.collapse': 'Réduire le projet',
 	'workbench.projects.actions.create': 'Créer le projet',
-	'workbench.projects.actions.createWorkspaceAtDirectory':
-		'Choisir le répertoire du nouvel espace de travail…',
 	'workbench.projects.actions.createWorkspace': 'Nouvel espace de travail',
 	'workbench.projects.actions.expand': 'Développer le projet',
 	'workbench.projects.actions.manage': 'Gérer le projet…',
@@ -257,7 +249,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.actions.options': 'Options du projet',
 	'workbench.projects.actions.remove': 'Dissocier',
 	'workbench.projects.actions.reorder': 'Réorganiser le projet',
-	'workbench.projects.actions.selectFolder': 'Sélectionner un dossier…',
 	'workbench.sidebar.actions.chooseScope': 'Choisir le projet affiché dans la barre latérale',
 	'workbench.projects.actions.toggleExpansion': 'Développer/réduire le projet',
 	'workbench.projects.create.description':
@@ -268,7 +259,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'Un dossier sur {machine}.{home, select, known { ~ est son dossier personnel.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
-	'workbench.projects.create.title': 'Sélectionner le dossier du projet',
 	'workbench.projects.folderAcquisition.failure.busy':
 		'Une autre sélection de dossier est déjà en cours.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
@@ -283,7 +273,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.title': 'Impossible d’ajouter le dossier',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'Impossible de vérifier le dossier sélectionné.',
-	'workbench.projects.groups.folders': 'Nouvel espace de travail dans un dossier',
 	'workbench.resource.actions.cancel': 'Annuler',
 	'workbench.resource.actions.close': 'Fermer',
 	'workbench.resource.actions.create': 'Créer',
@@ -603,12 +592,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'modifications non enregistrées',
 	'workbench.tabs.announcements.groupMembership':
 		'Onglet {action, select, added {ajouté au} other {retiré du}} {groupKind, select, named {groupe {groupTitle}} other {groupe sans nom}}, {contents}',
-	'workbench.worktrees.defaultLabel': 'Arbre de travail {ordinal}',
-	'workbench.worktrees.new': 'Nouvel arbre de travail…',
-	'workbench.worktrees.form.title': 'Nouvel arbre de travail',
-	'workbench.worktrees.form.branch': 'Branche',
-	'workbench.worktrees.form.branchHelp':
-		'Saisissez une branche existante pour l’extraire, ou laissez vide pour utiliser un nom généré.',
 	'workbench.worktrees.form.branchInvalid': 'Utilisez un nom de branche valide.',
 	'workbench.worktrees.form.base': 'Base',
 	'workbench.worktrees.form.baseDefault': 'Base par défaut ou HEAD',
@@ -630,18 +613,9 @@ export const frFRWorkbenchMessages = {
 	'workbench.worktrees.form.pathInvalid':
 		'Saisissez le chemin absolu complet du nouveau dossier (4 096 octets au maximum).',
 	'workbench.worktrees.form.tooLong': 'Utilisez 1 024 octets au maximum.',
-	'workbench.worktrees.open': 'Ouvrir l’arbre de travail',
-	'workbench.worktrees.menu': 'Arbres de travail',
-	'workbench.worktrees.openExisting': 'Ouvrir un arbre de travail existant',
-	'workbench.worktrees.search': 'Rechercher des arbres de travail',
-	'workbench.worktrees.noMatch': 'Aucun arbre de travail correspondant',
 	'workbench.worktrees.remove': 'Fermer et supprimer l’arbre de travail…',
 	'workbench.worktrees.reading': 'Lecture du dépôt…',
-	'workbench.worktrees.noOtherCheckouts': 'Aucune autre extraction',
-	'workbench.worktrees.allOpen': 'Tous les autres arbres de travail sont ouverts',
 	'workbench.worktrees.notRepository': 'Pas dans un dépôt Git',
-	'workbench.worktrees.listingUnavailable': 'Extractions indisponibles',
-	'workbench.worktrees.removeTitle': 'Supprimer l’arbre de travail ?',
 	'workbench.worktrees.removeDescription':
 		'Orchbee ferme « {workspace} »{terminals, plural, =0 {} one { et son terminal} other { et ses # terminaux}}, puis supprime l’extraction située dans {path}.{kept, select, true { La branche {branch} est conservée.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Supprimer',

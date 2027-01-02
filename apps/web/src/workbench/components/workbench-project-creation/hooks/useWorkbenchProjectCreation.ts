@@ -8,6 +8,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
+import type { WorkbenchPlace } from '../../../../project-workspace';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchProjectNewInput,
@@ -39,16 +40,17 @@ interface UseWorkbenchProjectCreationOptions {
 	readonly createNewFolderProject: (
 		path: string,
 	) => ActionExecution<WorkbenchProjectCreationReceipt>;
-	/** `machine` names the other machine whose folder `path` is; absent for this computer. */
-	readonly createWorkspaceAtDirectory: (
-		projectId: string,
-		path: string,
-		machine?: string,
-	) => ActionExecution<unknown>;
-	readonly createProject: (path: string) => ActionExecution<WorkbenchProjectCreationReceipt>;
 	readonly isCreatedProjectActive: (receipt: WorkbenchProjectCreationReceipt) => boolean;
 	/** The path form now says why its folder was refused, so the status line need not. */
 	readonly onDirectoryRefusalShown: () => void;
+	/**
+	 * Opens a folder in the Project named, null for none; null where it only goes to the Workspace
+	 * that has the folder open.
+	 */
+	readonly openFolder: (
+		place: WorkbenchPlace,
+		projectId: string | null,
+	) => ActionExecution<unknown> | null;
 	readonly scope: ActionScope;
 	/** The Workbench's own, as the Sidebar's menu starts New Project through it. */
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
@@ -125,19 +127,19 @@ function underHome(path: string, home: string | null): string {
 }
 
 /**
- * Starts a Project from a folder a person selects or creates, through the New Project Action that
- * Search offers. The workflow belongs to the window rather than the sidebar, so it runs while the
- * sidebar is hidden. As in the TUI, a folder typed in the path form that the Server refuses reopens
- * the form with the typed text and the reason under it, unless another creation opened meanwhile.
+ * Opens a folder a person selects, or starts a Project in one made for it, through the New Project
+ * Action that Search offers. The workflow belongs to the window rather than the sidebar, so it runs
+ * while the sidebar is hidden. As in the TUI, a folder typed in the path form that the Server
+ * refuses reopens the form with the typed text and the reason under it, unless another creation
+ * opened meanwhile.
  */
 export function useWorkbenchProjectCreation({
 	acquisition,
 	activateCreatedProject,
 	createNewFolderProject,
-	createProject,
-	createWorkspaceAtDirectory,
 	isCreatedProjectActive,
 	onDirectoryRefusalShown,
+	openFolder,
 	scope,
 	typedRuntime,
 }: UseWorkbenchProjectCreationOptions): WorkbenchProjectCreationView {
@@ -150,21 +152,19 @@ export function useWorkbenchProjectCreation({
 	} | null>(null);
 	const workspaceTarget = React.useRef<WorkspaceTarget | null>(null);
 	const latestSubmission = React.useRef<PathFormSubmission | null>(null);
-	const createFromPath = useMemoizedFn((selectedPath: string): ActionExecution<unknown> => {
+	const openPath = useMemoizedFn((selectedPath: string): ActionExecution<unknown> | null => {
 		const target = workspaceTarget.current;
-		if (target === null) return createProject(selectedPath);
-		const other = target.otherMachine;
-		return other === undefined
-			? createWorkspaceAtDirectory(target.projectId, selectedPath)
-			: createWorkspaceAtDirectory(
-					target.projectId,
-					underHome(selectedPath, other.home),
-					other.machine,
-				);
+		const other = target?.otherMachine;
+		return openFolder(
+			other === undefined
+				? { path: selectedPath }
+				: { machine: other.machine, path: underHome(selectedPath, other.home) },
+			target?.projectId ?? null,
+		);
 	});
 	const folderAcquisition = useProjectFolderAcquisition({
 		acquisition,
-		createProject: createFromPath,
+		createProject: openPath,
 	});
 	const newFolder = useNewProjectFolder({
 		activateCreatedProject,
@@ -246,9 +246,9 @@ export function useWorkbenchProjectCreation({
 			title: pathTitle,
 		};
 		latestSubmission.current = submission;
-		const creation = createFromPath(submitted);
+		const creation = openPath(submitted);
 		setPathFormOpen(false);
-		void creation.completion.then((result) => {
+		void creation?.completion.then((result) => {
 			const reason = readWorkbenchDirectoryRefusal(result);
 			if (reason !== null) reopenRefused(submission, reason);
 		});

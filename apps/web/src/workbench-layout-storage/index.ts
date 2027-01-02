@@ -52,3 +52,8 @@ export {
 	readWorkbenchSidebarVisibility,
 	writeWorkbenchSidebarVisibility,
 } from './workbench-sidebar-visibility-storage';
+export {
+	readWorkbenchWorktreeRepositories,
+	writeWorkbenchWorktreeRepositories,
+} from './workbench-worktree-repositories-storage';
+export type { WorkbenchWorktreeRepositorySet } from './workbench-worktree-repositories-storage';

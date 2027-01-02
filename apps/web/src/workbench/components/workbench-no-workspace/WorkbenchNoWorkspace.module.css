@@ -1,0 +1,18 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-4);
+}
+
+.fact {
+	margin: 0 0 var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* The buttons' washes reach past their icons, which stand under the text above. */
+.way {
+	margin-inline-start: calc(var(--ob-ref-space-2-5) * -1);
+}

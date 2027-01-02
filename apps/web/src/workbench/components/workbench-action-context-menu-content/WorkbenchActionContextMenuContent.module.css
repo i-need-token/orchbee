@@ -1,0 +1,4 @@
+/* The menu widens to fit a whole label, as its submenus do. */
+.menu {
+	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
+}

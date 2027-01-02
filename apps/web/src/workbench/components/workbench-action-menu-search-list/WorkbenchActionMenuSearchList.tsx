@@ -31,7 +31,10 @@ export function WorkbenchActionMenuSearchList({
 			emptyLabel={groups.length === 0 ? catalog.emptyLabel(query) : undefined}
 			label={searchLabel}
 			query={query}
-			onQueryChange={setQuery}
+			onQueryChange={(next) => {
+				setQuery(next);
+				catalog.onQueryChange?.(next);
+			}}
 		>
 			{renderGroups(groups)}
 		</MenuSearch>

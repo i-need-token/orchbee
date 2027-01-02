@@ -4,7 +4,7 @@ import { memoryUserSettings } from '../../../__tests__/memoryUserSettings';
 import { WORKTREE_REPOSITORIES_KEY } from '../../../user-settings';
 import { createWorkbenchWorktreeDefaultsKeeper } from '../createWorkbenchWorktreeDefaultsKeeper';
 
-const defaults = { base: 'release', repository: '/home/me/app' };
+const defaults = [{ base: 'release', repository: '/home/me/app' }];
 
 // The file takes the list whole, so what an edit forgot would be deleted there.
 it('changes one value of one repository and leaves the rest of the list', async () => {

@@ -23,7 +23,6 @@ import {
 	navigationRowAriaKeyShortcuts,
 } from '../../../../utils/navigation-menu-shortcuts';
 import { projectNavigationMenu } from '../../../../utils/projectNavigationMenu';
-import { projectNewWorkspaceMenu } from '../../../../utils/projectNewWorkspaceMenu';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../model/workbench-terminal-location-activation';
@@ -34,11 +33,10 @@ import type { SidebarDragItem } from '../../model/sidebar-drag-destination';
 import type { SidebarNavigationGroup } from '../../model/sidebarNavigationGroups';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../hooks/useWorkspaceAgentMenu';
-import type { WorkspaceWorktreeMenu } from '../../../../hooks/useWorkspaceWorktrees';
+import type { StartWorkMenus } from '../../../../hooks/useStartWorkMenus';
 import type {
 	SidebarNavigationIcons,
 	WorkbenchProjectNavigationMessages,
-	WorkbenchSidebarWorkspaceCreation,
 	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
 } from '../../types/workbench-sidebar-types';
@@ -66,7 +64,6 @@ interface ProjectNavigationItemProps {
 	 * arrow key reaches without the chevron, shows its controls and has them in the Tab order.
 	 */
 	readonly alone: boolean;
-	readonly createWorkspace: (input: WorkbenchSidebarWorkspaceCreation) => void;
 	readonly state: ProjectWorkspaceState;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly showWorkspaceProjectCreation: (workspaceId: string) => void;
@@ -87,15 +84,6 @@ interface ProjectNavigationItemProps {
 		| undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly group: SidebarNavigationGroup;
-	/** The Project's Worktrees ▸, read from its first Workspace, the one named. */
-	readonly projectWorktrees: (sourceWorkspaceId: string | null) => WorkbenchActionMenuEntry | null;
-	/**
-	 * Reads a Workspace's repository again. A Workspace menu calls it for its Workspace when it opens,
-	 * and a Project menu for the Project's first Workspace.
-	 */
-	readonly refreshWorktrees: (workspaceId: string) => void;
-	/** Reads a Workspace's repository ahead of its menu, as the pointer or focus comes to its row. */
-	readonly prefetchWorktrees: (workspaceId: string) => void;
 	readonly onEntryPointerDown: (item: SidebarDragItem, event: PointerEvent<HTMLElement>) => void;
 	readonly removeProject: (projectId: string) => void;
 	readonly showProjectRename: (projectId: string) => void;
@@ -112,33 +100,15 @@ interface ProjectNavigationItemProps {
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
+	/** The rows that start work, for the Project's `+` and menu and for each Workspace's menu. */
+	readonly startWork: StartWorkMenus;
 	readonly workspaceLocations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
-	readonly worktreeMenu: (workspaceId: string) => WorkspaceWorktreeMenu;
-}
-
-/**
- * The Project's `+` menu: New Workspace ▸'s rows as one menu, one click shorter, its groups kept
- * apart under their headings, and, with no Project menu beside it, Worktrees ▸ after its leading
- * rows.
- */
-function projectAddMenu(
-	entry: WorkbenchActionMenuEntry,
-	worktrees: WorkbenchActionMenuEntry | null,
-): readonly WorkbenchActionMenuEntry[] {
-	if (entry.kind !== 'submenu') return [entry];
-	return entry.groups.flatMap((group, index): WorkbenchActionMenuEntry[] => [
-		...(index === 0 ? [] : [{ id: `${group.id}-separator`, kind: 'separator' as const }]),
-		// A group's heading says what its rows are, as the folders' does.
-		...(group.label === undefined ? group.commands : [{ ...group, kind: 'group' as const }]),
-		...(index === 0 && worktrees !== null ? [worktrees] : []),
-	]);
 }
 
 export function ProjectNavigationItem({
 	activateWorkspace,
 	activeLocation,
 	alone,
-	createWorkspace,
 	state,
 	setWorkspaceProject,
 	showWorkspaceProjectCreation,
@@ -153,9 +123,6 @@ export function ProjectNavigationItem({
 	messages,
 	navigateAgent,
 	group,
-	projectWorktrees,
-	refreshWorktrees,
-	prefetchWorktrees,
 	onEntryPointerDown,
 	removeProject,
 	showProjectRename,
@@ -169,24 +136,34 @@ export function ProjectNavigationItem({
 	rowEnd,
 	machineMenu,
 	fileBarMenu,
+	startWork,
 	workspaceLocations,
-	worktreeMenu,
 }: ProjectNavigationItemProps): ReactNode {
 	const menuFocus = useProjectNavigationMenuFocus();
 	const intl = useOrchbeeIntl();
 	const { project, workspaces, creations, pendingTitle, busy } = group;
-	const rowProgress = ({ files, label, target }: WorkbenchProgress): WorkspaceRowProgress => ({
-		files:
-			files === null || files.total === 0
-				? null
-				: intl.formatMessage(
-						target.kind === 'close'
-							? workbenchMessages.worktreeDeletingFiles
-							: workbenchMessages.worktreeCheckingOutFiles,
-						// Rounded down, so it says 100% only once no file is left.
-						{ share: Math.floor((files.done * 100) / files.total) / 100 },
-					),
-		label: intl.formatMessage(label),
+	const filesProgress = ({ files, repository, target }: WorkbenchProgress): string | null => {
+		if (files === null || files.total === 0) return null;
+		// Rounded down, so it says 100% only once no file is left.
+		const share = Math.floor((files.done * 100) / files.total) / 100;
+		const deletes = target.kind === 'close';
+		return repository === null
+			? intl.formatMessage(
+					deletes
+						? workbenchMessages.worktreeDeletingFiles
+						: workbenchMessages.worktreeCheckingOutFiles,
+					{ share },
+				)
+			: intl.formatMessage(
+					deletes
+						? workbenchMessages.worktreeDeletingFilesOf
+						: workbenchMessages.worktreeCheckingOutFilesOf,
+					{ repository, share },
+				);
+	};
+	const rowProgress = (item: WorkbenchProgress): WorkspaceRowProgress => ({
+		files: filesProgress(item),
+		label: intl.formatMessage(item.label),
 	});
 	const headerProgress = group.progress ?? (expanded ? undefined : busy.values().next().value);
 	// A folded heading is never current, but sidebar focus lands on the one hiding the active Workspace.
@@ -198,23 +175,12 @@ export function ProjectNavigationItem({
 	const shownWorkspaces = expanded
 		? workspaces
 		: workspaces.filter((workspace) => workspace.id === heldWorkspaceId);
-	// A Project's Worktrees ▸ reads the repository of its first Workspace, as the TUI's does.
-	const worktreeSourceId = workspaces[0]?.id ?? null;
-	const worktreesEntry = project === null ? null : projectWorktrees(worktreeSourceId);
-	const refreshProjectWorktrees = (open: boolean) => {
-		if (open && worktreeSourceId !== null) refreshWorktrees(worktreeSourceId);
+	const refreshStartWork = (open: boolean) => {
+		if (open && project !== null) startWork.refresh({ projectId: project.id });
 	};
-	const newWorkspaceMenu =
-		project === null
-			? null
-			: projectNewWorkspaceMenu({
-					createWorkspace,
-					machineMarks,
-					messages,
-					project,
-				});
+	const startWorkEntries = project === null ? [] : startWork.project(project);
 	const projectMenuEntries: readonly WorkbenchActionMenuEntry[] =
-		project === null || newWorkspaceMenu === null
+		project === null
 			? []
 			: projectNavigationMenu({
 					dissolve: () => removeProject(project.id),
@@ -227,9 +193,8 @@ export function ProjectNavigationItem({
 									showChooser: () => icons.showChooser({ kind: 'project', projectId: project.id }),
 								},
 					messages,
-					newWorkspace: newWorkspaceMenu,
 					showRename: () => showProjectRename(project.id),
-					worktrees: worktreesEntry,
+					startWork: startWorkEntries,
 				});
 	const name = project?.name ?? pendingTitle ?? messages.recents;
 	// A Project shows an icon before its name once a person chose one.
@@ -285,7 +250,7 @@ export function ProjectNavigationItem({
 			data-dragging={dragging || undefined}
 			data-project-id={project?.id}
 		>
-			{project === null || newWorkspaceMenu === null || group.progress !== undefined ? (
+			{project === null || group.progress !== undefined ? (
 				// Recents only folds: it has no menu and is neither held nor a destination.
 				<div
 					className={styles['heading']}
@@ -296,7 +261,7 @@ export function ProjectNavigationItem({
 			) : (
 				<ContextMenu
 					onOpenChange={(open, details) => {
-						refreshProjectWorktrees(open);
+						refreshStartWork(open);
 						menuFocus.onOpenChange(null, open, details);
 					}}
 				>
@@ -315,11 +280,13 @@ export function ProjectNavigationItem({
 								onKeyDown={(event) =>
 									handleNavigationRowKeyDown(event, () => showProjectRename(project.id))
 								}
+								onFocus={() => startWork.prefetch({ projectId: project.id })}
 								onPointerDown={
 									alone
 										? undefined
 										: (event) => onEntryPointerDown({ id: project.id, kind: 'project' }, event)
 								}
+								onPointerEnter={() => startWork.prefetch({ projectId: project.id })}
 							/>
 						}
 					>
@@ -327,8 +294,8 @@ export function ProjectNavigationItem({
 						<span className={styles['tools']}>
 							<Tooltip>
 								<WorkbenchSidebarDropdownMenu
-									onOpenChange={refreshProjectWorktrees}
-									entries={projectAddMenu(newWorkspaceMenu, worktreesEntry)}
+									onOpenChange={refreshStartWork}
+									entries={startWorkEntries}
 									trigger={
 										<TooltipTrigger
 											render={
@@ -348,7 +315,7 @@ export function ProjectNavigationItem({
 							</Tooltip>
 							<Tooltip>
 								<WorkbenchSidebarDropdownMenu
-									onOpenChange={refreshProjectWorktrees}
+									onOpenChange={refreshStartWork}
 									entries={projectMenuEntries}
 									trigger={
 										<TooltipTrigger
@@ -416,16 +383,14 @@ export function ProjectNavigationItem({
 								onPointerDown={(event) =>
 									onEntryPointerDown({ id: workspace.id, kind: 'workspace' }, event)
 								}
-								prefetchWorktrees={prefetchWorktrees}
-								refreshWorktrees={refreshWorktrees}
 								setWorkspaceProject={setWorkspaceProject}
 								showWorkspaceProjectCreation={showWorkspaceProjectCreation}
 								showWorkspaceRename={showWorkspaceRename}
+								startWork={startWork}
 								state={state}
 								toggleMainAgentRow={toggleMainAgentRow}
 								toggleWorkspaceAgents={toggleWorkspaceAgents}
 								workspace={workspace}
-								worktrees={worktreeMenu(workspace.id)}
 								machineMark={machineMarks?.workspaces[workspace.id] ?? null}
 								machineMarks={machineMarks}
 							/>

@@ -11,10 +11,20 @@ import { useWorkbenchDialogRequest } from './useWorkbenchDialogRequest';
 /** How long the question waits for Git before it opens without the facts and fills them in. */
 const FACTS_WAIT_MILLISECONDS = 400;
 
-/** What the removal question shows once it opens. */
-interface Shown extends Omit<Parameters<WorkbenchWorktreeRemovalRequest>[0], 'facts'> {
+type Question = Parameters<WorkbenchWorktreeRemovalRequest>[0];
+
+/** One worktree as the removal question shows it. */
+export interface WorkbenchWorktreeRemovalShownPart extends Omit<
+	Question['parts'][number],
+	'facts'
+> {
 	/** `reading` until Git answers; null where the Session cannot say. */
 	readonly facts: WorkbenchWorktreeRemovalFacts | 'reading' | null;
+}
+
+/** What the removal question shows once it opens. */
+interface Shown extends Omit<Question, 'parts'> {
+	readonly parts: readonly WorkbenchWorktreeRemovalShownPart[];
 }
 
 /** What the removal question shows while it is open. */
@@ -32,8 +42,8 @@ interface UseWorkbenchWorktreeRemovalOptions {
 }
 
 /**
- * The removal question, which opens once Git reports what the removal would discard, or after a
- * moment without it, and settles with what the person confirmed.
+ * The removal question, which opens once Git reports what the removal would discard, in each of its
+ * worktrees, or after a moment without it, and settles with what the person confirmed.
  */
 export function useWorkbenchWorktreeRemoval({
 	projectWorkspaceRuntime,
@@ -49,18 +59,27 @@ export function useWorkbenchWorktreeRemoval({
 		void,
 		Parameters<WorkbenchWorktreeRemovalRequest>,
 		ReturnType<WorkbenchWorktreeRemovalRequest>
-	>(({ facts, ...question }, signal) =>
+	>(({ parts, ...question }, signal) =>
 		openDialog(signal, (show) => {
-			// Git usually answers at once, so the question opens complete; otherwise it fills in.
-			const late = setTimeout(
-				() => show({ ...question, facts: 'reading' }),
-				FACTS_WAIT_MILLISECONDS,
+			const shown = parts.map(
+				(part): WorkbenchWorktreeRemovalShownPart => ({ ...part, facts: 'reading' }),
 			);
-			const fill = (known: WorkbenchWorktreeRemovalFacts | null): void => {
-				clearTimeout(late);
-				show({ ...question, facts: known });
+			let open = false;
+			const update = (): void => {
+				open = true;
+				show({ ...question, parts: [...shown] });
 			};
-			void facts.then(fill, () => fill(null));
+			// Git usually answers at once, so the question opens complete; otherwise it fills in.
+			const late = setTimeout(update, FACTS_WAIT_MILLISECONDS);
+			for (const [index, part] of parts.entries()) {
+				const fill = (known: WorkbenchWorktreeRemovalFacts | null): void => {
+					shown[index] = { ...part, facts: known };
+					const complete = shown.every(({ facts }) => facts !== 'reading');
+					if (complete) clearTimeout(late);
+					if (complete || open) update();
+				};
+				void part.facts.then(fill, () => fill(null));
+			}
 		}),
 	);
 

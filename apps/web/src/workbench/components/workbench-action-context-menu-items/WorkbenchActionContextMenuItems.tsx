@@ -49,7 +49,9 @@ export function WorkbenchActionContextMenuItems({
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
 			{command.reason === undefined ? (
-				<span className={styles['label']}>{command.label}</span>
+				<span className={styles['label']} data-menu-whole={command.whole === true ? '' : undefined}>
+					{command.label}
+				</span>
 			) : (
 				<span className={styles['words']}>
 					<span className={styles['label']}>{command.label}</span>
@@ -195,7 +197,12 @@ export function WorkbenchActionContextMenuItems({
 							<ContextMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<ContextMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
-									<span className={styles['label']}>{entry.label}</span>
+									<span
+										className={styles['label']}
+										data-menu-whole={entry.whole === true ? '' : undefined}
+									>
+										{entry.label}
+									</span>
 								</ContextMenuSubTrigger>
 								<ContextMenuSubContent className={styles['menu']}>
 									{groupItems(entry.groups)}

@@ -263,7 +263,7 @@ describe('registerWorkbenchProjectWorkspaceActions', () => {
 
 	it.each([
 		undefined,
-		{ projectId: FIRST_PROJECT_ID },
+		{ besideWorkspaceId: PRIMARY_WORKSPACE_ID },
 		{ projectId: FIRST_PROJECT_ID, path: '/chosen' },
 	])(
 		'reveals a created Workspace in a folded Project and gives its terminal the keyboard: %j',

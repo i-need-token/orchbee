@@ -72,7 +72,7 @@ export function WorkbenchActionMenuSearchSubmenu({
 		</>
 	);
 	const content = (
-		<SubContent className={styles['menu']}>
+		<SubContent className={styles[entry.wide === true ? 'wide' : 'menu']}>
 			<WorkbenchActionMenuSearchList catalog={entry} renderGroups={renderGroups} />
 		</SubContent>
 	);

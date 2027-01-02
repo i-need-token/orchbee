@@ -15,6 +15,7 @@ import {
 } from '../../client-update-progress';
 import {
 	isWorkbenchDirectoryRefusalNotice,
+	isWorkbenchWorktreeRefusalNotice,
 	readWorkbenchCloseSubject,
 	workbenchActionOutcomeNotice,
 	workbenchCloseProgressNotice,
@@ -112,7 +113,7 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportAgentNavigationUnavailable: () => void;
 	/** "Don't ask again" in a close question was not saved; it stays until a press. */
 	readonly reportCloseStopAskingNotSaved: () => void;
-	/** What a New Worktree form was asked to keep was not saved; it stays until a press. */
+	/** What a worktree form was asked to keep was not saved; it stays until a press. */
 	readonly reportWorktreeDefaultsNotSaved: () => void;
 	readonly reportDuplicationStopped: (stop: WorkbenchTabDuplicationStop) => void;
 	/**
@@ -153,6 +154,8 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly reportUpdatingMachines: (pending: number) => void;
 	/** A folder field now shows why its folder was refused, so the status line no longer says it. */
 	readonly withdrawDirectoryRefusal: () => void;
+	/** The New Branch form now shows why Git refused the branch, so the status line no longer says it. */
+	readonly withdrawWorktreeRefusal: () => void;
 }
 
 /** What the window says for each reason a Session did not keep a chosen icon. */
@@ -225,9 +228,12 @@ function reportingWorktrees(
 	const refusedForPage = (outcome: WorkbenchWorktreeOutcome): boolean =>
 		outcome.kind === 'failed' && outcome.cause === 'page-unsaved';
 	return {
+		branches: (workspaceId, text, panel) => worktrees.branches(workspaceId, text, panel),
 		discover: (workspaceId, panel, directory) => worktrees.discover(workspaceId, panel, directory),
-		locate: (workspaceId, panel, directory) => worktrees.locate(workspaceId, panel, directory),
-		removalFacts: (workspaceId) => worktrees.removalFacts(workspaceId),
+		known: (workspaceId) => worktrees.known(workspaceId),
+		leftBy: (workspaceId) => worktrees.leftBy(workspaceId),
+		removalFacts: (workspaceId, checkout) => worktrees.removalFacts(workspaceId, checkout),
+		repositoriesIn: (directory) => worktrees.repositoriesIn(directory),
 		run: async (command) => {
 			if (command.kind !== 'remove' || leaving === null) return report(command);
 			// As a close does, a removal asks only once a page of its Workspace refused it.
@@ -870,6 +876,11 @@ export function useWorkbenchAuthorityNotice(
 			current !== null && isWorkbenchDirectoryRefusalNotice(current) ? null : current,
 		);
 	});
+	const withdrawWorktreeRefusal = useMemoizedFn(() => {
+		setNotice((current) =>
+			current !== null && isWorkbenchWorktreeRefusalNotice(current) ? null : current,
+		);
+	});
 	React.useEffect(() => {
 		if (notice === null || notice.lifetime === 'until-replaced') return undefined;
 		if (notice.lifetime === 'timed') {
@@ -917,6 +928,7 @@ export function useWorkbenchAuthorityNotice(
 		reportUpdateWaiting,
 		reportUpdatingMachines,
 		withdrawDirectoryRefusal,
+		withdrawWorktreeRefusal,
 	};
 }
 

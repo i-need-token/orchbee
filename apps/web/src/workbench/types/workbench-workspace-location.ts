@@ -1,6 +1,9 @@
 /** What Git reported for the directory a Workspace's location names. */
 export interface WorkbenchWorkspaceGit {
-	/** The checked-out branch, or null when HEAD is detached or the directory is no repository. */
+	/**
+	 * The checked-out branch, or null when HEAD is detached or the directory is no repository. Of
+	 * several repositories it is the one they share, and the other facts are their sums.
+	 */
 	readonly branch: string | null;
 	/** Commits to push and to pull against the branch's upstream, or null without one. */
 	readonly divergence: { readonly ahead: number; readonly behind: number } | null;
@@ -10,6 +13,10 @@ export interface WorkbenchWorkspaceGit {
 	 * nothing, never zero.
 	 */
 	readonly changes: { readonly added: number; readonly removed: number } | null;
+	/** The worktrees in the directory, where it holds those of several repositories. */
+	readonly repositories?:
+		| readonly { readonly branch: string | null; readonly name: string }[]
+		| undefined;
 }
 
 /** Where a Workspace stands, as its sidebar row shows it. */

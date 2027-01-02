@@ -128,12 +128,14 @@ export function projectServerSnapshot(
 					? undefined
 					: shownDockedLayout(projectDockedArea(workspace.layout.root), emptiedAreas);
 			const floating = floatingAreaContext(workspace.layout?.floating, emptiedAreas);
+			const place = workspacePlace(workspace, directories);
 			return {
 				directory: projectWorkspaceDirectory(workspace, directories),
 				...(floating === undefined ? {} : { floatingTerminalContextId: floating }),
 				id: workspace.workspaceId,
 				...(layout === undefined ? {} : { layout }),
 				name: workspace.label,
+				...(place === undefined ? {} : { place }),
 				projectId: workspace.projectId,
 				// The first docked Area of Tabs the window shows.
 				terminalContextId:
@@ -212,10 +214,23 @@ function projectDockedArea(node: AreaNode): WorkbenchDockedArea {
 }
 
 /**
- * A Project's folders: each member Workspace's current directory, its first terminal's while that
- * differs from its primary Directory, in display order, each directory spelling once on each
- * machine, since a folder is a place on one machine. Mirrors `Navigation::project_folders` in the
- * Rust Workbench protocol.
+ * Where a Workspace stands: its first terminal's directory while that differs from its primary
+ * Directory, else that one, on the machine whose folder it is.
+ */
+function workspacePlace(
+	{ primaryDirectoryId, terminalDirectory }: Workspace,
+	directories: ReadonlyMap<string, Directory>,
+): WorkbenchPublication['workspaces'][number]['place'] {
+	const primary = primaryDirectoryId === null ? undefined : directories.get(primaryDirectoryId);
+	if (primary === undefined) return undefined;
+	const path = terminalDirectory ?? primary.path;
+	return primary.machine === undefined ? { path } : { machine: primary.machine, path };
+}
+
+/**
+ * A Project's folders: where each member Workspace stands, in display order, each directory
+ * spelling once on each machine, since a folder is a place on one machine. Mirrors
+ * `Navigation::project_folders` in the Rust Workbench protocol.
  */
 function projectFolders(
 	projectId: string,
@@ -224,21 +239,16 @@ function projectFolders(
 ): WorkbenchPublication['projects'][number]['folders'] {
 	const folders: WorkbenchPublication['projects'][number]['folders'][number][] = [];
 	for (const workspace of workspaces) {
-		if (workspace.projectId !== projectId || workspace.primaryDirectoryId === null) continue;
-		const primary = directories.get(workspace.primaryDirectoryId);
-		if (primary === undefined) continue;
-		const path = workspace.terminalDirectory ?? primary.path;
+		if (workspace.projectId !== projectId) continue;
+		const place = workspacePlace(workspace, directories);
 		if (
+			place !== undefined &&
 			!folders.some(
-				(folder) => folder.machine === primary.machine && sameDirectorySpelling(folder.path, path),
+				(folder) =>
+					folder.machine === place.machine && sameDirectorySpelling(folder.path, place.path),
 			)
 		) {
-			const { workspaceId } = workspace;
-			folders.push(
-				primary.machine === undefined
-					? { path, workspaceId }
-					: { machine: primary.machine, path, workspaceId },
-			);
+			folders.push({ ...place, workspaceId: workspace.workspaceId });
 		}
 	}
 	return folders;

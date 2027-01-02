@@ -677,7 +677,8 @@ describe('createServerWorkbenchAuthority', () => {
 		await authority.create(executionContext().context, {
 			focusedPanel: { panelId, presentationId: SECOND_PRESENTATION, workspaceId: THIRD_WORKSPACE },
 			projectId: null,
-			type: 'workspace-created-default',
+			type: 'workspace-created-beside',
+			workspaceId: THIRD_WORKSPACE,
 		});
 
 		expect(asked).toEqual([
@@ -722,7 +723,8 @@ describe('createServerWorkbenchAuthority', () => {
 			await authority.create(executionContext().context, {
 				focusedPanel: { panelId, presentationId, workspaceId: FAR_WORKSPACE },
 				projectId: null,
-				type: 'workspace-created-default',
+				type: 'workspace-created-beside',
+				workspaceId: FAR_WORKSPACE,
 			});
 
 			expect(asked).toEqual([
@@ -755,8 +757,13 @@ describe('createServerWorkbenchAuthority', () => {
 			},
 		],
 		[
-			'opens New Workspace in the directory the focused Workspace last reported when the Server cannot read it',
-			{ focusedPanel: null, projectId: null, type: 'workspace-created-default' },
+			'opens New Workspace in the directory the Workspace last reported when the Server cannot read it',
+			{
+				focusedPanel: null,
+				projectId: null,
+				type: 'workspace-created-beside',
+				workspaceId: SECOND_WORKSPACE,
+			},
 			SECOND_WORKSPACE,
 			{
 				label: 'elsewhere',
@@ -766,7 +773,12 @@ describe('createServerWorkbenchAuthority', () => {
 		],
 		[
 			'avoids every label the snapshot holds when no terminal reported a directory',
-			{ focusedPanel: null, projectId: null, type: 'workspace-created-default' },
+			{
+				focusedPanel: null,
+				projectId: null,
+				type: 'workspace-created-beside',
+				workspaceId: FIRST_WORKSPACE,
+			},
 			FIRST_WORKSPACE,
 			{
 				label: 'repo (3)',
@@ -775,8 +787,13 @@ describe('createServerWorkbenchAuthority', () => {
 			},
 		],
 		[
-			'opens New Workspace where this Client works when nothing is focused',
-			{ focusedPanel: null, projectId: null, type: 'workspace-created-default' },
+			'opens New Workspace where this Client works when there is none to open it beside',
+			{
+				focusedPanel: null,
+				projectId: null,
+				type: 'workspace-created-beside',
+				workspaceId: null,
+			},
 			null,
 			{
 				label: 'person',
@@ -820,7 +837,8 @@ describe('createServerWorkbenchAuthority', () => {
 			authority.create(executionContext().context, {
 				focusedPanel: null,
 				projectId: null,
-				type: 'workspace-created-default',
+				type: 'workspace-created-beside',
+				workspaceId: null,
 			}),
 		).resolves.toEqual({
 			kind: 'completed',

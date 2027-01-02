@@ -9,7 +9,8 @@ import type { WorkbenchSidebarRowEndChoice } from '../types/workbench-sidebar-ro
 interface UseWorkbenchSidebarMenuOptions {
 	/** Does what a row is for once the menu has closed and given the keyboard back. */
 	readonly afterMenu: (act: () => void) => void;
-	readonly createWorkspace: () => void;
+	/** Without any, the rows that start work have New Project… already. */
+	readonly hasWorkspaces: boolean;
 	/** The accounts' limits in the rail, where the Session's machines say them. */
 	readonly limits: WorkbenchLimitsView | undefined;
 	/** Whether the Session has saved a machine, whose name a row can end with. */
@@ -17,7 +18,6 @@ interface UseWorkbenchSidebarMenuOptions {
 	/** Whether a Project can start in a folder made for it. */
 	readonly newFolderAvailable: boolean;
 	readonly newProject: (folder: 'existing' | 'new') => void;
-	readonly newWorkspaceShortcutLabel: string | undefined;
 	readonly rowEnd: WorkbenchSidebarRowEndChoice;
 	readonly sidebarShortcutLabel: string | undefined;
 	readonly sidebarToggleLabel: string;
@@ -25,19 +25,18 @@ interface UseWorkbenchSidebarMenuOptions {
 }
 
 /**
- * The menu of the Sidebar's list as a whole, which its empty part opens, and so do the rail's mark
- * and what the rail leaves empty: what can be created, what the rows show at their end, which the eyes
- * in their cards switch too, whether the rail has the accounts' limits, and whether the Sidebar
- * shows.
+ * What the menu of the Sidebar's list as a whole has after the rows that start work, which its empty
+ * part opens, and so do the rail's mark and what the rail leaves empty: a Project in a folder made
+ * for it, what the rows show at their end, which the eyes in their cards switch too, whether the rail
+ * has the accounts' limits, and whether the Sidebar shows.
  */
 export function useWorkbenchSidebarMenu({
 	afterMenu,
-	createWorkspace,
+	hasWorkspaces,
 	limits,
 	machinesSaved,
 	newFolderAvailable,
 	newProject,
-	newWorkspaceShortcutLabel,
 	rowEnd,
 	sidebarShortcutLabel,
 	sidebarToggleLabel,
@@ -55,49 +54,17 @@ export function useWorkbenchSidebarMenu({
 			onToggle: () => rowEnd.toggle(part),
 		});
 		return [
-			{
-				icon: 'add',
-				id: 'new-workspace',
-				kind: 'command',
-				label: intl.formatMessage(workbenchMessages.projectCreateWorkspace),
-				onSelect: () => createWorkspace(),
-				shortcut: newWorkspaceShortcutLabel,
-			},
-			newFolderAvailable
-				? {
-						groups: [
-							{
-								commands: [
-									{
-										icon: 'folder-opened',
-										id: 'new-project-existing',
-										kind: 'command',
-										label: intl.formatMessage(workbenchMessages.projectSelectFolder),
-										onSelect: () => newProject('existing'),
-									},
-									{
-										icon: 'new-folder',
-										id: 'new-project-new',
-										kind: 'command',
-										label: intl.formatMessage(workbenchMessages.projectNewFolder),
-										onSelect: () => newProject('new'),
-									},
-								],
-								id: 'new-project-folder',
-							},
-						],
-						icon: 'folder',
-						id: 'new-project',
-						kind: 'submenu',
-						label: intl.formatMessage(workbenchMessages.projectMenuNew),
-					}
-				: {
-						icon: 'folder',
-						id: 'new-project',
-						kind: 'command',
-						label: intl.formatMessage(workbenchMessages.projectNew),
-						onSelect: () => newProject('existing'),
-					},
+			...(newFolderAvailable && hasWorkspaces
+				? [
+						{
+							icon: 'new-folder',
+							id: 'new-project',
+							kind: 'command',
+							label: intl.formatMessage(workbenchMessages.projectNew),
+							onSelect: () => newProject('new'),
+						} as const,
+					]
+				: []),
 			{ id: 'row-end-separator', kind: 'separator' },
 			{
 				checks: [
@@ -142,13 +109,12 @@ export function useWorkbenchSidebarMenu({
 		];
 	}, [
 		afterMenu,
-		createWorkspace,
+		hasWorkspaces,
 		intl,
 		limits,
 		machinesSaved,
 		newFolderAvailable,
 		newProject,
-		newWorkspaceShortcutLabel,
 		rowEnd,
 		sidebarShortcutLabel,
 		sidebarToggleLabel,

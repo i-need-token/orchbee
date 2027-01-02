@@ -6,7 +6,6 @@ import {
 	createTypedActionRuntime,
 	defineAction,
 	noActionInput,
-	type ActionExecution,
 	type ActionResult,
 	type ActionSignature,
 } from '@orchbee/actions';
@@ -26,30 +25,29 @@ import { useWorkbenchProjectCreation } from '../useWorkbenchProjectCreation';
 afterEach(cleanup);
 
 it.each([true, false])(
-	'creates a Workspace in its captured Project through folder selection or path entry: %s',
+	'opens a folder in its captured Project through folder selection or path entry: %s',
 	async (native) => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('workspace-directory');
 		const typedRuntime = createTypedActionRuntime<WorkbenchActionCatalog>(runtime);
-		const createWorkspaceAtDirectory = vi.fn<
-			(projectId: string, path: string) => ActionExecution<unknown>
-		>(() => testAction<void>({ kind: 'completed' }).execute());
+		const openFolder = vi.fn<Parameters<typeof useWorkbenchProjectCreation>[0]['openFolder']>(() =>
+			testAction<void>({ kind: 'completed' }).execute(),
+		);
 		const project = testAction<WorkbenchProjectCreationReceipt>({
 			kind: 'blocked',
 			code: 'unexpected-project',
 		});
-		const createProject = vi.fn<typeof project.execute>(() => project.execute());
+		const createNewFolderProject = vi.fn<typeof project.execute>(() => project.execute());
 		const rendered = renderHook(() =>
 			useWorkbenchProjectCreation({
 				acquisition: native
 					? { selectExistingFolder: () => Promise.resolve({ kind: 'selected', path: '/chosen' }) }
 					: undefined,
 				activateCreatedProject: () => testAction<void>({ kind: 'completed' }).execute(),
-				createNewFolderProject: createProject,
-				createProject,
-				createWorkspaceAtDirectory,
+				createNewFolderProject,
 				isCreatedProjectActive: () => false,
 				onDirectoryRefusalShown: () => {},
+				openFolder,
 				scope,
 				typedRuntime,
 			}),
@@ -66,11 +64,8 @@ it.each([true, false])(
 		if (!native) {
 			act(() => rendered.result.current.pathForm?.submit('/chosen'));
 		}
-		expect(createWorkspaceAtDirectory).toHaveBeenCalledExactlyOnceWith(
-			'addressed-project',
-			'/chosen',
-		);
-		expect(createProject).not.toHaveBeenCalled();
+		expect(openFolder).toHaveBeenCalledExactlyOnceWith({ path: '/chosen' }, 'addressed-project');
+		expect(createNewFolderProject).not.toHaveBeenCalled();
 		expect(rendered.result.current.pathForm).toBeNull();
 	},
 );

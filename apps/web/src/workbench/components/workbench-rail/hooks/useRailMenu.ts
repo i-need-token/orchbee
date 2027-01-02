@@ -3,37 +3,32 @@ import type { ContextMenu } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { ProjectWorkspaceState, WorkbenchProject } from '../../../../project-workspace';
-import { useWorkspaceCreationActivation } from '../../../hooks/useWorkspaceCreationActivation';
-import { useWorkspaceWorktrees } from '../../../hooks/useWorkspaceWorktrees';
-import type { WorkbenchTerminalLocationActivationOrigin } from '../../../model/workbench-terminal-location-activation';
-import type { WorkbenchActionContextMenuEntry } from '../../../types/workbench-action-menu';
+import { useStartWorkMenus } from '../../../hooks/useStartWorkMenus';
+import type {
+	WorkbenchActionContextMenuEntry,
+	WorkbenchActionMenuEntry,
+} from '../../../types/workbench-action-menu';
 import type {
 	WorkbenchNavigationIconChoices,
 	WorkbenchNavigationIcons,
 } from '../../../types/workbench-navigation-icons';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
+import type { StartWorkCommands } from '../../../types/workbench-start-work';
 import type {
 	WorkbenchWorkspaceLocation,
 	WorkbenchWorkspaceLocationSource,
 } from '../../../types/workbench-workspace-location';
 import { projectNavigationMenu } from '../../../utils/projectNavigationMenu';
-import { projectNewWorkspaceMenu } from '../../../utils/projectNewWorkspaceMenu';
 import { subscribeToNothing } from '../../../utils/subscribeToNothing';
 import { workbenchWorkspaceLocationLine } from '../../../utils/workbench-workspace-location-line';
 import type {
 	WorkbenchProjectNavigationMessages,
-	WorkbenchSidebarWorkspaceCreation,
 	WorkbenchWorktreeCommands,
 } from '../../workbench-sidebar/types/workbench-sidebar-types';
 
 const NO_LOCATIONS: ReadonlyMap<string, WorkbenchWorkspaceLocation> = new Map();
 
 export interface RailMenuOptions {
-	readonly activateWorkspace: (
-		workspaceId: string,
-		origin: WorkbenchTerminalLocationActivationOrigin,
-	) => void;
-	readonly createWorkspace: (input?: WorkbenchSidebarWorkspaceCreation) => void;
 	readonly iconChoices: WorkbenchNavigationIconChoices | null;
 	/** Each Workspace's machine, which a Project's folder on another machine names. */
 	readonly machineMarks: WorkbenchMachineMarks | null;
@@ -42,9 +37,9 @@ export interface RailMenuOptions {
 	readonly navigationIcons: WorkbenchNavigationIcons | undefined;
 	readonly projectWorkspaceState: ProjectWorkspaceState;
 	readonly removeProject: (projectId: string) => void;
-	/** The menu of the list as a whole. */
+	/** What the menu of the list as a whole has after the rows that start work. */
 	readonly sidebarMenu: readonly WorkbenchActionContextMenuEntry[];
-	readonly subscribeNavigation: (listener: () => void) => () => void;
+	readonly startWork: StartWorkCommands;
 	readonly workspaceLocationSource: WorkbenchWorkspaceLocationSource | undefined;
 	/** Absent where the authority cannot reach Git for its Workspaces. */
 	readonly worktreeCommands: WorkbenchWorktreeCommands | undefined;
@@ -60,9 +55,16 @@ interface RailMenu {
 	readonly open: boolean;
 	/** Whether the open menu is that Project's, or for null the list's. */
 	readonly openOf: (projectId: string | null) => boolean;
-	/** Reads a Project's repository ahead of its menu, as the pointer or focus comes to its tile. */
-	readonly prefetch: (projectId: string) => void;
+	/**
+	 * Reads Git ahead of a Project's menu, or for null of what the `+` offers, as the pointer or focus
+	 * comes to its control.
+	 */
+	readonly prefetch: (projectId: string | null) => void;
+	/** Reads Git again for what the `+` offers, as its menu opens. */
+	readonly refreshStartWork: () => void;
 	readonly renaming: WorkbenchProject | null;
+	/** What the `+` offers. */
+	readonly startWorkEntries: readonly WorkbenchActionMenuEntry[];
 }
 
 /**
@@ -71,8 +73,6 @@ interface RailMenu {
  * menu opens, its icon's chooser and its rename, since the Sidebar may be hidden.
  */
 export function useRailMenu({
-	activateWorkspace,
-	createWorkspace,
 	iconChoices,
 	machineMarks,
 	messages,
@@ -80,11 +80,11 @@ export function useRailMenu({
 	projectWorkspaceState,
 	removeProject,
 	sidebarMenu,
-	subscribeNavigation,
+	startWork,
 	workspaceLocationSource,
 	worktreeCommands,
 }: RailMenuOptions): RailMenu {
-	const { projects, workspaces } = projectWorkspaceState;
+	const { projects } = projectWorkspaceState;
 	const [menuOpen, setMenuOpen] = React.useState(false);
 	// Whose menu it is, kept while a closed one fades out.
 	const [menuProjectId, setMenuProjectId] = React.useState<string | null>(null);
@@ -92,18 +92,11 @@ export function useRailMenu({
 	const [renamedProjectId, setRenamedProjectId] = React.useState<string | null>(null);
 	const projectOf = (projectId: string | null): WorkbenchProject | null =>
 		projects.find(({ id }) => id === projectId) ?? null;
-	const activation = useWorkspaceCreationActivation({
-		activateWorkspace: (workspaceId) => activateWorkspace(workspaceId, 'other'),
-		projectWorkspaceState,
-		subscribeNavigation,
-	});
 	// What is known already is enough, and a subscriber would have Git read every Workspace.
 	const readLocations = (): ReadonlyMap<string, WorkbenchWorkspaceLocation> =>
 		workspaceLocationSource?.getSnapshot() ?? NO_LOCATIONS;
 	const locations = React.useSyncExternalStore(subscribeToNothing, readLocations, readLocations);
-	const worktrees = useWorkspaceWorktrees({
-		beginWorkspaceActivation: activation.begin,
-		commands: worktreeCommands,
+	const menus = useStartWorkMenus({
 		locations: {
 			get: (workspaceId) => {
 				const location = locations.get(workspaceId);
@@ -112,10 +105,12 @@ export function useRailMenu({
 					: { line: workbenchWorkspaceLocationLine(location) };
 			},
 		},
+		machineMarks,
+		projectWorkspaceState,
+		startWork,
+		worktreeCommands,
 	});
-	/** The Workspace whose repository a Project's Worktrees ▸ lists: its first, as in the Sidebar. */
-	const worktreeSourceOf = (projectId: string): string | null =>
-		workspaces.find((workspace) => workspace.projectId === projectId)?.id ?? null;
+	const placeOf = (projectId: string | null) => (projectId === null ? null : { projectId });
 
 	const menuProject = projectOf(menuProjectId);
 	const open = menuOpen && (menuProjectId === null || menuProject !== null);
@@ -125,7 +120,7 @@ export function useRailMenu({
 		closeRename: useMemoizedFn(() => setRenamedProjectId(null)),
 		entries:
 			menuProject === null
-				? sidebarMenu
+				? [...menus.list(), ...sidebarMenu]
 				: projectNavigationMenu({
 						dissolve: () => removeProject(menuProject.id),
 						icon:
@@ -138,14 +133,8 @@ export function useRailMenu({
 										showChooser: () => setChoosingProjectId(menuProject.id),
 									},
 						messages,
-						newWorkspace: projectNewWorkspaceMenu({
-							createWorkspace,
-							machineMarks,
-							messages,
-							project: menuProject,
-						}),
 						showRename: () => setRenamedProjectId(menuProject.id),
-						worktrees: worktrees.projectEntry(worktreeSourceOf(menuProject.id)),
+						startWork: menus.project(menuProject),
 					}),
 		onOpenChange: useMemoizedFn((next, { event }) => {
 			setMenuOpen(next);
@@ -154,15 +143,13 @@ export function useRailMenu({
 				event.target instanceof Element ? event.target.closest('[data-rail-project]') : null;
 			const projectId = tile?.getAttribute('data-rail-project') ?? null;
 			setMenuProjectId(projectId);
-			const source = projectId === null ? null : worktreeSourceOf(projectId);
-			if (source !== null) worktrees.refresh(source);
+			menus.refresh(placeOf(projectId));
 		}),
 		open,
 		openOf: (projectId) => open && menuProjectId === projectId,
-		prefetch: useMemoizedFn((projectId: string) => {
-			const source = worktreeSourceOf(projectId);
-			if (source !== null) worktrees.prefetch(source);
-		}),
+		prefetch: useMemoizedFn((projectId: string | null) => menus.prefetch(placeOf(projectId))),
+		refreshStartWork: useMemoizedFn(() => menus.refresh(null)),
 		renaming: projectOf(renamedProjectId),
+		startWorkEntries: menus.list(),
 	};
 }

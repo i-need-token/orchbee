@@ -17,6 +17,14 @@
 			"kind": "new"
 		},
 		{
+			"id": "start-work",
+			"kind": "new"
+		},
+		{
+			"id": "feature-repositories",
+			"kind": "new"
+		},
+		{
 			"id": "html-pages",
 			"kind": "new"
 		},
@@ -154,10 +162,6 @@
 		},
 		{
 			"id": "installed-agents",
-			"kind": "fixed"
-		},
-		{
-			"id": "worktree-reasons",
 			"kind": "fixed"
 		},
 		{

@@ -1,0 +1,58 @@
+.list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A field in place of the base leaves the row as high as it was. */
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	min-block-size: var(--ob-ref-size-control-sm);
+}
+
+.name {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.name > span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.row[data-ticked] .name {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.end {
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-control-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The words end where the plain ones above and below do; the button's wash reaches past them. */
+.end:has(> .from) {
+	margin-inline-end: calc(var(--ob-ref-space-2) * -1);
+}
+
+.from {
+	max-inline-size: 100%;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.base {
+	inline-size: calc(var(--ob-ref-space-8) * 5);
+}

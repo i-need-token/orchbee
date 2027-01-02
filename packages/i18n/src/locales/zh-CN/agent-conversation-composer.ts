@@ -66,7 +66,7 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.start.agent': 'Agent',
 	'agentConversationComposer.start.folder': '文件夹',
 	'agentConversationComposer.start.lastShown': '{agent} 停下前显示的内容',
-	'agentConversationComposer.start.newWorktree': '新工作树',
+	'agentConversationComposer.start.newWorktree': '新 worktree',
 	'agentConversationComposer.start.notChanged': '没改成你选的启动方式',
 	'agentConversationComposer.start.starting': '正在启动 {agent}…',
 	'agentConversationComposer.start.taking': '正在把消息交给 {agent}…',

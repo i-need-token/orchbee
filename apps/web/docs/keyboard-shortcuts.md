@@ -87,7 +87,7 @@ composition reports Windows from `navigator.platform`, it is checked before the 
 never applies in the Find surface, and macOS and Linux keep only their catalog copy chord. The TUI
 applies the same rule on Windows.
 
-New Workspace and the shortcut reference carry the TUI's `Ctrl+B Shift+N` and `Ctrl+B ?` with the platform modifier: `Cmd+Shift+N` and `Ctrl+Shift+N` create a Workspace as New workspace on the rail does, where the focused Panel stands or in [the listed Project](project-workspace.md#the-listed-project), and `Ctrl+Shift+/` opens Settings on the shortcut reference. Apple takes `Cmd+/` because `Cmd+?` opens the system's Help search. The sidebar toggle stays `Cmd+B` on Apple but `Ctrl+Shift+B` on Standard, where `Ctrl+B` is the TUI's prefix and readline's backward-char. A browser that keeps `Ctrl+Shift+N` for its own private window never delivers it to the page; Desktop receives it, and the row and Search still create a Workspace.
+New Workspace and the shortcut reference carry the TUI's `Ctrl+B Shift+N` and `Ctrl+B ?` with the platform modifier: `Cmd+Shift+N` and `Ctrl+Shift+N` create [another Workspace in the same folder](project-workspace.md#starting-work) at once, where the focused Panel stands or in [the listed Project](project-workspace.md#the-listed-project), and `Ctrl+Shift+/` opens Settings on the shortcut reference. Apple takes `Cmd+/` because `Cmd+?` opens the system's Help search. The sidebar toggle stays `Cmd+B` on Apple but `Ctrl+Shift+B` on Standard, where `Ctrl+B` is the TUI's prefix and readline's backward-char. A browser that keeps `Ctrl+Shift+N` for its own private window never delivers it to the page; Desktop receives it, and the row and Search still create a Workspace.
 
 Prompt navigation uses `Mod+Up` and `Mod+Down`, as VS Code's terminal does. Line, page, top and bottom history navigation uses `Ctrl+Shift+Arrow/Page/Home/End`, with one row of page overlap. Each Action has one customizable effective binding. The terminal package owns [Prompt navigation](../../../packages/terminal/docs/prompt-navigation.md) and [Keyboard scrollback](../../../packages/terminal/docs/keyboard-scrollback.md).
 
@@ -516,7 +516,7 @@ one physical chord rather than VS Code's chord sequences, uses its own effective
 localized metadata, and makes the recording path discovery-only rather than an editing command. A
 sequence matches by either of its steps.
 
-New Worktree and Open Worktree from the focused Panel (`workbench.worktree.active.create` and `workbench.worktree.active.open`), the counterparts of the TUI's `Ctrl+B W` and `Ctrl+B O`, have no default key and run from Action search. Standard `Ctrl+Shift+W` already closes the active terminal and `Mod+Shift+O` shows keyboard hints, and a `Ctrl+Alt` chord types an AltGr character on many Windows layouts, so no chord carries the TUI's mnemonic without taking one from the terminal or another command.
+New Branch with Its Own Files and Open Existing Branch from the focused Panel (`workbench.worktree.active.create` and `workbench.branch.open`), the counterparts of the TUI's `Ctrl+B W` and `Ctrl+B O`, have no default key and run from Action search. Standard `Ctrl+Shift+W` already closes the active terminal and `Mod+Shift+O` shows keyboard hints, and a `Ctrl+Alt` chord types an AltGr character on many Windows layouts, so no chord carries the TUI's mnemonic without taking one from the terminal or another command.
 
 ## Text field editing
 

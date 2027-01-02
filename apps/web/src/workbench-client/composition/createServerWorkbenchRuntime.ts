@@ -267,6 +267,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly worktreeRemovalFacts?: boolean | undefined;
 	/**
+	 * Whether the Session's Server finds every repository in reach and works in several at once, as its
+	 * handshake answer lists `worktree-sets`.
+	 */
+	readonly worktreeSets?: boolean | undefined;
+	/**
 	 * Whether the Session serves web pages, as its handshake answer lists `workbench-web-pages`, and
 	 * with them the checked paste that carries a page's text into an Agent at work.
 	 */
@@ -381,6 +386,7 @@ export function createServerWorkbenchRuntime({
 	workspaceIdle = false,
 	worktreesPath = false,
 	worktreeRemovalFacts = false,
+	worktreeSets = false,
 	webPageCommands = false,
 	localPages = false,
 	showsProcesses = false,
@@ -614,6 +620,7 @@ export function createServerWorkbenchRuntime({
 		workspaceIdle,
 		worktreesPath,
 		worktreeRemovalFacts,
+		worktreeSets,
 		pagesConfirmingLeave,
 		localPages,
 		processes,

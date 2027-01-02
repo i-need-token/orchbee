@@ -10,9 +10,11 @@ import type { WorkbenchWorktreeRemovalInput } from '../../actions/workbench-acti
 import type { WorkbenchSidebarWorkspaceLocation } from '../../components/workbench-sidebar/hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkbenchWorktreeCommands } from '../../components/workbench-sidebar/types/workbench-sidebar-types';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
+import type { WorkbenchRepositorySurvey } from '../../types/workbench-repositories';
 import type {
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktreeRemoval,
 } from '../../types/workbench-worktrees';
 import { useWorkspaceWorktrees } from '../useWorkspaceWorktrees';
 
@@ -67,51 +69,72 @@ const TIMED_OUT: WorkbenchWorktreeDiscoveryResult = {
 	reason: 'unavailable',
 	stoppedRemoval: null,
 };
-const GIT: WorkbenchWorktreeDiscoveryResult = {
-	discovery: { checkouts: [], removal: null, workspaceId: WORKSPACE },
-	kind: 'discovered',
-	stoppedRemoval: null,
-};
 
-/** A Workspace in a linked checkout it may remove, with `terminals` running there. */
-function removable(terminals: number): WorkbenchWorktreeDiscoveryResult {
+/** A repository with a worktree for each branch, and whether a Workspace stands there. */
+function survey(
+	...checkouts: readonly (readonly [branch: string, workspaceStands: boolean])[]
+): WorkbenchRepositorySurvey {
 	return {
-		discovery: {
-			checkouts: [],
-			removal: { branch: 'feature', path: 'C:\\worktrees\\feature', terminalCount: terminals },
-			workspaceId: WORKSPACE,
-		},
-		kind: 'discovered',
-		stoppedRemoval: null,
+		groupName: null,
+		repositories: [
+			{
+				base: null,
+				branches: [],
+				checkouts: checkouts.map(([branch, workspaceStands]) => ({
+					branch,
+					linked: true,
+					missing: false,
+					path: `C:\\worktrees\\${branch}`,
+					workspaces: workspaceStands ? [{ workspaceId: `in-${branch}` }] : [],
+				})),
+				commonDirectory: 'C:\\repo\\.git',
+				directory: 'C:\\repo',
+				moreBranches: false,
+				name: 'repo',
+				root: 'C:\\repo',
+				stoodIn: true,
+			},
+		],
+		source: 'C:\\repo',
+		together: true,
 	};
 }
 
 function discovered(
-	...checkouts: readonly (readonly [branch: string, workspaceStands: boolean])[]
+	found: WorkbenchRepositorySurvey,
+	removal: WorkbenchWorktreeRemoval | null = null,
 ): WorkbenchWorktreeDiscoveryResult {
 	return {
-		discovery: {
-			checkouts: checkouts.map(([branch, workspaceStands]) => ({
-				branch,
-				path: `C:\\worktrees\\${branch}`,
-				workspaceStands,
-			})),
-			removal: null,
-			workspaceId: WORKSPACE,
-		},
+		discovery: { removal, survey: found, workspaceId: WORKSPACE },
 		kind: 'discovered',
 		stoppedRemoval: null,
 	};
 }
 
-/** The checkout group of a Worktrees ▸ entry: its heading and each row's label and state. */
-function checkoutGroup(entry: WorkbenchActionMenuEntry | null) {
-	if (entry?.kind !== 'search-submenu') return null;
-	const group = entry.groups('').find((candidate) => candidate.id === 'worktree-checkouts');
-	return {
-		heading: group?.label,
-		rows: group?.commands.map((row) => ({ disabled: row.disabled === true, label: row.label })),
-	};
+const GIT = discovered(survey());
+
+/** A Workspace in a linked checkout it may remove, with `terminals` running there. */
+function removable(terminals: number): WorkbenchWorktreeDiscoveryResult {
+	return discovered(survey(), {
+		branch: 'feature',
+		path: 'C:\\worktrees\\feature',
+		terminalCount: terminals,
+	});
+}
+
+/** The groups of Open Existing Branch ▸: each heading with its rows. */
+function branchGroups(entries: readonly WorkbenchActionMenuEntry[]) {
+	const entry = entries.find(({ id }) => id === 'existing-branch');
+	return entry?.kind === 'search-submenu'
+		? entry.groups('').map(({ commands, label }) => ({
+				heading: label,
+				rows: commands.map((row) => ({
+					detail: row.detail,
+					disabled: row.disabled === true,
+					label: row.label,
+				})),
+			}))
+		: null;
 }
 
 /** Each read waits until the test answers it. */
@@ -120,6 +143,8 @@ function renderWorktrees(initial: ReadonlyMap<string, WorkbenchSidebarWorkspaceL
 	const removed: WorkbenchWorktreeRemovalInput[] = [];
 	const refused: WorkbenchWorktreeFailureCause[] = [];
 	const commands: WorkbenchWorktreeCommands = {
+		addRepository: rejected,
+		branches: () => Promise.resolve(null),
 		create: rejected,
 		discover: () =>
 			new Promise((resolve) => {
@@ -134,22 +159,11 @@ function renderWorktrees(initial: ReadonlyMap<string, WorkbenchSidebarWorkspaceL
 		resume: rejected,
 	};
 	const rendered = renderHook(
-		({ locations }) =>
-			useWorkspaceWorktrees({
-				beginWorkspaceActivation: () => () => undefined,
-				commands,
-				locations,
-			}),
+		({ locations }) => useWorkspaceWorktrees({ commands, locations, workspaces: [] }),
 		{ initialProps: { locations: initial }, wrapper: I18nWrapper },
 	);
-	/** Whether the Workspace menu and the Project menu each show Worktrees ▸ now. */
-	const shown = () => {
-		const { menu, projectEntry } = rendered.result.current;
-		return {
-			project: projectEntry(WORKSPACE) !== null,
-			workspace: menu(WORKSPACE).entry !== null,
-		};
-	};
+	/** Whether the rows that open a branch show now. */
+	const shown = () => rendered.result.current.branches(WORKSPACE).length > 0;
 	/** Opens the menu again, so Git is asked again; `answer` settles that read. */
 	const reopen = () => act(() => rendered.result.current.refresh(WORKSPACE));
 	const answer = async (result: WorkbenchWorktreeDiscoveryResult) => {
@@ -161,15 +175,8 @@ function renderWorktrees(initial: ReadonlyMap<string, WorkbenchSidebarWorkspaceL
 		await answer(result);
 		return { after: shown(), during };
 	};
-	const removal = () => rendered.result.current.menu(WORKSPACE).removal;
-	/** The checkout group of the Workspace menu's and the Project menu's Worktrees ▸. */
-	const listed = () => {
-		const { menu, projectEntry } = rendered.result.current;
-		return {
-			project: checkoutGroup(projectEntry(WORKSPACE)),
-			workspace: checkoutGroup(menu(WORKSPACE).entry),
-		};
-	};
+	const removal = () => rendered.result.current.own(WORKSPACE).removal;
+	const listed = () => branchGroups(rendered.result.current.branches(WORKSPACE));
 	return {
 		answer,
 		listed,
@@ -186,49 +193,50 @@ function renderWorktrees(initial: ReadonlyMap<string, WorkbenchSidebarWorkspaceL
 afterEach(() => cleanup());
 
 describe('useWorkspaceWorktrees', () => {
-	const hidden = { project: false, workspace: false };
-	const visible = { project: true, workspace: true };
-
-	it('never shows Worktrees ▸ for a folder outside Git, before, during, or after its read', async () => {
+	it('never shows the branches for a folder outside Git, before, during, or after its read', async () => {
 		const worktrees = renderWorktrees(location({ kind: 'folder', text: 'C:\\notes' }));
 
-		expect(worktrees.shown()).toEqual(hidden);
-		await expect(worktrees.read(NOT_REPOSITORY)).resolves.toEqual({
-			after: hidden,
-			during: hidden,
-		});
-		await expect(worktrees.read(TIMED_OUT)).resolves.toEqual({ after: hidden, during: hidden });
+		expect(worktrees.shown()).toBe(false);
+		await expect(worktrees.read(NOT_REPOSITORY)).resolves.toEqual({ after: false, during: false });
+		await expect(worktrees.read(TIMED_OUT)).resolves.toEqual({ after: false, during: false });
 	});
 
-	it('shows Worktrees ▸ once Git is known there, and hides it again after a failed read', async () => {
+	it('shows the branches once Git is known there, and hides them after a failed read', async () => {
 		const worktrees = renderWorktrees(location({ kind: 'folder', text: 'C:\\notes' }));
 		await worktrees.read(NOT_REPOSITORY);
 
 		// The terminal changed into a repository, and Git named its branch.
 		worktrees.rerender({ locations: location({ kind: 'branch', text: 'main' }) });
-		expect(worktrees.shown()).toEqual(visible);
-		await expect(worktrees.read(TIMED_OUT)).resolves.toEqual({ after: hidden, during: visible });
+		expect(worktrees.shown()).toBe(true);
+		await expect(worktrees.read(TIMED_OUT)).resolves.toEqual({ after: false, during: true });
 
-		// A detached checkout shows no branch, so only a read that finds Git shows the submenu.
+		// A detached checkout shows no branch, so only a read that finds Git shows the rows.
 		worktrees.rerender({ locations: location({ kind: 'folder', text: 'C:\\repo' }) });
-		expect(worktrees.shown()).toEqual(hidden);
-		await expect(worktrees.read(GIT)).resolves.toEqual({ after: visible, during: hidden });
+		expect(worktrees.shown()).toBe(false);
+		await expect(worktrees.read(GIT)).resolves.toEqual({ after: true, during: false });
 	});
 
-	it('offers to open only the checkouts no Workspace stands in, under a heading', async () => {
+	it('lists what is left on disk apart from what a Workspace has, and says where there is nothing', async () => {
 		const worktrees = renderWorktrees(location({ kind: 'branch', text: 'main' }));
-		await worktrees.read(discovered(['taken', true], ['free', false]));
-		const { project, workspace } = worktrees.listed();
-		expect(workspace).toEqual(project);
-		expect(workspace?.heading).toEqual(expect.any(String));
-		expect(workspace?.rows).toEqual([{ disabled: false, label: 'free' }]);
+		await worktrees.read(discovered(survey(['taken', true], ['free', false])));
+		expect(worktrees.listed()).toEqual([
+			{
+				heading: expect.any(String),
+				rows: [{ detail: undefined, disabled: false, label: 'free' }],
+			},
+			{
+				heading: expect.any(String),
+				rows: [{ detail: expect.any(String), disabled: false, label: 'taken' }],
+			},
+		]);
 
-		// Every other checkout has its Workspace, so one disabled row says so in place of the list.
-		await worktrees.read(discovered(['taken', true]));
-		const rows = worktrees.listed().workspace?.rows;
-		expect(rows).toHaveLength(1);
-		expect(rows?.[0]).toMatchObject({ disabled: true });
-		expect(rows?.[0]?.label).not.toEqual('taken');
+		await worktrees.read(GIT);
+		expect(worktrees.listed()).toEqual([
+			{
+				heading: undefined,
+				rows: [{ detail: undefined, disabled: true, label: expect.any(String) }],
+			},
+		]);
 	});
 
 	it('shows the last answer at once while Git is asked again, and acts on the new one', async () => {
@@ -242,7 +250,7 @@ describe('useWorkspaceWorktrees', () => {
 		act(() => worktrees.removal()?.onSelect(CLICK));
 		expect(worktrees.removed).toEqual([]);
 		await worktrees.answer(removable(3));
-		expect(worktrees.removed).toEqual([expect.objectContaining({ terminalCount: 3 })]);
+		expect(worktrees.removed.map(({ removal }) => removal.terminalCount)).toEqual([3]);
 
 		// An answer that no longer offers the removal says why instead.
 		worktrees.reopen();

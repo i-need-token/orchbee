@@ -158,7 +158,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.categories.appearance': '外观',
 	'terminal.settings.page.categories.themes': '主题',
 	'terminal.settings.page.categories.terminal': '终端',
-	'terminal.settings.page.categories.worktrees': '工作树',
+	'terminal.settings.page.categories.worktrees': 'Worktree',
 	'terminal.settings.page.categories.fileBar': '文件栏',
 	'terminal.settings.page.categories.notifications': '通知',
 	'terminal.settings.page.categories.keyboard': '快捷键',
@@ -227,7 +227,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.about.github.label': 'GitHub',
 	'terminal.settings.page.about.github.description': '点个 Star，能让更多人知道 Orchbee。',
 	'terminal.settings.page.groups.worktreeLocation': '位置',
-	'terminal.settings.page.worktrees.path.label': '工作树位置',
+	'terminal.settings.page.worktrees.path.label': 'Worktree 位置',
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, 工作树, 目录, 文件夹, 路径, 规则',
 	'terminal.settings.page.worktrees.path.description':
@@ -238,13 +238,13 @@ export const zhCNTerminalSettingsMessages = {
 		'请使用不超过 4096 字节、不含控制字符的文件夹路径。',
 	'terminal.settings.page.worktrees.path.unknownVariable': '花括号里只能写 {repo} 或 {branch}。',
 	'terminal.settings.page.worktrees.path.missingBranch':
-		'请包含 {branch}，让每个工作树有自己的文件夹。',
+		'请包含 {branch}，让每个 worktree 有自己的文件夹。',
 	'terminal.settings.page.groups.worktreeBase': '起点',
 	'terminal.settings.page.worktrees.base.label': '默认起点',
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, 工作树, 分支, 标签, 提交, HEAD, 基准',
 	'terminal.settings.page.worktrees.base.description':
-		'新建工作树时起点留空，新分支就从这里开始，例如 origin/main。没有它的仓库使用 HEAD。',
+		'新建 worktree 时起点留空，新分支就从这里开始，例如 origin/main。没有它的仓库使用 HEAD。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'请使用有效的分支、标签或提交，最多 1024 个字节。',
 	'terminal.settings.page.groups.worktreeRepositories': '仓库',
@@ -262,15 +262,15 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.label': '仓库文件夹',
 	'terminal.settings.page.worktrees.repositories.folder.invalid': '请使用完整路径，或以 ~ 开头。',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'新建工作树时起点留空，新分支就从这里开始。仓库里没有它时会创建失败。',
+		'新建 worktree 时起点留空，新分支就从这里开始。仓库里没有它时会创建失败。',
 	'terminal.settings.page.worktrees.repositories.commands.label': '初始化命令',
 	'terminal.settings.page.worktrees.repositories.commands.description':
-		'每行一条，在每个新工作树里用单独的标签页依次运行。仅用于你信任的代码，包括你要检出的分支。',
+		'每行一条，在每个新 worktree 里用单独的标签页依次运行。仅用于你信任的代码，包括你要检出的分支。',
 	'terminal.settings.page.worktrees.repositories.commands.tooLong':
 		'最多 64 条命令，合计不超过 4096 字节。',
 	'terminal.settings.page.worktrees.repositories.remove.label': '移出列表',
 	'terminal.settings.page.worktrees.repositories.remove.description':
-		'只移除这些设置，仓库、工作树和其中的文件都会保留。',
+		'只移除这些设置，仓库、worktree 和其中的文件都会保留。',
 	'terminal.settings.page.updating': '正在更新设置…',
 	'terminal.settings.page.groups.afterRestart': '重启之后',
 	'terminal.settings.page.groups.appAppearance': '应用外观',

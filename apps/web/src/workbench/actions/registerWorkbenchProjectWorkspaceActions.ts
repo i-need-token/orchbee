@@ -27,6 +27,7 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
+import { newWorkspaceSource } from '../utils/new-workspace-source';
 import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import { closeReturningToTerminal } from './closeReturningToTerminal';
 import {
@@ -58,6 +59,8 @@ interface RegisterWorkbenchProjectWorkspaceActionsOptions {
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
+	/** Called as a Workspace is about to close; what it returns is called once it has closed. */
+	readonly workspaceClosing?: ((workspaceId: string) => () => void) | undefined;
 }
 
 function resultFor(transition: ReturnType<WorkbenchProjectWorkspaceRuntime['transition']>) {
@@ -104,6 +107,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 	projectWorkspaceRuntime,
 	scope,
 	typedRuntime,
+	workspaceClosing,
 }: RegisterWorkbenchProjectWorkspaceActionsOptions): readonly ActionDisposable[] {
 	const categoryProjects = {
 		id: 'projects',
@@ -169,6 +173,15 @@ export function registerWorkbenchProjectWorkspaceActions({
 		closure: WorkbenchAuthorityClosure,
 	): Promise<ActionResult<void>> =>
 		closeReturningToTerminal(authority, context, closure, { handover: beginTerminalHandover?.() });
+	const closeWorkspace = async (
+		context: ActionExecutionContext,
+		closure: Extract<WorkbenchAuthorityClosure, { readonly workspaceId: string }>,
+	): Promise<ActionResult<void>> => {
+		const closed = workspaceClosing?.(closure.workspaceId);
+		const result = await closeAndReturnToTerminal(context, closure);
+		if (result.kind === 'completed') closed?.();
+		return result;
+	};
 	// Asked before the close begins, so the question's own keys do not count against the keyboard's
 	// return to the terminal.
 	const mayLeave = async (workspaceIds: readonly string[]): Promise<boolean> =>
@@ -427,8 +440,13 @@ export function registerWorkbenchProjectWorkspaceActions({
 				},
 				getAvailability: (_context, input) => {
 					if (input === undefined) return { kind: 'enabled' };
+					if ('besideWorkspaceId' in input) {
+						return workspaceFor({ workspaceId: input.besideWorkspaceId }) === undefined
+							? WORKSPACE_MISSING
+							: { kind: 'enabled' };
+					}
 					if (!('directoryId' in input)) {
-						return projectFor(input.projectId) === undefined
+						return input.projectId !== null && projectFor(input.projectId) === undefined
 							? PROJECT_MISSING
 							: { kind: 'enabled' };
 					}
@@ -440,14 +458,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 						: { kind: 'disabled' };
 				},
 				handler: {
-					execute: (context, asked) => {
-						// A command that names no Project acts where the list stands: in the one Project it
-						// shows, as that Project's own New Workspace does.
-						const { sidebarScope } = projectWorkspaceRuntime.getSnapshot();
-						const input =
-							asked === undefined && sidebarScope.kind === 'project'
-								? { projectId: sidebarScope.projectId }
-								: asked;
+					execute: (context, input) => {
 						let creation: WorkbenchAuthorityCreation;
 						if (input !== undefined && 'path' in input) {
 							creation = {
@@ -455,6 +466,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 								projectId: input.projectId,
 								path: input.path,
 								...(input.machine === undefined ? {} : { machine: input.machine }),
+								...(input.name === undefined ? {} : { name: input.name }),
 							};
 						} else if (input !== undefined && 'directoryId' in input) {
 							creation = {
@@ -463,12 +475,18 @@ export function registerWorkbenchProjectWorkspaceActions({
 								directoryId: input.directoryId,
 							};
 						} else {
+							const source =
+								input === undefined
+									? newWorkspaceSource(projectWorkspaceRuntime.getSnapshot())
+									: {
+											projectId:
+												workspaceFor({ workspaceId: input.besideWorkspaceId })?.projectId ?? null,
+											workspaceId: input.besideWorkspaceId,
+										};
 							creation = {
-								// Only a command that names no Project reads where the focused Panel stands.
-								focusedPanel:
-									input === undefined ? resolveFocusedPanel(projectWorkspaceRuntime) : null,
-								projectId: input?.projectId ?? null,
-								type: 'workspace-created-default',
+								...source,
+								focusedPanel: resolveFocusedPanel(projectWorkspaceRuntime),
+								type: 'workspace-created-beside',
 							};
 						}
 						return createAndEnter(context, creation).then(withoutReceipt);
@@ -494,7 +512,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 				handler: {
 					execute: async (context, input) => {
 						if (!(await mayLeave([input.workspaceId]))) return CANCELLED;
-						const result = await closeAndReturnToTerminal(context, {
+						const result = await closeWorkspace(context, {
 							type: 'workspace-close-if-idle',
 							workspaceId: input.workspaceId,
 						});
@@ -535,7 +553,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 					workspaceFor(input) === undefined ? WORKSPACE_MISSING : { kind: 'enabled' },
 				handler: {
 					execute: (context, input) =>
-						closeAndReturnToTerminal(context, {
+						closeWorkspace(context, {
 							type: 'workspace-close',
 							workspaceId: input.workspaceId,
 						}),

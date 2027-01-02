@@ -65,7 +65,7 @@ import {
 	findServerPresentationMachine,
 	listServerPresentations,
 } from './server-presentation-lookup';
-import { shownPanelTerminal } from './shownPanelTerminal';
+import { shownPanelTerminal } from './shown-panel-terminal';
 import type { ServerWorkbenchAction } from './ServerWorkbenchSession';
 import {
 	DEFAULT_TERMINAL_GEOMETRY,
@@ -107,6 +107,11 @@ interface ServerWorkbenchAuthorityOptions {
 	 * its handshake answer lists `worktree-branch-removal`.
 	 */
 	readonly worktreeRemovalFacts?: boolean;
+	/**
+	 * The Session finds every repository in reach and works in several at once, as its handshake answer
+	 * lists `worktree-sets`.
+	 */
+	readonly worktreeSets?: boolean;
 	/**
 	 * Present where the Session serves web pages, as its handshake answer lists `workbench-web-pages`:
 	 * the pages it knows ask before they are left, which a close or a move then leaves once the person
@@ -172,7 +177,12 @@ interface BesidePlace extends WorkspacePlace {
 }
 
 interface WorkspaceLaunchPlan extends WorkspacePlace {
+	readonly label?: string | undefined;
 	readonly placement: ServerWorkspacePlacement;
+}
+
+function placementIn(projectId: string | null): ServerWorkspacePlacement {
+	return projectId === null ? { kind: 'ungrouped' } : { kind: 'project', projectId };
 }
 
 function changeAction(
@@ -322,22 +332,22 @@ function machineSetAction({
 }
 
 /**
- * Where New Workspace opens: where the person is working, otherwise where this Client works. It runs
- * on the focused Workspace's machine, and a folder names a place on one machine only, so the Server
- * reads the directory the focused Panel's terminal is in now when the creation names that Panel and
- * that terminal runs there, otherwise the focused Workspace's first terminal; without an answer, the
- * last directory it followed or the Workspace's own stands in.
+ * Where New Workspace opens beside another, otherwise where this Client works. It runs on that
+ * Workspace's machine, and a folder names a place on one machine only, so the Server reads the
+ * directory the focused Panel's terminal is in now when that Panel is the Workspace's and that
+ * terminal runs there, otherwise the Workspace's first terminal; without an answer, the last
+ * directory it followed or the Workspace's own stands in.
  */
 async function defaultWorkspacePlace(
 	session: ServerWorkbenchAuthorityOptions['session'],
-	focusedWorkspaceId: string | null,
+	besideWorkspaceId: string | null,
 	focusedPanel: WorkbenchFocusedPanel | null,
 	defaultDirectory: string,
 	machineHome: boolean,
 ): Promise<BesidePlace> {
 	const { snapshot } = session;
 	const workspace = snapshot.navigation.workspaces.find(
-		(candidate) => candidate.workspaceId === focusedWorkspaceId,
+		(candidate) => candidate.workspaceId === besideWorkspaceId,
 	);
 	if (workspace === undefined) return { directory: defaultDirectory, home: null, machine: null };
 	const primary = snapshot.navigation.directories.find(
@@ -384,8 +394,9 @@ function launchPlan(
 		case 'workspace-created-at-path':
 			return {
 				directory: creation.path,
+				label: creation.name,
 				machine: creation.machine ?? null,
-				placement: { kind: 'project', projectId: creation.projectId },
+				placement: placementIn(creation.projectId),
 			};
 		case 'workspace-created': {
 			const directory = snapshot.navigation.directories.find(
@@ -395,19 +406,13 @@ function launchPlan(
 			return {
 				directory: directory.path,
 				machine: directory.machine ?? null,
-				placement:
-					creation.projectId === null
-						? { kind: 'ungrouped' }
-						: { kind: 'project', projectId: creation.projectId },
+				placement: placementIn(creation.projectId),
 			};
 		}
-		case 'workspace-created-default':
+		case 'workspace-created-beside':
 			return {
 				...defaultPlace,
-				placement:
-					creation.projectId === null
-						? { kind: 'ungrouped' }
-						: { kind: 'project', projectId: creation.projectId },
+				placement: placementIn(creation.projectId),
 			};
 	}
 }
@@ -451,6 +456,7 @@ export function createServerWorkbenchAuthority({
 	usage,
 	workspaceIdle = false,
 	worktreeRemovalFacts = false,
+	worktreeSets = false,
 	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
 	return {
@@ -576,10 +582,10 @@ export function createServerWorkbenchAuthority({
 		create: async (context, creation) => {
 			// A read names no revision, so it is asked before the command's turn instead of in it.
 			const defaultPlace =
-				creation.type === 'workspace-created-default'
+				creation.type === 'workspace-created-beside'
 					? await defaultWorkspacePlace(
 							session,
-							focusedWorkspaceId(),
+							creation.workspaceId,
 							creation.focusedPanel,
 							defaultDirectory,
 							machineHome,
@@ -597,6 +603,7 @@ export function createServerWorkbenchAuthority({
 					workspaceLaunchAction({
 						directory: plan.directory,
 						fallbackLabel: defaultWorkspaceLabel(),
+						label: plan.label,
 						machine: plan.machine,
 						placement: plan.placement,
 						snapshot,
@@ -732,6 +739,7 @@ export function createServerWorkbenchAuthority({
 				(presentation) => presentation.binding?.terminalId === terminalId,
 			)?.presentationId ?? null,
 		worktrees: createServerWorktrees(session, {
+			findsRepositories: worktreeSets,
 			placesByRule: worktreesPath,
 			readsRemovalFacts: worktreeRemovalFacts,
 		}),

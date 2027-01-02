@@ -12,19 +12,11 @@ import {
 import {
 	sameDirectorySpelling,
 	WorkbenchDirectoryPathSchema,
-	WorktreeReferenceSchema,
 	worktreePathExample,
 	worktreePathPatternFor,
 	type SettingsSnapshot,
 } from '@orchbee/workbench-client-protocol';
-import {
-	useId,
-	useRef,
-	useState,
-	useSyncExternalStore,
-	type ReactNode,
-	type RefObject,
-} from 'react';
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import {
 	canChangeWorktreeRepositories,
@@ -36,19 +28,26 @@ import {
 	WORKTREE_REPOSITORIES_KEY,
 	type UserSettingsControl,
 } from '../../../user-settings';
+import type { WorkbenchWorktreeFormModel } from '../../hooks/useWorkbenchWorktreeForm';
+import { branchForm, branchFormLocation, type BranchForm } from '../../model/workbench-branch-form';
+import { workbenchWorktreeFailureMessage } from '../../model/workbench-worktree-failure';
+import type { WorkbenchProjectFolderAcquisition } from '../../types/workbench-project-folder-acquisition';
+import type { WorkbenchRepository } from '../../types/workbench-repositories';
 import type {
 	WorkbenchWorktreeDefaults,
-	WorkbenchWorktreeFormAnswer,
+	WorkbenchWorktreeFormDraft,
 	WorkbenchWorktreeSettingId,
 } from '../../types/workbench-worktree-form';
+import { branchReferenceRefusal } from '../../utils/branchReferenceRefusal';
+import { nativePath } from '../../utils/nativePath';
 import { ResourceDialogForm } from '../resource-dialog-form/ResourceDialogForm';
 import { ResourceDialogFooter } from '../resource-dialog-footer/ResourceDialogFooter';
 import { ResourceDialogHeader } from '../resource-dialog-header/ResourceDialogHeader';
 import { WorkbenchDialogOption } from '../workbench-dialog-option/WorkbenchDialogOption';
+import { AnotherRepository } from './components/another-repository/AnotherRepository';
+import { BranchRepositories } from './components/branch-repositories/BranchRepositories';
 import styles from './WorkbenchWorktreeFormDialog.module.css';
 
-const MAXIMUM_REFERENCE_BYTES = 1024;
-const utf8 = new TextEncoder();
 /**
  * Where a repository's own settings cannot be changed, the form's one link to its defaults opens
  * Settings at the first of these the Session has.
@@ -57,52 +56,45 @@ const DEFAULT_SETTINGS: readonly WorkbenchWorktreeSettingId[] = [
 	'worktrees.path',
 	'worktrees.base',
 ];
-
-type FieldName = 'base' | 'branch' | 'path';
-type Refusal = 'invalid' | 'too-long';
+const NOTHING_ENTERED: WorkbenchWorktreeFormDraft = {
+	added: [],
+	bases: new Map(),
+	keepsDefaults: false,
+	name: '',
+	path: '',
+	ticks: new Map(),
+};
 
 interface WorkbenchWorktreeFormDialogProps {
-	/** The Branch field's starting text: blank, or the branch Start Agent proposes. */
-	readonly branch: string;
-	readonly finalFocus?: (() => HTMLElement | null) | undefined;
-	/** Cancel, Escape, the close button and the backdrop. */
-	readonly onCancel: () => void;
+	/** Absent where the host offers no folder picker, so a folder's path is typed. */
+	readonly folderPicker?: WorkbenchProjectFolderAcquisition | undefined;
+	readonly form: WorkbenchWorktreeFormModel;
 	/** Opens Settings at one of the form's defaults, or at the page of `repository` in their list. */
 	readonly onOpenSetting?:
 		| ((settingId: WorkbenchWorktreeSettingId, repository?: string) => void)
 		| undefined;
-	readonly visible?: boolean;
-	readonly onSubmit: (answer: WorkbenchWorktreeFormAnswer) => void;
-	/** The repository's main checkout, once Git reports it; until then the location shows the rule. */
-	readonly repositoryRoot: string | null;
 	readonly settings?: UserSettingsControl | undefined;
+	readonly visible?: boolean;
 }
 
 const noSubscription = () => () => undefined;
 
-/** Why a field's text cannot be sent, by the TUI's rule; blank takes the field's default. */
-function refusal(text: string): Refusal | null {
-	if (text === '') return null;
-	if (utf8.encode(text).length > MAXIMUM_REFERENCE_BYTES) return 'too-long';
-	return WorktreeReferenceSchema.safeParse(text).success ? null : 'invalid';
-}
-
 /**
- * What a blank Base takes: the repository's own base, else the one for every repository. It stays
- * general while a repository may have its own and this window cannot tell: until Git names the
- * repository, and where an earlier Server does not name those with settings.
+ * What a blank base takes: what the Session says, and where an earlier one does not the
+ * repository's own base, else the one for every repository. It stays general while a repository may
+ * have its own and this window cannot tell.
  */
 function defaultBase(
 	intl: IntlShape,
 	snapshot: SettingsSnapshot | null,
-	repositoryRoot: string | null,
+	repository: WorkbenchRepository | undefined,
 ): string {
-	const own = findWorktreeRepository(snapshot, repositoryRoot)?.base;
+	const own = repository?.base ?? findWorktreeRepository(snapshot, repository?.root ?? null)?.base;
 	if (own !== undefined) return own;
 	if (
 		snapshot === null ||
 		(isSettingSet(snapshot, WORKTREE_REPOSITORIES_KEY) &&
-			(repositoryRoot === null || readWorktreeRepositories(snapshot) === null))
+			(repository === undefined || readWorktreeRepositories(snapshot) === null))
 	)
 		return intl.formatMessage(workbenchMessages.worktreeFormBaseDefault);
 	const base = readSetting(snapshot, 'worktrees.base');
@@ -112,168 +104,226 @@ function defaultBase(
 }
 
 /**
- * What the typed values, each blank while it is not valid, would change for the repository: its
- * base, and its location as the rule the folder follows. Null while they change nothing.
+ * What the typed values would change for the repositories from then on: the base of each, and for a
+ * worktree that lies alone its location, as the rule the folder follows. A value that is not valid
+ * changes nothing.
  */
 function newDefaults(
 	snapshot: SettingsSnapshot | null,
-	repository: string | null,
-	{ base, branch, path }: Readonly<Record<FieldName, string>>,
-): WorkbenchWorktreeDefaults | null {
-	if (repository === null) return null;
-	const own = findWorktreeRepository(snapshot, repository);
-	const presentBase = own?.base ?? readSetting(snapshot, 'worktrees.base') ?? 'HEAD';
-	const presentPath = own?.path ?? readWorktreePath(snapshot);
-	const presentFolder =
-		presentPath === null ? null : worktreePathExample(presentPath, repository, null);
-	const rule = path === '' ? null : worktreePathPatternFor(path, branch === '' ? null : branch);
-	const baseChanges = base !== '' && base !== presentBase;
-	const pathChanges =
-		rule !== null && (presentFolder === null || !sameDirectorySpelling(rule, presentFolder));
-	if (!baseChanges && !pathChanges) return null;
-	return { ...(baseChanges ? { base } : {}), ...(pathChanges ? { path: rule } : {}), repository };
+	{ branch, repositories, shared }: BranchForm,
+	{ bases, path }: WorkbenchWorktreeFormDraft,
+): readonly WorkbenchWorktreeDefaults[] {
+	return repositories.flatMap(
+		({ hasBranch, included, repository: { commonDirectory, root }, ticked }) => {
+			if (!ticked || included || hasBranch) return [];
+			const own = findWorktreeRepository(snapshot, root);
+			const presentBase = own?.base ?? readSetting(snapshot, 'worktrees.base') ?? 'HEAD';
+			const base = bases.get(commonDirectory) ?? '';
+			const baseChanges =
+				base !== '' && branchReferenceRefusal(base) === null && base !== presentBase;
+			const presentPath = own?.path ?? readWorktreePath(snapshot);
+			const presentFolder =
+				presentPath === null ? null : worktreePathExample(presentPath, root, null);
+			const rule =
+				shared || path === '' || !WorkbenchDirectoryPathSchema.safeParse(path).success
+					? null
+					: worktreePathPatternFor(path, branchReferenceRefusal(branch) === null ? branch : null);
+			const pathChanges =
+				rule !== null && (presentFolder === null || !sameDirectorySpelling(rule, presentFolder));
+			return baseChanges || pathChanges
+				? [
+						{
+							...(baseChanges ? { base } : {}),
+							...(pathChanges ? { path: rule } : {}),
+							repository: root,
+						},
+					]
+				: [];
+		},
+	);
+}
+
+/** What the line under the name says. */
+interface NameLine {
+	readonly text: string;
+	readonly tone: 'danger' | undefined;
 }
 
 /**
- * Defaults come from the Session at creation time. Only explicit overrides leave the form. Closed,
- * Base and location sums up where the checkout starts and goes as the person types: what they
- * entered, or the default base and the folder the repository's own location, else
- * `worktrees.path`, gives this branch. Open, the fields show the same defaults as placeholders, and
- * a box makes what is typed there the repository's own default, since most people learn that they
- * want one right here.
+ * Asks for the name of a new branch, which its folder and its Workspace take too, and, where several
+ * repositories are in reach, for those it is made in. Everything else has a default that shows:
+ * what each repository's branch starts at, and where the files go. A name that exists opens as it
+ * is. For a Workspace that takes one more repository the name stands, and only the repositories are
+ * asked for. Only what the person changed leaves the form, and a box makes the changed defaults the
+ * repositories' own, since most people learn that they want one right here.
  */
 export function WorkbenchWorktreeFormDialog({
-	branch: initialBranch,
-	finalFocus,
-	onCancel,
+	folderPicker,
+	form,
 	onOpenSetting,
-	onSubmit,
-	repositoryRoot,
-	visible = true,
 	settings,
+	visible = true,
 }: WorkbenchWorktreeFormDialogProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const { adds, recalled, refusal, remembered, repositories: reach } = form;
 	const formId = useId();
-	const branchId = useId();
+	const nameId = useId();
 	const baseId = useId();
 	const pathId = useId();
+	const repositoriesId = useId();
 	const snapshot = useSyncExternalStore(
 		settings?.subscribe ?? noSubscription,
 		() => settings?.getSnapshot().snapshot ?? null,
 		() => null,
 	);
-	const pattern =
-		findWorktreeRepository(snapshot, repositoryRoot)?.path ?? readWorktreePath(snapshot);
-	const [expanded, setExpanded] = useState(false);
+	const [draft, setDraft] = useState(form.draft ?? NOTHING_ENTERED);
+	/** What the Session refused stands until the person changes something. */
+	const [refused, setRefused] = useState(refusal !== undefined);
+	const [expanded, setExpanded] = useState(form.draft !== undefined && form.draft.path !== '');
+	const [validated, setValidated] = useState<ReadonlySet<string>>(new Set());
 	const options = useRef<HTMLDetailsElement>(null);
 	// Not `autoFocus`: the menu this opens from returns focus as it closes, after that has run.
-	const branchInput = useRef<HTMLInputElement>(null);
+	const nameInput = useRef<HTMLInputElement>(null);
 	const baseInput = useRef<HTMLInputElement>(null);
 	const pathInput = useRef<HTMLInputElement>(null);
-	const [branch, setBranch] = useState(initialBranch);
-	const [base, setBase] = useState('');
-	const [path, setPath] = useState('');
-	const [keepsDefaults, setKeepsDefaults] = useState(false);
-	const [validated, setValidated] = useState<ReadonlySet<FieldName>>(new Set());
-	const validate = (field: FieldName) =>
+	const list = useRef<HTMLUListElement>(null);
+	const change = (entered: Partial<WorkbenchWorktreeFormDraft>): void => {
+		setDraft((current) => ({ ...current, ...entered }));
+		setRefused(false);
+	};
+	const validate = (field: string): void =>
 		setValidated((current) => (current.has(field) ? current : new Set([...current, field])));
-	const errors: Record<FieldName, Refusal | null> = {
-		base: refusal(base),
-		branch: refusal(branch),
-		path: path === '' || WorkbenchDirectoryPathSchema.safeParse(path).success ? null : 'invalid',
-	};
-	// The folder the rule gives this repository and branch, or the rule for every repository until
-	// Git names this one.
-	let ruleLocation: string | null = null;
-	if (pattern !== null && repositoryRoot === null) ruleLocation = pattern;
-	else if (pattern !== null && repositoryRoot !== null) {
-		const named = branch !== '' && errors.branch === null;
-		ruleLocation = worktreePathExample(pattern, repositoryRoot, named ? branch : null);
-	}
-	const location = path !== '' && errors.path === null ? path : ruleLocation;
-	// The Session's rule gives this repository no folder, so creating without a path would fail.
-	const unplaceable = location === null && pattern !== null && repositoryRoot !== null;
-	const blankBase = defaultBase(intl, snapshot, repositoryRoot);
-	const startsFrom = base !== '' && errors.base === null ? base : blankBase;
-	const summary =
-		location === null
-			? startsFrom
-			: intl.formatMessage(workbenchMessages.worktreeFormSummary, { base: startsFrom, location });
-	const changesRepository = canChangeWorktreeRepositories(snapshot);
-	const defaults = newDefaults(snapshot, repositoryRoot, {
-		base: errors.base === null ? base : '',
-		branch: errors.branch === null ? branch : '',
-		path: errors.path === null ? path : '',
-	});
-	const message = (field: FieldName, cause: Refusal): string => {
-		if (field === 'path') return intl.formatMessage(workbenchMessages.worktreeFormPathInvalid);
-		if (cause === 'too-long') return intl.formatMessage(workbenchMessages.worktreeFormTooLong);
-		return intl.formatMessage(
-			field === 'branch'
-				? workbenchMessages.worktreeFormBranchInvalid
-				: workbenchMessages.worktreeFormBaseInvalid,
-		);
-	};
+	const tick = (commonDirectory: string, ticked: boolean): void =>
+		change({ ticks: new Map([...draft.ticks, [commonDirectory, ticked]]) });
+	const changeBase = (commonDirectory: string, base: string): void =>
+		change({ bases: new Map([...draft.bases, [commonDirectory, base]]) });
 
-	const field = (
-		name: FieldName,
-		{
-			help,
-			id,
-			input,
-			label,
-			placeholder,
-			setValue,
-			value,
-		}: {
-			readonly help?: string | undefined;
-			readonly id: string;
-			readonly input: RefObject<HTMLInputElement | null>;
-			readonly label: string;
-			readonly placeholder?: string | undefined;
-			readonly setValue: (value: string) => void;
-			readonly value: string;
-		},
-	): ReactNode => {
-		const error = validated.has(name) ? errors[name] : null;
-		const descriptionId = `${id}-description`;
-		let description: ReactNode = null;
-		if (error !== null) {
-			description = (
-				<p className={styles['error']} id={descriptionId} role='alert'>
-					{message(name, error)}
-				</p>
+	const survey = reach.kind === 'found' ? reach.survey : null;
+	const entered = branchForm({
+		adds,
+		draft: { ...draft, added: [...recalled, ...draft.added] },
+		proposed: form.name,
+		remembered,
+		survey,
+	});
+	const { branch, exists, opening, repositories, shared } = entered;
+	const ticked = repositories.filter((each) => each.ticked);
+	const lists = adds !== undefined || repositories.length > 1;
+	/** The repository whose base stands in the fold, where the form lists none. */
+	const only = lists ? undefined : repositories[0]?.repository;
+	const nameRefusal = adds === undefined ? branchReferenceRefusal(branch) : null;
+	const typedBase = only === undefined ? '' : (draft.bases.get(only.commonDirectory) ?? '');
+	const baseRefusal = branchReferenceRefusal(typedBase);
+	const listedBaseRefusal = lists
+		? ticked.some(
+				({ hasBranch, repository }) =>
+					!hasBranch &&
+					branchReferenceRefusal(draft.bases.get(repository.commonDirectory) ?? '') !== null,
+			)
+		: false;
+	const pathRefused =
+		draft.path !== '' && !WorkbenchDirectoryPathSchema.safeParse(draft.path).success;
+	/** Whether something is made, for which a base and a location can be chosen. */
+	const makes = opening === null || opening.kind === 'create';
+
+	const general = readWorktreePath(snapshot);
+	const ruled = branchFormLocation(
+		entered,
+		nameRefusal === null ? branch : null,
+		survey?.groupName ?? null,
+		{ general, own: (root) => findWorktreeRepository(snapshot, root)?.path },
+	);
+	const rule = ruled === null ? null : nativePath(ruled);
+	const location = draft.path !== '' && !pathRefused && makes ? draft.path : rule;
+	// The Session's rule gives these repositories no folder, so creating without a path would fail.
+	const unplaceable = location === null && general !== null && ticked.length > 0;
+	const baseOf = (repository: WorkbenchRepository | undefined): string =>
+		defaultBase(intl, snapshot, repository);
+	const startsFrom = typedBase !== '' && baseRefusal === null ? typedBase : baseOf(only);
+	const showsBase = !lists && !exists;
+	let summary = location ?? '';
+	if (showsBase) {
+		summary =
+			location === null
+				? startsFrom
+				: intl.formatMessage(workbenchMessages.worktreeFormSummary, { base: startsFrom, location });
+	}
+
+	const changesRepositories = canChangeWorktreeRepositories(snapshot);
+	const defaults = newDefaults(snapshot, entered, draft);
+	const keeps = draft.keepsDefaults && defaults.length > 0;
+	const keepOption = (label: string, description?: string): ReactNode => (
+		<WorkbenchDialogOption
+			checked={keeps}
+			description={description}
+			disabled={defaults.length === 0}
+			label={label}
+			onCheckedChange={(keepsDefaults) => change({ keepsDefaults })}
+		/>
+	);
+
+	const say = (text: string, tone?: 'danger'): NameLine => ({ text, tone });
+	const nameLine = (): NameLine => {
+		if (validated.has('name') && nameRefusal !== null) {
+			return say(
+				intl.formatMessage(
+					nameRefusal === 'too-long'
+						? workbenchMessages.worktreeFormTooLong
+						: workbenchMessages.worktreeFormBranchInvalid,
+				),
+				'danger',
 			);
-		} else if (help !== undefined) {
-			description = <FieldDescription id={descriptionId}>{help}</FieldDescription>;
 		}
-		return (
-			<Field data-invalid={error !== null || undefined}>
-				<FieldLabel htmlFor={id}>{label}</FieldLabel>
-				<Input
-					aria-describedby={description === null ? undefined : descriptionId}
-					aria-invalid={error !== null || undefined}
-					autoCapitalize='off'
-					autoComplete='off'
-					autoCorrect='off'
-					data-code-like='true'
-					id={id}
-					placeholder={placeholder}
-					ref={input}
-					spellCheck={false}
-					value={value}
-					onBlur={() => validate(name)}
-					onChange={(event) => setValue(event.currentTarget.value)}
-				/>
-				{description}
-			</Field>
+		if (reach.kind === 'failed') {
+			return say(
+				intl.formatMessage(
+					reach.reason === 'not-repository'
+						? workbenchMessages.worktreeNotRepository
+						: workbenchMessages.worktreeListingUnavailable,
+				),
+				'danger',
+			);
+		}
+		if (reach.kind === 'reading') {
+			return say(intl.formatMessage(workbenchMessages.worktreeReading));
+		}
+		if (entered.elsewhere !== null) {
+			return say(
+				intl.formatMessage(workbenchMessages.worktreeBranchCheckedOut, {
+					branch,
+					path: entered.elsewhere,
+				}),
+				adds === undefined ? undefined : 'danger',
+			);
+		}
+		if (exists && adds === undefined) {
+			return say(intl.formatMessage(workbenchMessages.worktreeFormBranchExists));
+		}
+		return say(
+			draft.name.trim() === '' || draft.name === branch
+				? intl.formatMessage(workbenchMessages.worktreeFormNameHelp)
+				: intl.formatMessage(workbenchMessages.worktreeFormNameTakes, { branch }),
 		);
 	};
+	const line = nameLine();
+	const sessionRefusal =
+		refused && refusal !== undefined
+			? workbenchWorktreeFailureMessage(
+					{
+						branch,
+						kind: 'create',
+						repositories: [],
+						together: shared,
+						workspaceId: '',
+					},
+					refusal,
+				)
+			: null;
 
 	const defaultsSetting = DEFAULT_SETTINGS.find(
 		(settingId) => snapshot !== null && Object.hasOwn(snapshot.values, settingId),
 	);
-	const ownPage = changesRepository ? repositoryRoot : null;
+	const ownPage = changesRepositories ? (only?.root ?? null) : null;
 	const defaultsLink =
 		onOpenSetting === undefined || (ownPage === null && defaultsSetting === undefined) ? null : (
 			<div className={styles['defaults']}>
@@ -295,6 +345,132 @@ export function WorkbenchWorktreeFormDialog({
 			</div>
 		);
 
+	const place = shared
+		? (form.project ?? survey?.groupName ?? null)
+		: (ticked[0]?.repository.name ?? null);
+	const title = (): string => {
+		if (adds !== undefined) {
+			return intl.formatMessage(workbenchMessages.worktreeFormAddTitle, { name: adds.workspace });
+		}
+		return place === null
+			? intl.formatMessage(workbenchMessages.worktreeFormTitleUnplaced)
+			: intl.formatMessage(workbenchMessages.worktreeFormTitle, { place });
+	};
+	const submitLabel = (): string => {
+		if (adds !== undefined) return intl.formatMessage(workbenchMessages.worktreeFormAdd);
+		return intl.formatMessage(
+			exists || entered.elsewhere !== null
+				? workbenchMessages.worktreeFormOpen
+				: workbenchMessages.resourceCreate,
+		);
+	};
+	const submit = (): void => {
+		if (opening === null) return;
+		const needsPath = makes && pathRefused;
+		const needsBase = showsBase && baseRefusal !== null;
+		if (nameRefusal === null && !needsBase && !listedBaseRefusal && !needsPath) {
+			const offered = repositories.length > 1;
+			form.onSubmit(
+				{ defaults: keeps ? defaults : [], draft, opening },
+				offered
+					? ticked.map(({ repository: { commonDirectory, root } }) => ({ commonDirectory, root }))
+					: [],
+			);
+			return;
+		}
+		setValidated(new Set(['base', 'name', 'path']));
+		if (nameRefusal !== null) {
+			nameInput.current?.focus();
+			return;
+		}
+		if (listedBaseRefusal) {
+			list.current?.querySelector<HTMLInputElement>('[aria-invalid]')?.focus();
+			return;
+		}
+		if (options.current !== null) options.current.open = true;
+		(needsBase ? baseInput : pathInput).current?.focus();
+	};
+	const firstChoice = (): HTMLElement | null =>
+		list.current?.querySelector<HTMLElement>('[role="checkbox"]:not([data-disabled])') ??
+		list.current?.parentElement?.querySelector('button') ??
+		null;
+	const takeFound = (found: readonly WorkbenchRepository[]): void => {
+		const known = new Set(repositories.map(({ repository }) => repository.commonDirectory));
+		const added = found.filter(({ commonDirectory }) => !known.has(commonDirectory));
+		change({
+			added: [...draft.added, ...added.map((each) => ({ ...each, stoodIn: false }))],
+			// Of a folder that holds several, the person says which.
+			ticks:
+				found.length === 1
+					? new Map([...draft.ticks, ...found.map((each) => [each.commonDirectory, true] as const)])
+					: draft.ticks,
+		});
+	};
+
+	const baseField = (
+		<Field data-invalid={(validated.has('base') && baseRefusal !== null) || undefined}>
+			<FieldLabel htmlFor={baseId}>
+				{intl.formatMessage(workbenchMessages.worktreeFormBase)}
+			</FieldLabel>
+			<Input
+				aria-describedby={`${baseId}-error`}
+				aria-invalid={(validated.has('base') && baseRefusal !== null) || undefined}
+				autoCapitalize='off'
+				autoComplete='off'
+				autoCorrect='off'
+				data-code-like='true'
+				disabled={only === undefined}
+				id={baseId}
+				placeholder={baseOf(only)}
+				ref={baseInput}
+				spellCheck={false}
+				value={typedBase}
+				onBlur={() => validate('base')}
+				onChange={(event) => {
+					if (only !== undefined) changeBase(only.commonDirectory, event.currentTarget.value);
+				}}
+			/>
+			{validated.has('base') && baseRefusal !== null ? (
+				<p className={styles['error']} id={`${baseId}-error`} role='alert'>
+					{intl.formatMessage(
+						baseRefusal === 'too-long'
+							? workbenchMessages.worktreeFormTooLong
+							: workbenchMessages.worktreeFormBaseInvalid,
+					)}
+				</p>
+			) : null}
+		</Field>
+	);
+	const pathField = (
+		<Field data-invalid={(validated.has('path') && pathRefused) || undefined}>
+			<FieldLabel htmlFor={pathId}>
+				{intl.formatMessage(workbenchMessages.worktreeFormPath)}
+			</FieldLabel>
+			<Input
+				aria-describedby={`${pathId}-error`}
+				aria-invalid={(validated.has('path') && pathRefused) || undefined}
+				autoCapitalize='off'
+				autoComplete='off'
+				autoCorrect='off'
+				data-code-like='true'
+				disabled={!makes}
+				id={pathId}
+				placeholder={rule ?? intl.formatMessage(workbenchMessages.worktreeFormPathDefault)}
+				ref={pathInput}
+				spellCheck={false}
+				value={makes ? draft.path : ''}
+				onBlur={() => validate('path')}
+				onChange={(event) => change({ path: event.currentTarget.value })}
+			/>
+			{validated.has('path') && pathRefused ? (
+				<p className={styles['error']} id={`${pathId}-error`} role='alert'>
+					{intl.formatMessage(workbenchMessages.worktreeFormPathInvalid)}
+				</p>
+			) : null}
+		</Field>
+	);
+	const keptPath = defaults[0]?.path;
+
 	// Leave the draft mounted while Settings owns focus.
 	if (!visible) return null;
 	return (
@@ -302,12 +478,13 @@ export function WorkbenchWorktreeFormDialog({
 			disablePointerDismissal
 			onOpenChange={(open, details) => {
 				if (open) return;
-				// The Escape that closes Settings shows this form again before it reaches the document.
+				// An Escape that a field of the form took, or the one that closes Settings, which shows
+				// this form again before it reaches the document.
 				if (details.reason === 'escape-key' && details.event.defaultPrevented) {
 					details.cancel();
 					return;
 				}
-				onCancel();
+				form.onCancel();
 			}}
 			open
 		>
@@ -315,40 +492,81 @@ export function WorkbenchWorktreeFormDialog({
 				className={styles['surface']}
 				closeLabel={intl.formatMessage(workbenchMessages.resourceClose)}
 				data-slot='workbench-worktree-form-dialog'
-				finalFocus={finalFocus}
-				initialFocus={branchInput}
+				finalFocus={form.finalFocus}
+				initialFocus={adds === undefined ? nameInput : firstChoice}
 			>
-				<ResourceDialogHeader title={intl.formatMessage(workbenchMessages.worktreeFormTitle)} />
-				<ResourceDialogForm
-					id={formId}
-					onSubmit={() => {
-						if (errors.branch === null && errors.base === null && errors.path === null) {
-							onSubmit({
-								base: base === '' ? null : base,
-								branch: branch === '' ? null : branch,
-								...(keepsDefaults && defaults !== null ? { defaults } : {}),
-								...(path === '' ? {} : { path }),
-							});
-							return;
-						}
-						setValidated(new Set<FieldName>(['base', 'branch', 'path']));
-						if (errors.branch !== null) {
-							branchInput.current?.focus();
-							return;
-						}
-						if (options.current !== null) options.current.open = true;
-						(errors.base === null ? pathInput : baseInput).current?.focus();
-					}}
-					submitDisabled={false}
-				>
-					{field('branch', {
-						help: intl.formatMessage(workbenchMessages.worktreeFormBranchHelp),
-						id: branchId,
-						input: branchInput,
-						label: intl.formatMessage(workbenchMessages.worktreeFormBranch),
-						setValue: setBranch,
-						value: branch,
-					})}
+				<ResourceDialogHeader title={title()} />
+				<ResourceDialogForm id={formId} onSubmit={submit} submitDisabled={opening === null}>
+					{adds === undefined ? (
+						<Field data-invalid={(validated.has('name') && nameRefusal !== null) || undefined}>
+							<FieldLabel htmlFor={nameId}>
+								{intl.formatMessage(workbenchMessages.worktreeFormName)}
+							</FieldLabel>
+							<Input
+								aria-describedby={`${nameId}-line`}
+								aria-invalid={(validated.has('name') && nameRefusal !== null) || undefined}
+								autoCapitalize='off'
+								autoComplete='off'
+								autoCorrect='off'
+								data-code-like='true'
+								id={nameId}
+								placeholder={entered.proposal}
+								ref={nameInput}
+								spellCheck={false}
+								value={draft.name}
+								onBlur={() => validate('name')}
+								onChange={(event) => change({ name: event.currentTarget.value })}
+							/>
+							<FieldDescription
+								aria-live='polite'
+								className={styles['line']}
+								data-tone={line.tone}
+								id={`${nameId}-line`}
+							>
+								{line.text}
+							</FieldDescription>
+						</Field>
+					) : null}
+					{lists ? (
+						<div aria-labelledby={repositoriesId} className={styles['repositories']} role='group'>
+							<span className={styles['label']} id={repositoriesId}>
+								{intl.formatMessage(workbenchMessages.worktreeFormRepositories)}
+							</span>
+							<BranchRepositories
+								bases={draft.bases}
+								defaultBase={baseOf}
+								ref={list}
+								repositories={repositories}
+								onBaseChange={changeBase}
+								onTick={tick}
+							/>
+							<AnotherRepository
+								folderPicker={folderPicker}
+								repositoriesIn={form.repositoriesIn}
+								onFound={takeFound}
+							/>
+							{adds !== undefined && entered.elsewhere !== null ? (
+								<p className={styles['error']} role='alert'>
+									{line.text}
+								</p>
+							) : null}
+							{changesRepositories && defaults.length > 0
+								? keepOption(intl.formatMessage(workbenchMessages.worktreeFormKeepTogether))
+								: null}
+						</div>
+					) : null}
+					{!lists && survey?.together === true ? (
+						<AnotherRepository
+							folderPicker={folderPicker}
+							repositoriesIn={form.repositoriesIn}
+							onFound={takeFound}
+						/>
+					) : null}
+					{sessionRefusal === null ? null : (
+						<p className={styles['error']} role='alert'>
+							{intl.formatMessage(sessionRefusal.descriptor, sessionRefusal.values)}
+						</p>
+					)}
 					{unplaceable ? (
 						<div className={styles['location']}>
 							<p className={styles['error']}>
@@ -357,62 +575,48 @@ export function WorkbenchWorktreeFormDialog({
 							{defaultsLink}
 						</div>
 					) : null}
-					<details
-						className={styles['options']}
-						ref={options}
-						open={expanded}
-						onToggle={(event) => setExpanded(event.currentTarget.open)}
-					>
-						<summary className={styles['summary']}>
-							<span className={styles['chevron']}>
-								<ProductIcon name='chevron-right' size='disclosure' />
-							</span>
-							{intl.formatMessage(workbenchMessages.worktreeFormOptions)}
-							{expanded ? null : <span className={styles['preview']}>{summary}</span>}
-						</summary>
-						<div className={styles['fields']}>
-							{field('base', {
-								id: baseId,
-								input: baseInput,
-								label: intl.formatMessage(workbenchMessages.worktreeFormBase),
-								placeholder: blankBase,
-								setValue: setBase,
-								value: base,
-							})}
-							{field('path', {
-								id: pathId,
-								input: pathInput,
-								label: intl.formatMessage(workbenchMessages.worktreeFormPath),
-								placeholder:
-									ruleLocation ?? intl.formatMessage(workbenchMessages.worktreeFormPathDefault),
-								setValue: setPath,
-								value: path,
-							})}
-							{changesRepository ? (
-								<WorkbenchDialogOption
-									checked={keepsDefaults && defaults !== null}
-									description={
-										defaults?.path === undefined
-											? undefined
-											: intl.formatMessage(workbenchMessages.worktreeFormKeepLocation, {
-													location: defaults.path,
-												})
-									}
-									disabled={defaults === null}
-									label={intl.formatMessage(workbenchMessages.worktreeFormKeep)}
-									onCheckedChange={setKeepsDefaults}
-								/>
-							) : null}
-							{unplaceable ? null : defaultsLink}
-						</div>
-					</details>
+					{adds === undefined ? (
+						<details
+							className={styles['options']}
+							ref={options}
+							open={expanded}
+							onToggle={(event) => setExpanded(event.currentTarget.open)}
+						>
+							<summary className={styles['summary']}>
+								<span className={styles['chevron']}>
+									<ProductIcon name='chevron-right' size='disclosure' />
+								</span>
+								{intl.formatMessage(
+									lists
+										? workbenchMessages.worktreeFormPath
+										: workbenchMessages.worktreeFormOptions,
+								)}
+								{expanded ? null : <span className={styles['preview']}>{summary}</span>}
+							</summary>
+							<div className={styles['fields']}>
+								{showsBase ? baseField : null}
+								{pathField}
+								{changesRepositories && !lists
+									? keepOption(
+											intl.formatMessage(workbenchMessages.worktreeFormKeep),
+											keptPath === undefined
+												? undefined
+												: intl.formatMessage(workbenchMessages.worktreeFormKeepLocation, {
+														location: keptPath,
+													}),
+										)
+									: null}
+								{unplaceable ? null : defaultsLink}
+							</div>
+						</details>
+					) : null}
 				</ResourceDialogForm>
 				<ResourceDialogFooter
 					cancelLabel={intl.formatMessage(workbenchMessages.resourceCancel)}
 					formId={formId}
-					onCancel={onCancel}
-					submitDisabled={false}
-					submitLabel={intl.formatMessage(workbenchMessages.resourceCreate)}
+					onCancel={form.onCancel}
+					submitDisabled={opening === null}
+					submitLabel={submitLabel()}
 				/>
 			</DialogContent>
 		</Dialog>

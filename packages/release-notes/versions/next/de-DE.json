@@ -57,7 +57,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Worktree-Einstellungen für ein einzelnes Repository",
-		"text": "Beim Anlegen eines Worktrees können Sie die eingegebene Basis oder den Speicherort als Standard für das Repository festlegen. Einrichtungsbefehle geben Sie unter Einstellungen › Worktrees an."
+		"text": "Beim Anlegen eines Worktrees können Sie die eingegebene Basis oder den Speicherort als Standard für das Repository festlegen. Einrichtungsbefehle geben Sie unter Einstellungen › Worktrees an. Weigert sich Git, einen Worktree zu erstellen, sagt Orchbee, warum. Die Terminaloberfläche erstellt jetzt auch einen neben einem beendeten Terminal, einer Datei oder einer Webseite."
 	},
 	"session-name": {
 		"title": "Ein Name genügt für eine neue Sitzung",
@@ -143,9 +143,6 @@
 	},
 	"installed-agents": {
 		"text": "Ein Agent, den Sie installieren, während Orchbee läuft, erscheint in jedem Menü, das Agenten startet."
-	},
-	"worktree-reasons": {
-		"text": "Weigert sich Git, einen Worktree zu erstellen, sagt Orchbee, warum. Die Terminaloberfläche erstellt jetzt auch einen neben einem beendeten Terminal, einer Datei oder einer Webseite."
 	},
 	"agy-error": {
 		"text": "Scheitert Antigravity CLI, bevor es sein Modell fragt, zeigt seine Unterhaltung den Fehler und eine Möglichkeit, die Nachricht erneut zu senden. Vorher stand dort einfach weiter „Denkt nach“."

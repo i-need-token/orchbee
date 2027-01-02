@@ -15,6 +15,14 @@
 		"title": "Take a Workspace along to another machine",
 		"text": "When you choose another machine for a Workspace, its idle terminals and its web pages can go along. What is still running stays where it is."
 	},
+	"start-work": {
+		"title": "Start on a branch in one step",
+		"text": "**New workspace** now asks what you want: a new branch with its own files, a branch that exists, even if only the remote has it, another Workspace in the same folder, or another folder. Close a Workspace that has a worktree, and a line says that its files are still on disk, with buttons to reopen or delete them."
+	},
+	"feature-repositories": {
+		"title": "One feature across several repositories",
+		"text": "When a feature needs both the front end and the back end, tick their repositories and type the name once: each gets a worktree on that branch. They share one folder and one Workspace, so a single Agent can work on all of them. On the command line it is `orchbee worktree create --repository`."
+	},
 	"html-pages": {
 		"title": "Open an HTML file as a page",
 		"text": "**Open in Browser** shows an HTML file of this computer in Orchbee's own browser, scripts and frames included. The address field takes `file:///` and the path of a file."
@@ -57,7 +65,7 @@
 	},
 	"repository-worktrees": {
 		"title": "Worktree settings for a single repository",
-		"text": "A base or location you type in New Worktree can become that repository's default. Settings > Worktrees also holds its setup commands."
+		"text": "A base or location you type for a new branch can become that repository's default, and Settings > Worktrees also holds its setup commands. When Git refuses to make a worktree, Orchbee says why. The terminal interface now makes one beside an ended terminal, a file or a web page too."
 	},
 	"session-name": {
 		"title": "One name for a new Session",
@@ -143,9 +151,6 @@
 	},
 	"installed-agents": {
 		"text": "An Agent you install while Orchbee runs appears in every menu that starts Agents."
-	},
-	"worktree-reasons": {
-		"text": "When Git refuses to make a worktree, Orchbee says why. The terminal interface now makes one beside an ended terminal, a file or a web page too."
 	},
 	"agy-error": {
 		"text": "When Antigravity CLI fails before it asks its model, its conversation shows the error and a way to send the message again. It used to go on thinking."

@@ -31,7 +31,7 @@ interface WorkbenchAgentDialogs {
 	readonly closeStart: () => void;
 	/**
 	 * A start ran: Start Agent closes on this frame. `handedOff` says a dialog the start opened, the
-	 * New Worktree form, takes the keyboard in its place.
+	 * worktree form, takes the keyboard in its place.
 	 */
 	readonly endStart: (handedOff: boolean) => void;
 	/** Opens Start Agent with the places `workbench.agent.start` found available. */

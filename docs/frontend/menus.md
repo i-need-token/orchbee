@@ -75,6 +75,11 @@ not implement parallel mutations for those invocation paths.
   too narrow to leave the labels room to tell rows apart shows them alone.
 - The Git Graph's menus, whose rows may end in why they cannot run, are as wide as their rows need
   and never narrower than `--ob-ref-size-menu`.
+- A row whose label loses its point when it is cut, as New Branch with Its Own Files (Worktree)…
+  does, widens its menu the same way.
+- A submenu of things a person named, such as branches, whose rows end in where each is, uses
+  `--ob-ref-size-menu-wide`. What tells such a row from its neighbors comes first in that ending, as
+  the ending may be cut too.
 - A menu that offers one kind of thing among others, and more of it than fits at a glance, lists the
   few most used ones itself and ends them with one row whose submenu holds the rest. A pick moves no
   row of it.

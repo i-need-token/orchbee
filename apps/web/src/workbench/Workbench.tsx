@@ -45,6 +45,7 @@ import {
 import { LastingElementsRest } from '../lasting-elements';
 import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
+import { WorkbenchLeavingOffer } from './components/workbench-leaving-offer/WorkbenchLeavingOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
 import { WorkbenchUpdatedNotice } from './components/workbench-updated-notice/WorkbenchUpdatedNotice';
 import { nameWorkbenchTerminals } from './model/nameWorkbenchTerminals';
@@ -65,6 +66,7 @@ import type {
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
+import { WorkbenchNoWorkspace } from './components/workbench-no-workspace/WorkbenchNoWorkspace';
 import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { WorkbenchSidebar } from './components/workbench-sidebar/WorkbenchSidebar';
 import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
@@ -1433,6 +1435,9 @@ export function Workbench({
 		!preferencesUnreadable && sequenceNotice === null && authorityNotice === null;
 	const terminalsLeftNotice = terminalsLeft.notice;
 	const referenceOffer = webPageReferences.offer;
+	const { leftWorktrees } = view;
+	// What the person just did comes first.
+	const justDone = referenceOffer !== null || leftWorktrees !== null;
 	const [versionTold, setVersionTold] = React.useState(false);
 	const untoldVersion = versionTold ? undefined : updatedVersion;
 	// One that installed itself has its sign on the rail; the line is for one the person asked for.
@@ -1450,7 +1455,7 @@ export function Workbench({
 			view.isSidebarVisible &&
 			view.update?.shows !== 'sign' &&
 			statusLineFree &&
-			referenceOffer === null &&
+			!justDone &&
 			confirmationOffer === null &&
 			terminalsLeftNotice === null &&
 			untoldVersion === undefined,
@@ -1517,12 +1522,11 @@ export function Workbench({
 	});
 	const sidebarMenu = useWorkbenchSidebarMenu({
 		afterMenu: view.afterMenu,
-		createWorkspace: view.createWorkspace,
+		hasWorkspaces: view.projectWorkspaceState.workspaces.length > 0,
 		limits,
 		machinesSaved: machineMarks !== null,
-		newFolderAvailable: view.newFolderAvailable,
-		newProject: view.newProject,
-		newWorkspaceShortcutLabel: view.newWorkspaceShortcutLabel,
+		newFolderAvailable: view.startWork.newFolderAvailable,
+		newProject: view.startWork.newProject,
 		rowEnd: sidebarRowEnd,
 		sidebarShortcutLabel: view.sidebarShortcutLabel,
 		sidebarToggleLabel: view.sidebarToggleLabel,
@@ -1551,8 +1555,6 @@ export function Workbench({
 	const reorderModifier = shortcutPlatform === 'apple' ? 'meta' : 'ctrl';
 	const rail = (
 		<WorkbenchRail
-			activateWorkspace={view.activateWorkspace}
-			createWorkspace={view.createWorkspace}
 			iconChoices={navigationIconChoices}
 			limits={limits}
 			machineMarks={machineMarks}
@@ -1560,8 +1562,6 @@ export function Workbench({
 			moreMenu={moreMenu}
 			navigationIcons={view.authority.navigationIcons}
 			newWorkspaceLabel={view.newWorkspaceLabel}
-			newWorkspaceShortcutId={view.newWorkspaceShortcutId}
-			newWorkspaceShortcutLabel={view.newWorkspaceShortcutLabel}
 			listOpen={railShown ? view.isSidebarVisible : undefined}
 			onScope={view.pressSidebarScope}
 			onSearch={view.search}
@@ -1576,7 +1576,7 @@ export function Workbench({
 			searchShortcutId={view.searchShortcutId}
 			searchShortcutLabel={view.searchShortcutLabel}
 			sidebarMenu={sidebarMenu}
-			subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
+			startWork={view.startWork}
 			update={view.update}
 			updatedVersion={signedVersion}
 			workspaceLocationSource={workspaceLocationSource}
@@ -1622,9 +1622,7 @@ export function Workbench({
 					progress={view.progress}
 					rowEnd={sidebarRowEnd}
 					contentDragHover={movesContents ? contentHover : undefined}
-					subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 					activateWorkspace={view.activateWorkspace}
-					createWorkspace={view.createWorkspace}
 					setWorkspaceProject={view.setWorkspaceProject}
 					createWorkspaceProject={view.createWorkspaceProject}
 					deleteWorkspace={view.deleteWorkspace}
@@ -1653,6 +1651,7 @@ export function Workbench({
 					focusRequest={view.sidebarFocusRequest}
 					sidebarMenu={sidebarMenu}
 					starHint={starHintShown ? starHintCard : undefined}
+					startWork={view.startWork}
 					update={view.update}
 					onShowReleaseNotes={onShowReleaseNotes}
 					toggleProjectExpansion={view.toggleProjectExpansion}
@@ -2231,7 +2230,8 @@ export function Workbench({
 					{authorityNotice.message}
 				</span>
 			)}
-			{/* What the person just did comes first: a reference that did not go to its Agent. */}
+			{/* What the person just did comes first: a reference that did not go to its Agent, and what the
+			    Workspace they closed left on disk. */}
 			{referenceOffer === null || !statusLineFree ? null : (
 				<WorkbenchStatusOffer
 					answers={[['copy', intl.formatMessage(webPageMessages.referenceCopyAnswer)]]}
@@ -2239,7 +2239,21 @@ export function Workbench({
 					onAnswer={referenceOffer.copy}
 				/>
 			)}
-			{confirmationOffer === null || referenceOffer !== null || !statusLineFree ? null : (
+			{leftWorktrees === null || referenceOffer !== null || !statusLineFree ? null : (
+				<WorkbenchLeavingOffer
+					answers={[
+						['reopen', intl.formatMessage(workbenchMessages.worktreesLeftReopen)],
+						['delete', intl.formatMessage(workbenchMessages.worktreesLeftDelete)],
+					]}
+					key={leftWorktrees.path}
+					message={intl.formatMessage(workbenchMessages.worktreesLeft, {
+						name: leftWorktrees.name,
+					})}
+					onAnswer={leftWorktrees.answer}
+					onEnd={leftWorktrees.end}
+				/>
+			)}
+			{confirmationOffer === null || justDone || !statusLineFree ? null : (
 				<WorkbenchAgentConfirmationOffer
 					agentLabel={confirmationOffer.agentLabel}
 					onAnswer={(answer) =>
@@ -2253,7 +2267,7 @@ export function Workbench({
 			{/* An Agent's question is answered first; an update leaves by itself, before what stays. */}
 			{announcedVersion === undefined ||
 			confirmationOffer !== null ||
-			referenceOffer !== null ||
+			justDone ||
 			!statusLineFree ? null : (
 				<WorkbenchUpdatedNotice
 					onEnd={settleVersionTold}
@@ -2265,7 +2279,7 @@ export function Workbench({
 			{terminalsLeftNotice === null ||
 			announcedVersion !== undefined ||
 			confirmationOffer !== null ||
-			referenceOffer !== null ||
+			justDone ||
 			!statusLineFree ? null : (
 				<WorkbenchStatusOffer
 					answers={[['show', terminalsLeftNotice.actionLabel]]}
@@ -2318,6 +2332,9 @@ export function Workbench({
 									WORKBENCH_ACTION_IDS.openAgentStart,
 								)}
 							/>
+						)}
+						{view.projectWorkspaceState.workspaces.length > 0 ? null : (
+							<WorkbenchNoWorkspace startWork={view.startWork} />
 						)}
 					</div>
 				)}
@@ -2759,15 +2776,12 @@ export function Workbench({
 			)}
 			{view.worktreeForm === undefined ? null : (
 				<WorkbenchWorktreeFormDialog
-					branch={view.worktreeForm.branch}
-					finalFocus={view.worktreeForm.finalFocus}
+					folderPicker={projectFolderAcquisition}
+					form={view.worktreeForm}
 					key={view.worktreeForm.key}
-					onCancel={view.worktreeForm.onCancel}
 					onOpenSetting={view.openWorktreeSetting}
-					onSubmit={view.worktreeForm.onSubmit}
-					repositoryRoot={view.worktreeForm.repositoryRoot}
-					visible={isShortcutScopeActive}
 					settings={userSettings}
+					visible={isShortcutScopeActive}
 				/>
 			)}
 			{view.worktreeRemoval === undefined ? null : (

@@ -22,6 +22,8 @@ interface WorkspaceLaunchRequest {
 	readonly directory: string;
 	/** Names a directory that has no name of its own, such as a drive root. */
 	readonly fallbackLabel: string;
+	/** The name it is given, rather than one that follows its folder. */
+	readonly label?: string | undefined;
 	/** The machine whose folder `directory` is, which the Workspace runs on; absent for this computer. */
 	readonly machine?: string | null | undefined;
 	readonly placement: ServerWorkspacePlacement;
@@ -74,15 +76,16 @@ function generatedWorkspaceLabel(
 export function workspaceLaunchAction({
 	directory,
 	fallbackLabel,
+	label,
 	machine,
 	placement,
 	snapshot,
 }: WorkspaceLaunchRequest): ServerWorkbenchAction | null {
 	return readServerWorkbenchAction({
-		automaticLabel: true,
+		...(label === undefined ? { automaticLabel: true } : {}),
 		geometry: DEFAULT_TERMINAL_GEOMETRY,
 		kind: 'workspace.launch',
-		label: generatedWorkspaceLabel(directory, fallbackLabel, snapshot),
+		label: label ?? generatedWorkspaceLabel(directory, fallbackLabel, snapshot),
 		options:
 			machine === null || machine === undefined ? { cwd: directory } : { cwd: directory, machine },
 		placement,

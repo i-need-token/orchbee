@@ -615,6 +615,10 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'check-worktree-removals',
 		),
+		worktreeSets: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'work-in-several-repositories',
+		),
 		applicationLocaleSource: applicationLocaleController,
 		connection,
 		defaultDirectory: bootstrap.defaultDirectory,

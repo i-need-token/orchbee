@@ -25,3 +25,8 @@
 .menu {
 	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
 }
+
+/* One width while it is read, searched and listed, so the rows do not move under the pointer. */
+.wide {
+	width: var(--ob-ref-size-menu-wide);
+}

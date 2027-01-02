@@ -111,12 +111,18 @@ export type {
 	WorkbenchPanelTerminal,
 } from './types/workbench-focused-panel';
 export type {
+	WorkbenchRepository,
+	WorkbenchRepositorySurvey,
+} from './types/workbench-repositories';
+export type {
+	WorkbenchLeftWorktrees,
 	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
 	WorkbenchWorktreeFinding,
 	WorkbenchWorktreeInUse,
+	WorkbenchWorktreeMember,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktreeRemoval,
 	WorkbenchWorktreeRemovalFacts,

@@ -1,4 +1,7 @@
 .content {
+	display: flex;
+	flex-direction: column;
+	max-block-size: calc(100% - var(--ob-ref-space-8));
 	font: var(--ob-sys-typography-body-sm);
 }
 
@@ -26,31 +29,31 @@
 	color: var(--ob-sys-color-status-warning-text);
 }
 
-.branch {
+/* Several worktrees: each under its repository's name. More than the window shows scroll between the
+   question and its answers. */
+.parts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	min-block-size: 0;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	list-style: none;
+}
+
+.part {
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-1);
 }
 
-.checkbox {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
+.name {
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-control-sm);
 	overflow-wrap: anywhere;
-}
-
-/* The hint lines up with the label, past the box and its gap. */
-.hint {
-	padding-inline-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-2));
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-	overflow-wrap: anywhere;
-}
-
-.hint[data-tone='warning'] {
-	color: var(--ob-sys-color-status-warning-text);
 }
 
 .reading {

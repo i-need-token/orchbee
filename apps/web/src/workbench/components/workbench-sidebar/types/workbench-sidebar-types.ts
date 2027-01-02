@@ -2,9 +2,8 @@ import type { ActionExecution } from '@orchbee/actions';
 
 import type { NavigationIconPickerMessages } from '../../../../navigation-icon-picker';
 import type {
-	WorkbenchWorktreeCheckoutInput,
+	WorkbenchBranchInput,
 	WorkbenchWorktreeCreationInput,
-	WorkbenchWorktreeOpening,
 	WorkbenchWorktreeRemovalInput,
 	WorkbenchWorktreeResumeInput,
 } from '../../../actions/workbench-action-ids';
@@ -13,24 +12,28 @@ import type {
 	WorkbenchNavigationIconChoices,
 	WorkbenchNavigationIconTarget,
 } from '../../../types/workbench-navigation-icons';
+import type { WorkbenchRepositorySurvey } from '../../../types/workbench-repositories';
 import type {
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
 } from '../../../types/workbench-worktrees';
 
-/** What the Workbench's menus read about Worktrees and the Actions they invoke on them. */
+/** What the Workbench's menus read of Git and the Actions they invoke on what it reports. */
 export interface WorkbenchWorktreeCommands {
-	readonly create: (
-		input: WorkbenchWorktreeCreationInput,
-	) => ActionExecution<WorkbenchWorktreeOpening>;
+	/** Adds the worktree of one more repository to a Workspace whose folder holds several. */
+	readonly addRepository: (workspaceId: string) => ActionExecution<void>;
+	/** The repositories in reach whose branches hold `text`; null where the Session cannot say. */
+	readonly branches: (
+		workspaceId: string,
+		text: string,
+	) => Promise<WorkbenchRepositorySurvey | null>;
+	readonly create: (input: WorkbenchWorktreeCreationInput) => ActionExecution<void>;
 	/** Reads Git in the folder, or where the Workspace stands. */
 	readonly discover: (
 		workspaceId: string,
 		directory?: string,
 	) => Promise<WorkbenchWorktreeDiscoveryResult>;
-	readonly open: (
-		input: WorkbenchWorktreeCheckoutInput,
-	) => ActionExecution<WorkbenchWorktreeOpening>;
+	readonly open: (input: WorkbenchBranchInput) => ActionExecution<void>;
 	/** Says why a removal chosen from an earlier answer cannot go on, by Git's answer now. */
 	readonly refuse: (cause: WorkbenchWorktreeFailureCause) => void;
 	readonly remove: (input: WorkbenchWorktreeRemovalInput) => ActionExecution<void>;
@@ -73,7 +76,6 @@ export interface WorkbenchProjectNavigationMessages {
 	readonly collapseRecents: string;
 	readonly create: string;
 	readonly createWorkspace: string;
-	readonly createWorkspaceAtDirectory: string;
 	/** The drop area that ends a Project drag at the end of the list. */
 	readonly dropEndOfProjects: string;
 	readonly expandProject: string;
@@ -81,7 +83,6 @@ export interface WorkbenchProjectNavigationMessages {
 	readonly nameRequired: string;
 	readonly nameTooLong: string;
 	readonly renameSubmit: string;
-	readonly projectFolders: string;
 	readonly projectMenuDissolve: string;
 	readonly projectMenuRename: string;
 	readonly projectOptions: string;
@@ -102,12 +103,12 @@ export interface WorkbenchProjectNavigationMessages {
 }
 
 /**
- * A Workspace a sidebar menu creates in a Project: a default one, one in a directory the person
- * chooses, or one in one of the Project's folders, on the machine whose folder it is.
+ * A Workspace a menu creates: in the folder where another stands, in a directory of a Project that
+ * the person chooses, or in one of the Project's folders, on the machine whose folder it is.
  */
 export type WorkbenchSidebarWorkspaceCreation =
 	| { readonly projectId: string; readonly selectDirectory: true }
-	| { readonly projectId: string }
+	| { readonly besideWorkspaceId: string }
 	| {
 			/** Absent for this computer. */
 			readonly machine?: string | undefined;

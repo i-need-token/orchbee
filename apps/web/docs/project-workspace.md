@@ -48,7 +48,7 @@ Projects neither define repository identity nor own terminal structure. One Proj
 
 `transitionProjectWorkspace` applies only this Client's events and returns state, `applied`/`unchanged`/`rejected`, and a named rejection. It performs no React, DOM, storage, process, filesystem, Git, clock or network effect. `WorkbenchProjectWorkspaceRuntime.applyPublishedWorkbench` replaces the shared part with each publication and publishes synchronously.
 
-New Workspace asks the authority for an ungrouped Workspace; the [Web README](../README.md#server-client-path) gives its name and directory rules. It requires no Project or form and never starts an Agent automatically. Existing terminals keep their current and launch CWD when grouping changes.
+New Workspace asks the authority for a Workspace beside the one it [starts from](#starting-work), in that one's Project; the [Web README](../README.md#server-client-path) gives its name and directory rules. It requires no Project or form and never starts an Agent automatically. Existing terminals keep their current and launch CWD when grouping changes.
 
 ### Projected terminal metadata and Tab titles
 
@@ -86,7 +86,7 @@ Close Workspace is a destructive Action with the shared confirmation dialog. Ung
 
 ## Project Folder acquisition
 
-New Workspace on the [rail](workbench.md#rail) is immediate, and creates in [the listed Project](#the-listed-project) where the list shows one. The sidebar has no New Project row: New Project (`workbench.project.new`) in Search and in [the list's own menu](#project-navigation-action-menus) offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
+Open Folder… among [the rows that start work](#starting-work) asks for a folder, and `folderOpening` says what becomes of it. New Project… in [the list's own menu](#project-navigation-action-menus) makes a folder, where the host supplies the creation capability; New Project (`workbench.project.new`) in Search offers both. The workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
 
 Rename asks for a Project's or Workspace's name in one field that the Dialog's title labels, prefilled with the current name. The name is kept exactly as typed, as the protocol and the TUI keep it: a name that is blank by Unicode White_Space or longer than 512 characters is refused on submit or blur with a localized reason. Renaming a Workspace keeps the directory it records. New Project… in a Workspace's Move to Project submenu asks the same way for the new Project's name, prefilled with the Workspace's, and commits the Project and that Workspace's membership together. A Dialog whose Project or Workspace leaves closes with it. A Project gains a folder only through a Workspace that records it.
 
@@ -94,39 +94,61 @@ One mounted Workbench permits one native selection, which creates a Project or a
 
 The Server, not this Client, decides whether a named folder can hold a new Workspace; the Client never probes the path, since the Worker may be on another machine. When the Server refuses the folder of a new Project or of a Workspace at a folder, the refusal carries the Worker's cause as a command-unavailable reason: `directory-missing`, `not-a-directory` or `directory-inaccessible`, or `directory-unavailable` when it names none. As in the TUI, a path typed in the folder path form reopens that form, with its title, target and typed text, and the help row below the field names the cause in the TUI's words: the folder does not exist, the path is not a folder, the folder cannot be accessed, or the folder cannot be used. The reason shows while the field still holds the refused text and does not block submitting it again, so a folder created meanwhile can be retried. The form stays closed when another creation surface opened meanwhile or a later submission superseded it. A folder that came from Desktop's native picker or a New Folder has no field, so the status line names the cause with the folder until a key or pointer press; the form's reopening withdraws that notice. A creation that names no folder, such as New Workspace or a recorded folder, keeps the not-applied notice, as the TUI does. Cancellation, unmount, port retirement and replacement revoke the request.
 
-New Folder selects a parent then explicitly submits one child name. Filesystem success and product success remain separate. The retained creation receipt identifies Workspace, Directory, path, context and first presentation; its nullable Project is informational and regrouping does not invalidate it. The workflow awaits canonical publication and exact route acceptance before acknowledgement. A created Folder survives failed or uncertain opening, with path-based Select Folder recovery; unknown effects never trigger another mkdir. Main's lifecycle and filesystem rules are owned by [project-folder-acquisition.md](../../../apps/desktop/docs/project-folder-acquisition.md).
+New Folder selects a parent then explicitly submits one child name. Filesystem success and product success remain separate. The retained creation receipt identifies Workspace, Directory, path, context and first presentation; its nullable Project is informational and regrouping does not invalidate it. The workflow awaits canonical publication and exact route acceptance before acknowledgement. A created Folder survives failed or uncertain opening, with path-based Open Folder recovery; unknown effects never trigger another mkdir. Main's lifecycle and filesystem rules are owned by [project-folder-acquisition.md](../../../apps/desktop/docs/project-folder-acquisition.md).
 
-## Server Worktree commands
+## Starting work
 
-Where the authority reaches Git through `WorkbenchAuthority.worktrees`, Project and Workspace menus carry the TUI's Worktrees ▸ submenu where Git is known there. Past twelve rows a search field leads it, as in the TUI: a query keeps New Worktree… by its name and the checkouts by branch or path, and says so when nothing matches. The checkouts stand under the heading Open existing Worktree, and only those no Workspace stands in, by the Workspaces the Server's query names for each, since opening one with a Workspace would only enter it. Opening the menu discovers the repository again, the Workspace's own or, for a Project, its first Workspace's; a read already under way serves instead. Until Git answers, the rows show the last answer that found Git while the Workspace row still shows the line it showed as that read began, as the TUI keeps its answers. Without one, New Worktree… is disabled and the checkouts give way to one disabled row saying what is known: reading, not a Git repository, checkouts unavailable, no other checkouts, or every other one open; a query leaves that row in place. The pointer or keyboard focus coming to a Workspace row reads ahead where nothing Git said speaks for its line, while no other read is under way, so a first opening usually finds its answer.
+There is one act, a new Workspace, and a worktree is one answer to where its changes go. The menus therefore ask for the task in words a person has before they know Orchbee, and name the worktree only in brackets:
 
-| Entry                      | Action                      | Result                                                                                                                        |
-| -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| New Worktree…              | `workbench.worktree.create` | After the New Worktree form is submitted, the new checkout opens as a Workspace                                               |
-| A checkout                 | `workbench.worktree.open`   | The Workspace standing in the chosen checkout activates; with none, a new one opens there                                     |
-| Close and Remove Worktree… | `workbench.worktree.remove` | After one confirmation, the Workspace closes and its checkout is deleted; the branch stays unless the confirmation deletes it |
+| Row                                       | Starts from its source                                                                    |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| New Branch with Its Own Files (Worktree)… | [The form](#a-new-branch), then a Workspace on the new branch's files                     |
+| Open Existing Branch ▸                    | [A branch](#a-branch-that-exists): its Workspace, its files on disk, or files made for it |
+| Another Workspace in the Same Folder      | At once; a Project that stands in several folders lists them                              |
+| Open Folder…                              | [A folder](#a-folder) from the host's folder picker, or the path form without one         |
 
-New Worktree… opens the TUI's New Worktree form, which every entry shares: the Workspace and Project
-Worktrees ▸ submenus, Search's New Worktree from the focused Panel, and Start Agent's New Worktree…
-place. Branch opens blank, or with Start Agent's proposed `agent/<provider id>`, and Base opens
-blank to use the [default base](../../orchbee/docs/windows-worktrees.md#repository-defaults) or
-`HEAD`. A non-blank field that starts with a dash or holds a control character is refused, as is one
-longer than 1024 UTF-8 bytes, with the TUI's words on blur or submit. Nothing is created until
-Create: Cancel, Escape, the close button and backdrop dismissal create nothing. A blank Branch lets
-the Server generate a branch and names the Workspace with the first unused default Worktree name; a
-typed Branch is sent with no name, so the Server names the Workspace after it. A non-blank Base is
-sent as typed. Base and location also holds the box “Set as default for this repository”, which
-takes a tick once a base or location typed there differs from what the repository takes by itself,
-and then names the location as the
-[rule](../../orchbee/docs/windows-worktrees.md#repository-defaults) that is kept. The window saves
-it once the Worktree opened, and a save that fails stays as a notice until pressed. The link below
-opens that repository's page in
-[Settings](terminal-settings.md#repositories-with-worktree-settings-of-their-own). Create closes the
-form. While the authority waits for Git and the Workspace, the sidebar shows the branch or generated
-name with a spinner above the Project list, and how far Git is with the checkout's files. Each
-creation leaves this list independently when it succeeds, fails or can no longer be observed.
+New Workspace ▸ and Worktrees ▸ stood side by side before. They made a person choose between two nouns first, and the rail's `+` did one of the two without saying which, so people read it as the way to add a Project.
 
-Close and Remove Worktree… stands under Close at the end of the Workspace menu and appears only for a checkout the Workspace may remove, which the authority decides; discovery only ever appends it, so no row above it moves. Chosen while Git is asked again, it waits for the answer and acts on it, so its confirmation counts the terminals as they are; an answer that no longer offers it says why as a failed removal does. Its confirmation is its own destructive dialog naming the Workspace, its terminals and the path. Where the authority serves `check-worktree-removals`, it asks Git what the removal would discard and opens once Git answers or after 400 ms, filling in a later answer: a warning names the uncommitted files the removal deletes, and for a branch Git lets it delete, an Also delete branch checkbox, ticked at first only when the branch is merged, carries a line saying whether it is merged or how many commits only it holds. A branch the checkbox does not offer, and every branch where Git said nothing, is named as kept. Remove holds the focus and shows the `Enter` hint only when the dialog opened knowing nothing uncommitted would be lost; otherwise Cancel holds it, and a later answer never moves it. When Git refuses the removal for changes before anything closed, the dialog asks again naming them, and its Remove Anyway overrides the refusal; a removal that stops otherwise reports its cause and asks nothing more. While the authority keeps a stopped removal of the Workspace, the row stays even where Git no longer answers there, as the one removal entry whatever Git reports, and choosing it asks the same Remove Worktree? question with that cause and then continues the kept removal through the internal `workbench.worktree.resume-removal` Action, since a new removal beside it is not proven safe. As in the TUI, that resume question opens with focus on Remove, which shows the `Enter` hint, so Enter goes ahead and Escape cancels. Git can write or delete a checkout for minutes, so only a checkout being opened and a Workspace being removed keep their rows waiting. Progress and outcomes are authority notices: an opened Worktree shows as its activated Workspace, a removal reports for four seconds, and a failure, an unknown outcome, or a branch the removal kept or cannot vouch for after being asked to delete it stays until pressed. A created or opened Workspace activates by the created-Workspace rule below.
+- `useStartWorkMenus` builds the rows for every menu, so their names, order and effect never differ. The rail's `+`, a Project's `+` and both their menus hold the four; a Workspace's menu leaves out Open Folder…, which has nothing to do with that Workspace.
+- The source is the Workspace a menu belongs to. For a Project it is the active Workspace where it is in the Project, else the first; for the `+`, the list and the key the active one, except where [the listed Project](#the-listed-project) does not hold it: then the first there. What is made lands in the source's Project, so it shows in the list the person looks at; only [a folder](#a-folder) opened from the `+`, the list or the empty window does not.
+- `Ctrl+Shift+N` stays immediate and equals Another Workspace in the Same Folder, whose row shows the key where both start from the same Workspace.
+- Without any Workspace the rows are Open Folder…, New Project… and New Workspace in Your Home Folder, and the empty window shows them too, since nothing else there says what to do.
+- The two rows about branches show only where Git is known before the menu paints, so that a Workspace outside Git never shows them, not even while its first read runs, and no row moves under the pointer. The pointer or keyboard focus coming to what opens the menu reads Git ahead; an opened menu shows the last answer that still speaks for the source until the new one is there.
+
+### A folder
+
+A folder that a Workspace stands in already is gone to, the active Workspace first. A second row, or a second Project, of the same name looked like a mistake, and Another Workspace in the Same Folder makes one on purpose.
+
+Otherwise it opens in a Project of its own, named after it. People add what else they work on this way, so it does not belong to the Project they happen to stand in, where they would have to move it out again. A Project of that name that its last Workspace left empty takes it. A Project's own Open Folder… keeps to that Project, for both.
+
+### A branch that exists
+
+The list holds branches rather than checkouts, because a person remembers a branch and not whether its files are still on disk. Branches whose files are, without a Workspace, lead it: that is where the files of a closed Workspace are found again. A branch that several repositories have is one row, which opens them together. Which branches there are, their order and what choosing one does are one rule for every Client, `branchChoices`, with the corpus that [`schemas/workbench`](../../../schemas/workbench/README.md) pins it by.
+
+### A new branch
+
+The form asks for one thing, a name, which the branch, its folder and the Workspace all take. Left blank it takes the name the field shows, the first of `new-branch`, `new-branch-2`, … that no repository has; a generated `worktree/<hex>` told nobody what it was for. A name that exists opens that branch as it is, and the button then says Open, because typing the name of a branch means wanting it.
+
+Work on one feature often needs several repositories, such as a front end and a back end. It is still one Workspace: one folder that holds a worktree of each of them, all on the same branch. One Workspace per repository, tied into a group, was turned down: it gives a person two rows for one task, and an Agent that stands in one sees half of it.
+
+- Where the source reaches several repositories, each has a row with a box and the base its branch starts from. The repositories the source stands in are ticked at first, later those used last with one of them, which the [device keeps](workbench.md#use).
+- Their worktrees stand together, also where only one of them is ticked, so that another can join later; `worktreesShareFolder` is the rule. A repository alone keeps the place that its [location rule](../../orchbee/docs/windows-worktrees.md#repository-defaults) gives it.
+- The Session makes all of them or none, so a failure never leaves half a feature on disk. The form comes back with what was typed.
+- Add a Repository… in a Workspace's menu is the same form without the name. Terminals stay as they are; the Workspace then stands for the folder.
+- A base or a location typed there can be [kept for the repository](terminal-settings.md#repositories-with-worktree-settings-of-their-own), since that is when a person thinks of it.
+
+Opening a branch or making its files can take Git minutes, so the form closes at once, and the sidebar shows the branch with its progress above the Projects.
+
+### Closing and removing
+
+Close never touches a worktree, and so it never asks. What it left is said afterwards on the status line, with Reopen and Delete… beside it, so that whoever wanted the files gone does not have to find them again, and whoever did not is told that nothing is lost:
+
+- Only the person's own Close in this window offers it, for a Workspace whose folder is a worktree or holds several, on this computer. Nothing is offered for a main checkout, as its files were never the Workspace's, nor once anything opens that folder again.
+- It goes by itself, as it only offers. It stands before an Agent's question and every other notice, since what the person did a moment ago comes first.
+- Reopen starts a Workspace at the folder, in the Project the closed one was in and with the name a person gave it. The terminals that ran there are not brought back.
+- Delete… asks the same question as below without the Workspace, which is gone. Where it is turned down or fails, the folder is read again and the line comes back with what is left.
+
+Close and Remove Worktree… is one question, also for a Workspace with several: it names what closes, and for each worktree the uncommitted files that go and a box for its branch, ticked at first only when the branch is merged. Remove holds the keys only when the question opened knowing that nothing uncommitted is lost; otherwise Cancel does, and a later answer never moves them. When Git refuses for changes before anything closed, the same question comes back naming them. A removal that stopped halfway keeps its row in the Workspace's menu, as the one removal entry, and choosing it goes on with that removal, since a second one beside it is not proven safe.
 
 ## Sidebar groups
 
@@ -250,10 +272,10 @@ and so does the last Workspace outside one, or the last Project, while those in 
 person who lists another group than the shown Workspace's keeps that list until the window goes
 somewhere else.
 
-New Workspace creates in the listed Project, as the first row of that Project's `+` menu does, so the
-list stays on it; with any other list it creates outside any Project. The rail's button, its key and
-the Action from Search are one command, `workbench.workspace.create` without input, and follow the
-choice while the sidebar hides as well, when the rail still shows it.
+A new Workspace lands in the list that is shown, so the list stays on it: [what starts
+work](#starting-work) without naming a place starts from the active Workspace where the list holds
+it, else from the first there. That follows the choice while the sidebar hides as well, when the
+rail still shows it.
 
 ## Project and Workspace icons
 
@@ -291,10 +313,9 @@ images, or it keeps no icon of that kind. The TUI keeps its rows as they are and
 
 ## Project navigation action menus
 
-A Project's New Workspace submenu and its right-side `+` button share one menu model. Both always
-start with New Workspace and Choose directory for new Workspace…, followed by the Project's folders, its Workspaces' current directories, and the
-available Worktree choices. Directory creation uses the host's existing Folder picker, or the
-existing path form when no picker is available, and launches directly in the addressed Project.
+A Project's right-side `+` button holds [the rows that start work](#starting-work), which lead its
+menu too. Open Folder… uses the host's existing Folder picker, or the existing path form when no
+picker is available, and opens what was chosen in the addressed Project.
 While the focused Workspace runs on another [machine](../../orchbee/docs/machines.md) than this
 computer, the new Workspace runs there too, so the path form opens in place of the picker, which
 shows only this computer's folders: the field starts with the folder a new Workspace beside the
@@ -313,10 +334,10 @@ independent action definitions. A Project's tile on the [rail](workbench.md#rail
 model too, whatever the list shows or hides; the icon chooser then stands beside the tile.
 
 The rest of the list, below its rows and between them, and the rail outside its Projects' tiles open
-one menu, the list's own: New Workspace; New Project ▸ with Select Folder… and New Folder…, or New
-Project… alone where the host cannot create a folder; Show at Row End ▸ with a check item for the
-time, the Agent type and, once the Session has another machine, the Agents' machine and the
-Workspaces' machine, which leave the menu open; and Hide Sidebar or Show Sidebar. The list's empty
+one menu, the list's own: the rows that start work, New Project… where the host can create a folder,
+then Show at Row End ▸ with a check item for the time, the Agent type and, once the Session has
+another machine, the Agents' machine and the Workspaces' machine, which leave the menu open; the
+limits' check item where the rail has them; and Hide Sidebar or Show Sidebar. The list's empty
 part takes no focus, so the keyboard opens this menu from the rail's mark.
 
 Opening either menu does not activate a Workspace, toggle Project disclosure, or otherwise mutate
@@ -358,13 +379,13 @@ Unchanged pre-open focus is not a later handoff.
 Capability-dependent entries and localized reasons remain the existing action model's
 responsibility. This synchronous adapter introduces no async owner or additional TLA+ model.
 
-Row menus take the TUI's compositions, which [native-action-menus.md](../../../apps/orchbee/docs/native-action-menus.md) owns. The Project menu holds New Workspace ▸, Worktrees ▸ and Rename, then a separated Ungroup; where the authority keeps [icons](#project-and-workspace-icons), Change Icon… follows Rename in it and in the Workspace menu, as the graphical Client's own row. New Workspace ▸ holds New Workspace, Choose directory…, and, under the heading New Workspace in folder, the Project's folders, each member Workspace's current directory (its first terminal's directory, else its primary Directory). Folders follow navigation order, one per directory spelling on each machine as the TUI compares them, and show their folder name, or their full path where folder names on one machine repeat, followed by ` @` and the machine's mark name where that machine is not this computer; each creates a Workspace in that directory inside the Project, on that machine. New Workspace leads and creates a Workspace in the Project at the default directory. Worktrees ▸ reads the repository of the Project's first Workspace and holds New Worktree… and that repository's checkouts no Workspace stands in. The Project's `+` menu holds New Workspace ▸'s rows in place, with their heading, and Worktrees ▸ after Choose directory…. Opening the Project menu or its `+` starts Worktree discovery.
+Row menus take the TUI's compositions, which [native-action-menus.md](../../../apps/orchbee/docs/native-action-menus.md) owns; where the authority keeps [icons](#project-and-workspace-icons), Change Icon… follows Rename in both, as the graphical Client's own row. The folders under a Project's Another Workspace in the Same Folder ▸ are its Workspaces' current directories (the first terminal's, else the primary Directory) in navigation order, one per directory spelling on each machine as the TUI compares them. They show their folder name, or their full path where folder names on one machine repeat, followed by ` @` and the machine's mark name where that machine is not this computer; each creates a Workspace in that directory inside the Project, on that machine.
 
-The Workspace menu holds Move to Project ▸ and Rename, then Worktrees ▸ where the authority provides it, then a separated destructive Close and, for a checkout the Workspace may remove, Close and Remove Worktree…. Move to Project ▸ lists the other Projects, then New Project… and, for a grouped Workspace, Remove from Project. Where remote nodes run, an authority with `machinePlacement` offers Change machine ▸ after Move to Project, and the Tab, Panel and Agent row menus offer it too, as the [TUI's Change machine](../../orchbee/docs/machines.md#change-machine) describes; opening the list asks the host to read the machines' free capacity until it closes.
+Where remote nodes run, an authority with `machinePlacement` offers Change machine ▸ after Move to Project in the Workspace menu, and the Tab, Panel and Agent row menus offer it too, as the [TUI's Change machine](../../orchbee/docs/machines.md#change-machine) describes; opening the list asks the host to read the machines' free capacity until it closes.
 
 ### Created Workspace activation
 
-The initiating client captures an activation intent before an async Folder creation or a Worktree creation or opening begins. Completion names an exact Workspace and waits for its publication, in either response/publication order. Only the newest live intent may activate it once. Workspace, Tab or Panel navigation, explicit same-row navigation, a newer creation or unmount retires the old intent. Grouping changes and publication of another context do not count as navigation. No Project identity participates in readiness, and a closed source cannot be resurrected by completion. Readiness and focus use committed React projections; a suspended or discarded render cannot publish membership or redirect an operation. A late completion still observes the latest committed projection.
+The initiating client captures an activation intent before an async Folder creation or the opening of a branch begins. Completion names an exact Workspace and waits for its publication, in either response/publication order. Only the newest live intent may activate it once. Workspace, Tab or Panel navigation, explicit same-row navigation, a newer creation or unmount retires the old intent. Grouping changes and publication of another context do not count as navigation. No Project identity participates in readiness, and a closed source cannot be resurrected by completion. Readiness and focus use committed React projections; a suspended or discarded render cannot publish membership or redirect an operation. A late completion still observes the latest committed projection.
 
 ## Project and Workspace drag
 

@@ -78,9 +78,10 @@
 	color: inherit;
 }
 
-/* A menu that holds such a group, composed by the menus that render one: as wide as the group and
-   never narrower than a menu, while the primitive keeps it within the room beside its trigger. */
-.menu:has([data-menu-columns]) {
+/* A menu that holds such a group, or a row whose label is to show whole, composed by the menus that
+   render one: as wide as that needs and never narrower than a menu, while the primitive keeps it
+   within the room beside its trigger. */
+.menu:has([data-menu-columns], [data-menu-whole]) {
 	width: max-content;
 	min-width: var(--ob-ref-size-menu);
 }

@@ -53,11 +53,16 @@ export interface WorkbenchProgress extends Activity {
 	readonly before: ProjectWorkspaceState;
 	/** The files of a Worktree written or deleted so far, while its command does either. */
 	readonly files: WorkbenchWorktreeFiles | null;
-	readonly repositoryRoot: string | null;
+	/** The folder that a Project made for it is named after, once the command found it. */
+	readonly projectFolder: string | null;
+	/** The repository whose Worktree that is, where the command has several. */
+	readonly repository: string | null;
 }
 
 function activity(request: Request, before: ProjectWorkspaceState): Activity | null {
 	if ('kind' in request) {
+		// What no Workspace has shows in no row.
+		if (request.kind === 'delete') return null;
 		if (request.kind === 'remove' || request.kind === 'resume') {
 			return request.workspaceId === undefined
 				? null
@@ -67,14 +72,13 @@ function activity(request: Request, before: ProjectWorkspaceState): Activity | n
 						label: messages.worktreeRemoving,
 					};
 		}
-		const name =
-			request.kind === 'create'
-				? (request.label ?? request.branch ?? '')
-				: deriveProjectNameFromPath(request.path);
 		return {
 			target: { kind: 'alongside', sourceWorkspaceId: request.workspaceId, path: request.path },
-			name,
-			label: request.kind === 'create' ? messages.worktreeCreating : messages.worktreeOpening,
+			name: request.kind === 'create' ? request.branch : deriveProjectNameFromPath(request.path),
+			label:
+				request.kind === 'create' && request.onDisk !== true
+					? messages.worktreeCreating
+					: messages.worktreeOpening,
 		};
 	}
 	switch (request.type) {
@@ -91,9 +95,10 @@ function activity(request: Request, before: ProjectWorkspaceState): Activity | n
 			};
 		case 'workspace-created':
 		case 'workspace-created-at-path':
-		case 'workspace-created-default': {
+		case 'workspace-created-beside': {
 			let path: string | undefined;
-			if (request.type === 'workspace-created-at-path') path = request.path;
+			let name: string | undefined;
+			if (request.type === 'workspace-created-at-path') ({ name, path } = request);
 			if (request.type === 'workspace-created') {
 				path = before.workspaces.find((row) => row.directory?.id === request.directoryId)?.directory
 					?.path;
@@ -104,7 +109,7 @@ function activity(request: Request, before: ProjectWorkspaceState): Activity | n
 					projectId: request.projectId,
 					...(path === undefined ? {} : { path }),
 				},
-				name: path === undefined ? '' : deriveProjectNameFromPath(path),
+				name: name ?? (path === undefined ? '' : deriveProjectNameFromPath(path)),
 				label: messages.workspaceCreating,
 			};
 		}
@@ -125,7 +130,7 @@ function activity(request: Request, before: ProjectWorkspaceState): Activity | n
 			return {
 				target: { kind: 'project', projectId: request.projectId },
 				name: '',
-				label: messages.projectCreateWorkspaceAtDirectory,
+				label: messages.workspaceCreating,
 			};
 		case 'project-dissolved':
 		case 'project-renamed':
@@ -182,7 +187,10 @@ export function useWorkbenchProgress(runtime: WorkbenchProjectWorkspaceRuntime):
 			const item = activity(request, before);
 			if (item === null) return run(() => undefined);
 			const id = ++sequence.current;
-			setProgress((rows) => [...rows, { ...item, before, files: null, id, repositoryRoot: null }]);
+			setProgress((rows) => [
+				...rows,
+				{ ...item, before, files: null, id, projectFolder: null, repository: null },
+			]);
 			try {
 				return await run((finding) => {
 					setProgress((rows) => rows.map((row) => (row.id === id ? { ...row, ...finding } : row)));

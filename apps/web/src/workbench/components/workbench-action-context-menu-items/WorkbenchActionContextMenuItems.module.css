@@ -1,4 +1,4 @@
-/* A submenu widens to fit a group whose rows end in columns. */
+/* The menu and its submenus widen to fit a group whose rows end in columns or a whole label. */
 .menu {
 	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
 }

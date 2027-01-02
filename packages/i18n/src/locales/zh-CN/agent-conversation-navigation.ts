@@ -70,7 +70,7 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.pullRequest.unnumbered': 'PR',
 	'agentConversationNavigation.start.title': '想让 {agent} 在 {folder} 里做点什么？',
 	'agentConversationNavigation.start.titleNoFolder': '想让 {agent} 做点什么？',
-	'agentConversationNavigation.start.worktreeOf': '{folder} 的新工作树',
+	'agentConversationNavigation.start.worktreeOf': '{folder} 的新 worktree',
 	'agentConversationNavigation.statusLine': '状态行',
 	'agentConversationNavigation.statusLine.copy': '复制',
 	'agentConversationNavigation.statusLine.hide': '隐藏状态行',

@@ -76,8 +76,8 @@ export const zhCNGitGraphMessages = {
 	'gitGraph.details.swap': '交换两侧',
 	'gitGraph.details.to': '到',
 	'gitGraph.details.uncommitted': '未提交的更改',
-	'gitGraph.details.worktree': '工作树',
-	'gitGraph.details.worktreeAt': '工作树位于 {path}',
+	'gitGraph.details.worktree': 'Worktree',
+	'gitGraph.details.worktreeAt': 'Worktree 位于 {path}',
 	'gitGraph.details.worktreeOpen': '转到 {name}',
 	'gitGraph.details.worktreeOpenNew': '作为工作区打开',
 	'gitGraph.find.after': '起始日期',
@@ -168,5 +168,5 @@ export const zhCNGitGraphMessages = {
 	'gitGraph.view.show': '显示',
 	'gitGraph.view.stashes': '贮藏',
 	'gitGraph.view.tags': '标签',
-	'gitGraph.view.worktrees': '其他工作树',
+	'gitGraph.view.worktrees': '其他 worktree',
 } as const satisfies Readonly<Record<GitGraphMessageId, string>>;

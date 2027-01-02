@@ -4,6 +4,7 @@ import { WorktreeReferenceSchema } from '../worktree-reference';
 import {
 	SessionIdSchema,
 	WORKBENCH_PROTOCOL_VERSION,
+	WorkbenchDirectoryPathSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WorkbenchWorkspaceIdSchema,
@@ -43,11 +44,24 @@ const identity = {
 	protocolVersion: z.literal(WORKBENCH_PROTOCOL_VERSION),
 	requestId: WorkbenchRequestIdSchema,
 	sessionId: SessionIdSchema,
-	workspaceId: WorkbenchWorkspaceIdSchema,
+	/** Absent for a worktree that no Workspace has, which the request's `checkout` then names. */
+	workspaceId: WorkbenchWorkspaceIdSchema.optional(),
 };
 /** Sent only to a Server whose handshake answer lists `worktree-branch-removal`. */
 export const WorktreeRemovalFactsRequestSchema = z
-	.strictObject({ ...identity, kind: z.literal('workbench.worktree-removal-facts') })
+	.strictObject({
+		...identity,
+		kind: z.literal('workbench.worktree-removal-facts'),
+		/**
+		 * One of the worktrees the Workspace's folder holds; absent, the checkout the Workspace stands
+		 * in. Sent only to a Server that lists `worktree-sets`.
+		 */
+		checkout: WorkbenchDirectoryPathSchema.optional(),
+	})
+	.refine(
+		(request) => request.workspaceId !== undefined || request.checkout !== undefined,
+		'Facts are about a Workspace or a worktree',
+	)
 	.readonly();
 export const WorktreeRemovalFactsResultSchema = z
 	.strictObject({

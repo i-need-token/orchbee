@@ -291,7 +291,12 @@ function sameGit(left: WorkbenchWorkspaceGit | null, right: WorkbenchWorkspaceGi
 			left.divergence?.ahead === right.divergence?.ahead &&
 			left.divergence?.behind === right.divergence?.behind &&
 			left.changes?.added === right.changes?.added &&
-			left.changes?.removed === right.changes?.removed)
+			left.changes?.removed === right.changes?.removed &&
+			left.repositories?.length === right.repositories?.length &&
+			(left.repositories ?? []).every((repository, index) => {
+				const other = right.repositories?.[index];
+				return repository.name === other?.name && repository.branch === other.branch;
+			}))
 	);
 }
 

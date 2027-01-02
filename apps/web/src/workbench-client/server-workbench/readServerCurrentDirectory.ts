@@ -6,7 +6,7 @@ import {
 
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
-import { shownPanelTerminal } from './shownPanelTerminal';
+import { shownPanelTerminal } from './shown-panel-terminal';
 
 type DirectorySession = Pick<ServerWorkbenchSession, 'ask' | 'snapshot'>;
 

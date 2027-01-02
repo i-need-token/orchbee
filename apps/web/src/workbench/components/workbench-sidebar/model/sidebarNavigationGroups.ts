@@ -148,7 +148,7 @@ export function sidebarNavigationGroups(
 		if (source.projectId === null) {
 			bucket = pending.get(source.id);
 			if (bucket === undefined) {
-				const root = item.repositoryRoot ?? source.directory?.path;
+				const root = item.projectFolder ?? source.directory?.path;
 				bucket = group(
 					'pending-' + source.id,
 					null,

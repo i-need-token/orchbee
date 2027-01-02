@@ -34,8 +34,6 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	/** The menu of the gear at the foot; empty where the host has nothing for it. */
 	readonly moreMenu: readonly WorkbenchActionMenuEntry[];
 	readonly newWorkspaceLabel: string;
-	readonly newWorkspaceShortcutId: string;
-	readonly newWorkspaceShortcutLabel: string | undefined;
 	/**
 	 * A press on the mark or a tile: shows the Sidebar's list of what it stands for, or hides the list
 	 * that shows it already.
@@ -94,7 +92,8 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
 
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
- * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for each
+ * product's mark, which has the list show every Workspace, the `+`, whose menu has the ways to start
+ * work, and Search, a tile for each
  * Project, which has the list show that one, after them one for the Workspaces in no Project where
  * there are others, and at the foot what belongs to no Workspace: the limits of the person's
  * accounts, a ring for each, and below them the gear, whose menu leads to everything else. Above the
@@ -105,8 +104,6 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
  * and everything else the list's own.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
-	activateWorkspace,
-	createWorkspace,
 	iconChoices,
 	limits,
 	listOpen,
@@ -115,8 +112,6 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	moreMenu,
 	navigationIcons,
 	newWorkspaceLabel,
-	newWorkspaceShortcutId,
-	newWorkspaceShortcutLabel,
 	onScope,
 	onSearch,
 	onShowReleaseNotes,
@@ -130,7 +125,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	searchShortcutId,
 	searchShortcutLabel,
 	sidebarMenu,
-	subscribeNavigation,
+	startWork,
 	update,
 	updatedVersion,
 	workspaceLocationSource,
@@ -140,8 +135,6 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	const { projects, sidebarScope, workspaces } = projectWorkspaceState;
 	const recentsOffered = offersRecentsScope(projectWorkspaceState);
 	const menu = useRailMenu({
-		activateWorkspace,
-		createWorkspace,
 		iconChoices,
 		machineMarks,
 		messages,
@@ -149,7 +142,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 		projectWorkspaceState,
 		removeProject,
 		sidebarMenu,
-		subscribeNavigation,
+		startWork,
 		workspaceLocationSource,
 		worktreeCommands,
 	});
@@ -213,9 +206,10 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 						<RailDoor
 							icon='add'
 							label={newWorkspaceLabel}
-							onPress={() => createWorkspace()}
-							shortcutId={newWorkspaceShortcutId}
-							shortcutLabel={newWorkspaceShortcutLabel}
+							menu={menu.startWorkEntries}
+							menuAlign='start'
+							onMenuOpen={menu.refreshStartWork}
+							onReach={() => menu.prefetch(null)}
 							slot='workbench-rail-new-workspace'
 						/>
 						<RailDoor

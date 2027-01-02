@@ -24,6 +24,11 @@ import {
 } from './workbench-command-outcome-contract';
 
 import {
+	RepositoriesRequestSchema,
+	RepositoriesResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_REPOSITORIES_RESULT_BYTES,
+} from './workbench-repositories-contract';
+import {
 	WorkspaceGitRequestSchema,
 	WorkspaceGitResultSchema,
 } from './workbench-workspace-git-contract';
@@ -1188,6 +1193,7 @@ export const WorkbenchRequestSchema = z
 		WorkspaceMetadataRequestSchema,
 		WorkspaceGitRequestSchema,
 		WorktreeRemovalFactsRequestSchema,
+		RepositoriesRequestSchema,
 		CurrentDirectoryRequestSchema,
 		AgentCatalogRequestSchema,
 		AgentLookupRequestSchema,
@@ -1361,6 +1367,7 @@ export const WorkbenchResponseSchema = z
 		WorkspaceMetadataResultSchema,
 		WorkspaceGitResultSchema,
 		WorktreeRemovalFactsResultSchema,
+		RepositoriesResultSchema,
 		CurrentDirectoryResultSchema,
 		AgentCatalogResultSchema,
 		AgentLookupResultSchema,
@@ -1448,6 +1455,8 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES;
 		} else if (value.kind === 'workbench.navigation-icons.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES;
+		} else if (value.kind === 'workbench.repositories.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_REPOSITORIES_RESULT_BYTES;
 		} else if (value.kind === 'workbench.worktree-list.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKTREE_LIST_RESULT_BYTES;
 		} else if (value.kind === 'workbench.current-directory.result') {

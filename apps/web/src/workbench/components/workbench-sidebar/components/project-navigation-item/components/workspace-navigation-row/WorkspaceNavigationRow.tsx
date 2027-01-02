@@ -33,7 +33,7 @@ import { WorkbenchActionContextMenuContent } from '../../../../../workbench-acti
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu';
-import type { WorkspaceWorktreeMenu } from '../../../../../../hooks/useWorkspaceWorktrees';
+import type { StartWorkMenus } from '../../../../../../hooks/useStartWorkMenus';
 import type {
 	SidebarNavigationIcons,
 	WorkbenchProjectNavigationMessages,
@@ -47,6 +47,7 @@ import {
 	navigationMenuAriaKeyShortcuts,
 	navigationRowAriaKeyShortcuts,
 } from '../../../../../../utils/navigation-menu-shortcuts';
+import { workbenchWorkspaceLineUnderName } from '../../../../../../utils/workbench-workspace-location-line';
 import {
 	handleNavigationRowKeyDown,
 	suppressDuplicateNavigationContextMenu,
@@ -142,17 +143,15 @@ interface WorkspaceNavigationRowProps {
 		| undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
-	/** Reads the Workspace's repository ahead of its menu as the pointer or focus comes to the row. */
-	readonly prefetchWorktrees: (workspaceId: string) => void;
-	readonly refreshWorktrees: (workspaceId: string) => void;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly showWorkspaceProjectCreation: (workspaceId: string) => void;
 	readonly showWorkspaceRename: (workspaceId: string) => void;
+	/** The rows that start work from the Workspace, and what it may do with its own worktrees. */
+	readonly startWork: StartWorkMenus;
 	readonly state: ProjectWorkspaceState;
 	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
 	readonly workspace: WorkbenchWorkspace;
-	readonly worktrees: WorkspaceWorktreeMenu;
 }
 
 /**
@@ -218,16 +217,14 @@ export function WorkspaceNavigationRow(
 		menuHandlers,
 		navigateAgent,
 		onPointerDown,
-		prefetchWorktrees,
-		refreshWorktrees,
 		setWorkspaceProject,
 		showWorkspaceProjectCreation,
 		showWorkspaceRename,
+		startWork,
 		state,
 		toggleMainAgentRow,
 		toggleWorkspaceAgents,
 		workspace,
-		worktrees,
 		machineMark,
 		machineMarks,
 	} = props;
@@ -256,7 +253,10 @@ export function WorkspaceNavigationRow(
 	const name = location?.heldName ?? workspace.name;
 	const startTarget = { id: workspace.id, name };
 	const agentsUnavailable = agentMenu?.unavailable(workspace.id);
-	const line = location?.line?.text ?? null;
+	const line =
+		location === undefined || location.line === null
+			? null
+			: workbenchWorkspaceLineUnderName(location.line, name);
 	const disconnected = machineMark?.disconnected === true;
 	const disconnectedWord =
 		machineMark?.blocked === true
@@ -273,6 +273,8 @@ export function WorkspaceNavigationRow(
 	const iconChanged = icons?.choices.workspaces[workspace.id] !== undefined;
 	const choosingIcon =
 		icons?.choosing?.kind === 'workspace' && icons.choosing.workspaceId === workspace.id;
+	const worktrees = startWork.own(workspace.id);
+	const readAhead = (): void => startWork.prefetch({ workspaceId: workspace.id });
 	// A Workspace Git lists as a linked worktree stays with its repository.
 	const machineEntry = machineMenu?.submenu(startTarget, worktrees.linked);
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
@@ -281,6 +283,8 @@ export function WorkspaceNavigationRow(
 			? []
 			: [...fileBarMenu.entries(workspace.id), FILE_BAR_SEPARATOR]),
 		...(agentMenu === undefined ? [] : [agentMenu.submenu(workspace.id)]),
+		...startWork.workspace(workspace.id),
+		{ id: 'start-work-separator', kind: 'separator' },
 		workspaceMoveToProjectMenu({
 			icons: icons?.choices,
 			messages,
@@ -320,7 +324,6 @@ export function WorkspaceNavigationRow(
 							]
 						: []),
 				]),
-		...(worktrees.entry === null ? [] : [worktrees.entry]),
 		{ id: 'close-workspace-separator', kind: 'separator' },
 		{
 			destructive: true,
@@ -353,7 +356,7 @@ export function WorkspaceNavigationRow(
 				<ContextMenu
 					onOpenChange={(open, details) => {
 						if (open) {
-							refreshWorktrees(workspace.id);
+							startWork.refresh({ workspaceId: workspace.id });
 							agentMenu?.opens(workspace.id);
 						}
 						menuFocus.onOpenChange(workspace.id, open, details);
@@ -376,9 +379,9 @@ export function WorkspaceNavigationRow(
 								onKeyDown={(event) =>
 									handleNavigationRowKeyDown(event, () => showWorkspaceRename(workspace.id))
 								}
-								onFocus={() => prefetchWorktrees(workspace.id)}
+								onFocus={readAhead}
 								onPointerDown={onPointerDown}
-								onPointerEnter={() => prefetchWorktrees(workspace.id)}
+								onPointerEnter={readAhead}
 							/>
 						}
 					>
@@ -453,7 +456,7 @@ export function WorkspaceNavigationRow(
 													/>
 												}
 											>
-												<ProductIcon name='add' />
+												<ProductIcon name='agent' />
 											</TooltipTrigger>
 											<TooltipContent side='bottom'>{agentsUnavailable}</TooltipContent>
 										</Tooltip>
@@ -479,7 +482,7 @@ export function WorkspaceNavigationRow(
 														}
 													/>
 												}
-												triggerContent={<ProductIcon name='add' />}
+												triggerContent={<ProductIcon name='agent' />}
 											/>
 											<TooltipContent side='bottom'>{agentMenu.label}</TooltipContent>
 										</Tooltip>
@@ -488,7 +491,7 @@ export function WorkspaceNavigationRow(
 										<WorkbenchSidebarDropdownMenu
 											onOpenChange={(open) => {
 												if (!open) return;
-												refreshWorktrees(workspace.id);
+												startWork.refresh({ workspaceId: workspace.id });
 												agentMenu?.opens(workspace.id);
 											}}
 											entries={menuEntries}

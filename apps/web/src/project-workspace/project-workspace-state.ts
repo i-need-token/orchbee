@@ -20,6 +20,13 @@ export type WorkbenchDockedArea =
 			readonly splitId: string;
 	  };
 
+/** A folder and the machine it is on, as one path names another folder on each machine. */
+export interface WorkbenchPlace {
+	/** The machine whose folder `path` is; absent for this computer. */
+	readonly machine?: string | undefined;
+	readonly path: string;
+}
+
 export interface WorkbenchWorkspace {
 	/** Null while the Workspace records no folder, so no Tab can start in it. */
 	readonly directory: WorkbenchDirectory | null;
@@ -35,6 +42,11 @@ export interface WorkbenchWorkspace {
 	 */
 	readonly layout?: WorkbenchDockedArea | undefined;
 	readonly name: string;
+	/**
+	 * Where it stands: its first terminal's directory while that differs from its primary Directory,
+	 * else that one; absent where neither is known.
+	 */
+	readonly place?: WorkbenchPlace | undefined;
 	readonly projectId: string | null;
 	readonly terminalContextId: string;
 }
@@ -73,18 +85,14 @@ export function workspaceHoldsArea(
 }
 
 /** A folder one of a Project's Workspaces stands in, on the machine that Workspace runs on. */
-interface WorkbenchProjectFolder {
-	/** The machine whose folder `path` is; absent for this computer. */
-	readonly machine?: string | undefined;
-	readonly path: string;
+interface WorkbenchProjectFolder extends WorkbenchPlace {
 	/** The first Workspace that stands there, whose machine mark names the folder's machine. */
 	readonly workspaceId: string;
 }
 
 export interface WorkbenchProject {
 	/**
-	 * Where the Project's Workspaces stand: each one's current directory, its first terminal's while
-	 * that differs from its primary Directory, in display order, each directory once on each machine.
+	 * Where the Project's Workspaces stand, in display order, each directory once on each machine.
 	 */
 	readonly folders: readonly WorkbenchProjectFolder[];
 	readonly id: string;

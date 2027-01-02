@@ -209,7 +209,7 @@ export const zhCNGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.upstream': '设置上游…',
 	'gitGraphOperations.menu.web': '在 {site} 上打开',
 	'gitGraphOperations.menu.workspace': '转到所在工作区',
-	'gitGraphOperations.menu.worktree': '打开工作树',
+	'gitGraphOperations.menu.worktree': '打开 worktree',
 	'gitGraphOperations.merge.always': '总是创建合并提交',
 	'gitGraphOperations.merge.alwaysHint': '历史中会看得出这些提交来自单独的分支。',
 	'gitGraphOperations.merge.done': '已把{name}合并到 {branch}。',

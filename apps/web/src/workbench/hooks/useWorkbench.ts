@@ -49,6 +49,7 @@ import {
 	workspaceHoldsArea,
 	type ProjectWorkspaceState,
 	type WorkbenchActiveLocation,
+	type WorkbenchPlace,
 	type WorkbenchSidebarScope,
 } from '../../project-workspace';
 import type { UserSettingsControl } from '../../user-settings';
@@ -76,6 +77,7 @@ import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchSearchProviderArgumentPicker } from '../types/workbench-search-provider';
+import type { StartWorkCommands } from '../types/workbench-start-work';
 import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
@@ -90,7 +92,7 @@ import {
 	type WorkbenchProjectCreationView,
 } from '../components/workbench-project-creation/hooks/useWorkbenchProjectCreation';
 import type { WorkbenchProjectCreationMessages } from '../components/workbench-project-creation/types/workbench-project-creation-messages';
-import { createFocusedPanelWorktreePicker } from '../model/createFocusedPanelWorktreePicker';
+import { createFocusedPanelBranchPicker } from '../model/createFocusedPanelBranchPicker';
 import { createWorkbenchAreaMergePicker } from '../model/createWorkbenchAreaMergePicker';
 import type { WorkbenchSidebarPresentation } from '../model/workbench-sidebar-presentation';
 import { matchesWorkbenchProjectCreation } from '../model/matchesWorkbenchProjectCreation';
@@ -179,6 +181,7 @@ import { agentCatalogOn, THIS_COMPUTER } from '../utils/agent-catalogs';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { resolveFocusedPanelContent } from '../utils/workbench-focused-panel-content';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
+import { folderOpening } from '../utils/folderOpening';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { navigationIconPickerMessages } from '../utils/navigationIconPickerMessages';
 import { useWorkbenchMobileFocusRouter } from './useWorkbenchMobileFocusRouter';
@@ -210,6 +213,7 @@ import {
 	type WorkbenchConfiguredCommandKeys,
 } from '../model/workbench-configured-command-keys';
 import { useWorkbenchActions } from './useWorkbenchActions';
+import { useWorkspaceCreationActivation } from './useWorkspaceCreationActivation';
 import {
 	useWorkbenchWorktreeForm,
 	type WorkbenchWorktreeFormModel,
@@ -219,6 +223,11 @@ import {
 	type WorkbenchWorktreeRemovalModel,
 } from './useWorkbenchWorktreeRemoval';
 import { useWorkbenchMachineMove, type WorkbenchMachineMoveModel } from './useWorkbenchMachineMove';
+import {
+	useWorkbenchLeftWorktrees,
+	type WorkbenchLeftWorktreesAnswer,
+	type WorkbenchLeftWorktreesOffer,
+} from './useWorkbenchLeftWorktrees';
 import {
 	useWorkbenchAuthorityNotice,
 	type WorkbenchAuthorityNoticeView,
@@ -381,13 +390,15 @@ export interface WorkbenchView {
 	readonly conversationStart: WorkbenchAgentConversationStart | undefined;
 	/** The machine a new Tab of the current Workspace runs on, `local` for this computer. */
 	readonly newTabMachine: string;
-	/** Present while the New Worktree form is open. */
+	/** Present while the worktree form is open. */
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
 	/** Present while the question before a Worktree removal is open. */
 	readonly worktreeRemoval: WorkbenchWorktreeRemovalModel | undefined;
+	/** What the Workspace closed last left on disk, while the window offers to reopen or delete it. */
+	readonly leftWorktrees: WorkbenchLeftWorktreesOffer | null;
 	/** Present while the question before a Workspace goes to another machine is open. */
 	readonly machineMove: WorkbenchMachineMoveModel | undefined;
-	/** Opens Settings at one of the New Worktree form's defaults. */
+	/** Opens Settings at one of the worktree form's defaults. */
 	readonly openWorktreeSetting:
 		| ((settingId: WorkbenchWorktreeSettingId, repository?: string) => void)
 		| undefined;
@@ -416,7 +427,6 @@ export interface WorkbenchView {
 	readonly confirmProjectWorkspaceAction: (optionChosen: boolean) => void;
 	/** Present when an authority decides the Panels, whose new terminals then show as it answers. */
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
-	readonly createWorkspace: (input?: WorkbenchSidebarWorkspaceCreation) => void;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly createWorkspaceProject: (workspaceId: string, name: string) => void;
 	readonly deleteWorkspace: (workspaceId: string) => void;
@@ -541,13 +551,9 @@ export interface WorkbenchView {
 	readonly sidebarLabel: string;
 	readonly projectLabel: string;
 	readonly newWorkspaceLabel: string;
-	readonly newWorkspaceShortcutId: string;
-	readonly newWorkspaceShortcutLabel: string | undefined;
 	readonly projectNavigationMessages: WorkbenchProjectNavigationMessages;
-	/** Whether a Project can start in a folder made for it. */
-	readonly newFolderAvailable: boolean;
-	/** Starts a Project from a folder a person selects, or makes for it. */
-	readonly newProject: (folder: WorkbenchProjectNewInput['folder']) => void;
+	/** What the rows that start work do besides opening a branch. */
+	readonly startWork: StartWorkCommands;
 	readonly projectCreation: WorkbenchProjectCreationView;
 	readonly projectCreationMessages: WorkbenchProjectCreationMessages;
 	/** The question an Action asks before it acts, while one is open. */
@@ -1154,8 +1160,27 @@ export function useWorkbench({
 	React.useEffect(() => {
 		if (tabListOpen) focusRegion({ kind: 'direct', region: 'tab-strip' });
 	}, [focusRegion, tabListOpen]);
-	const worktreeForm = useWorkbenchWorktreeForm({ projectWorkspaceRuntime });
+	const worktreeForm = useWorkbenchWorktreeForm({
+		onRefusalShown: authorityNotice.withdrawWorktreeRefusal,
+		projectWorkspaceRuntime,
+		storage,
+		worktrees: authorityNotice.authority.worktrees,
+	});
+	// What opens becomes where the person is, unless they have moved on meanwhile.
+	const workspaceActivation = useWorkspaceCreationActivation({
+		activateWorkspace: (workspaceId) => activateWorkspace(workspaceId, 'other'),
+		projectWorkspaceState,
+		subscribeNavigation: projectWorkspaceRuntime.subscribeNavigation,
+	});
+	// One that is there already takes the keys too, once the menu or form it was chosen in has closed.
+	const goToWorkspace = useMemoizedFn((workspaceId: string) =>
+		focusRouting.afterMenu(() => activateWorkspace(workspaceId, 'pointer')),
+	);
 	const worktreeRemoval = useWorkbenchWorktreeRemoval({ projectWorkspaceRuntime });
+	const leftWorktrees = useWorkbenchLeftWorktrees({
+		workspaces: projectWorkspaceState.workspaces,
+		worktrees: authorityNotice.authority.worktrees,
+	});
 	const { move: machineMove, request: askMachineMove } = useWorkbenchMachineMove({
 		projectWorkspaceRuntime,
 	});
@@ -1179,9 +1204,6 @@ export function useWorkbench({
 			},
 		}),
 		[askMachineMove, guardedAuthority, nameTerminals, reportMachineMove, track],
-	);
-	const worktreeLabel = useMemoizedFn((ordinal: number) =>
-		intl.formatMessage(workbenchMessages.worktreeDefaultLabel, { ordinal }),
 	);
 	const formatCloseWarning = useMemoizedFn((impact: TerminalCloseImpact) =>
 		intl.formatMessage(workbenchMessages.terminalCloseWarning, terminalCloseWarningValues(impact)),
@@ -1389,10 +1411,12 @@ export function useWorkbench({
 		agentPanelViews,
 		agentStartMachine,
 		authority: authorityNotice.authority,
+		beginWorkspaceActivation: workspaceActivation.begin,
 		closeQuestionOption,
 		contentMoveMenu,
 		floatedAreas,
 		floatingWindows,
+		goToWorkspace,
 		hiddenDockedAreas,
 		maximizedAreas,
 		configuredCommandCatalog,
@@ -1427,7 +1451,7 @@ export function useWorkbench({
 		tabMoveMenu,
 		tabStripOrientation,
 		toggleSidebar,
-		worktreeLabel,
+		workspaceClosing: leftWorktrees.closing,
 	});
 	const update = useWorkbenchClientUpdate({
 		clientUpdate,
@@ -1513,9 +1537,22 @@ export function useWorkbench({
 			'button',
 		);
 	});
-	const createProject = useMemoizedFn((path: string) =>
-		actions.invoke(WORKBENCH_ACTION_IDS.createProject, { path }, 'button'),
-	);
+	const openFolder = useMemoizedFn((place: WorkbenchPlace, projectId: string | null) => {
+		const opening = folderOpening(projectWorkspaceRuntime.getSnapshot(), place, projectId);
+		switch (opening.kind) {
+			case 'enter':
+				goToWorkspace(opening.workspaceId);
+				return null;
+			case 'create':
+				return actions.invoke(
+					WORKBENCH_ACTION_IDS.createWorkspace,
+					{ ...place, projectId: opening.projectId },
+					'menu',
+				);
+			case 'create-project':
+				return actions.invoke(WORKBENCH_ACTION_IDS.createProject, { path: place.path }, 'button');
+		}
+	});
 	const createNewFolderProject = useMemoizedFn((path: string) =>
 		actions.invokeSelfReporting(WORKBENCH_ACTION_IDS.createProject, { path }, 'button'),
 	);
@@ -1539,25 +1576,19 @@ export function useWorkbench({
 		acquisition: projectFolderAcquisition,
 		activateCreatedProject,
 		createNewFolderProject,
-		createProject,
-		createWorkspaceAtDirectory: (projectId, path, machine) =>
-			actions.invoke(
-				WORKBENCH_ACTION_IDS.createWorkspace,
-				machine === undefined ? { projectId, path } : { machine, path, projectId },
-				'menu',
-			),
 		isCreatedProjectActive,
 		onDirectoryRefusalShown: authorityNotice.withdrawDirectoryRefusal,
+		openFolder,
 		scope: actions.scope,
 		typedRuntime: actions.typedRuntime,
 	});
 	const worktrees = authorityNotice.authority.worktrees;
 	const newFolderAvailable = projectFolderAcquisition?.newFolder !== undefined;
 	const searchArgumentPickerForAction = React.useMemo(() => {
-		const worktreePicker =
+		const branchPicker =
 			worktrees === undefined
 				? undefined
-				: createFocusedPanelWorktreePicker({ intl, projectWorkspaceRuntime, worktrees });
+				: createFocusedPanelBranchPicker({ intl, projectWorkspaceRuntime, worktrees });
 		// The folder choices the sidebar's New Project menu offered before Search took it over.
 		const newProjectPicker: WorkbenchSearchProviderArgumentPicker = {
 			kind: 'options',
@@ -1566,7 +1597,7 @@ export function useWorkbench({
 					id: 'existing',
 					input: { folder: 'existing' },
 					keywords: [],
-					label: intl.formatMessage(workbenchMessages.projectSelectFolder),
+					label: intl.formatMessage(workbenchMessages.workspaceOpenFolder),
 				},
 				...(newFolderAvailable
 					? [
@@ -1586,8 +1617,8 @@ export function useWorkbench({
 		};
 		return (actionId: string) => {
 			switch (actionId) {
-				case WORKBENCH_ACTION_IDS.openFocusedPanelWorktree:
-					return worktreePicker;
+				case WORKBENCH_ACTION_IDS.openBranch:
+					return branchPicker;
 				case WORKBENCH_ACTION_IDS.newProject:
 					return newProjectPicker;
 				// Read as Search lists the Action, for the Area the keys act on then.
@@ -2088,7 +2119,7 @@ export function useWorkbench({
 	const createWorkspace = useMemoizedFn((input?: WorkbenchSidebarWorkspaceCreation) => {
 		closeSidebarOverlay();
 		if (input !== undefined && 'selectDirectory' in input) {
-			const title = intl.formatMessage(workbenchMessages.projectCreateWorkspaceAtDirectory);
+			const title = intl.formatMessage(workbenchMessages.projectCreateTitle);
 			const otherMachinePlace = authorityNotice.authority.otherMachinePlace;
 			if (otherMachinePlace === undefined) {
 				projectCreation.requestWorkspaceDirectory(input.projectId, title);
@@ -2118,6 +2149,13 @@ export function useWorkbench({
 		closeSidebarOverlay();
 		actions.invoke(WORKBENCH_ACTION_IDS.newProject, { folder }, 'menu');
 	});
+	const newWorkspaceShortcutLabel = visibleShortcutLabel(
+		formatWorkbenchShortcut('newWorkspace', shortcutPlatform, shortcutBindings),
+	);
+	const startWork = React.useMemo<StartWorkCommands>(
+		() => ({ createWorkspace, newFolderAvailable, newProject, newWorkspaceShortcutLabel }),
+		[createWorkspace, newFolderAvailable, newProject, newWorkspaceShortcutLabel],
+	);
 	const deleteWorkspace = useMemoizedFn((workspaceId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.deleteWorkspace, { workspaceId }, 'menu');
 	});
@@ -2239,10 +2277,13 @@ export function useWorkbench({
 			worktrees === undefined
 				? undefined
 				: {
+						addRepository: (workspaceId) =>
+							invokeAction(WORKBENCH_ACTION_IDS.addWorkspaceRepository, { workspaceId }, 'menu'),
+						branches: (workspaceId, text) => worktrees.branches(workspaceId, text),
 						create: (input) => invokeAction(WORKBENCH_ACTION_IDS.createWorktree, input, 'menu'),
 						discover: (workspaceId, directory) =>
 							worktrees.discover(workspaceId, undefined, directory),
-						open: (input) => invokeAction(WORKBENCH_ACTION_IDS.openWorktree, input, 'menu'),
+						open: (input) => invokeAction(WORKBENCH_ACTION_IDS.openBranch, input, 'menu'),
 						refuse: reportWorktreeRemovalRefused,
 						remove: (input) => invokeAction(WORKBENCH_ACTION_IDS.removeWorktree, input, 'menu'),
 						resume: (input) =>
@@ -2250,8 +2291,30 @@ export function useWorkbench({
 					},
 		[invokeAction, reportWorktreeRemovalRefused, worktrees],
 	);
+	const answerLeftWorktrees = useMemoizedFn((answer: WorkbenchLeftWorktreesAnswer) =>
+		leftWorktrees.answer((left) => {
+			if (answer === 'delete') {
+				return actions.invoke(WORKBENCH_ACTION_IDS.deleteLeftWorktrees, left, 'button');
+			}
+			const { name, named, path, projectId } = left;
+			return actions.invoke(
+				WORKBENCH_ACTION_IDS.createWorkspace,
+				{ path, projectId, ...(named ? { name } : {}) },
+				'button',
+			);
+		}),
+	);
 
 	return {
+		leftWorktrees:
+			leftWorktrees.left === null
+				? null
+				: {
+						answer: answerLeftWorktrees,
+						end: leftWorktrees.end,
+						name: leftWorktrees.left.name,
+						path: leftWorktrees.left.path,
+					},
 		agentStart: agentDialogs.start,
 		workspaceAgentLaunch,
 		closeAgentStart: agentDialogs.closeStart,
@@ -2282,7 +2345,6 @@ export function useWorkbench({
 		renameAgentPanel,
 		setWorkspaceProject,
 		createWorkspaceProject,
-		createWorkspace,
 		deleteWorkspace,
 		isSidebarVisible,
 		sidebarPresentation,
@@ -2389,13 +2451,8 @@ export function useWorkbench({
 		sidebarLabel: intl.formatMessage(workbenchMessages.sidebarLabel),
 		projectLabel: intl.formatMessage(workbenchMessages.project),
 		newWorkspaceLabel: intl.formatMessage(workbenchMessages.sidebarNewWorkspace),
-		newWorkspaceShortcutId: WORKBENCH_SHORTCUTS.newWorkspace.id,
-		newWorkspaceShortcutLabel: visibleShortcutLabel(
-			formatWorkbenchShortcut('newWorkspace', shortcutPlatform, shortcutBindings),
-		),
 		projectNavigationMessages,
-		newFolderAvailable,
-		newProject,
+		startWork,
 		projectCreationMessages: {
 			cancel: intl.formatMessage(workbenchMessages.resourceCancel),
 			close: intl.formatMessage(workbenchMessages.resourceClose),
@@ -2457,7 +2514,7 @@ export function useWorkbench({
 				workbenchMessages.projectCreatePathPlaceholder,
 			),
 			projectCreateTitle: intl.formatMessage(workbenchMessages.projectCreateTitle),
-			selectFolder: intl.formatMessage(workbenchMessages.projectSelectFolder),
+			selectFolder: intl.formatMessage(workbenchMessages.workspaceOpenFolder),
 		},
 		projectCreation,
 		projectWorkspaceConfirmation,
@@ -2614,16 +2671,12 @@ function projectWorkbenchNavigationMessages(
 		collapseRecents: intl.formatMessage(workbenchMessages.recentsCollapse),
 		create: intl.formatMessage(workbenchMessages.resourceCreate),
 		createWorkspace: intl.formatMessage(workbenchMessages.projectCreateWorkspace),
-		createWorkspaceAtDirectory: intl.formatMessage(
-			workbenchMessages.projectCreateWorkspaceAtDirectory,
-		),
 		dropEndOfProjects: intl.formatMessage(workbenchMessages.sidebarDropEndOfProjects),
 		expandProject: intl.formatMessage(workbenchMessages.projectExpand),
 		expandRecents: intl.formatMessage(workbenchMessages.recentsExpand),
 		nameRequired: intl.formatMessage(workbenchMessages.nameRequired),
 		nameTooLong: intl.formatMessage(workbenchMessages.nameTooLong),
 		renameSubmit: intl.formatMessage(workbenchMessages.renameSubmit),
-		projectFolders: intl.formatMessage(workbenchMessages.projectFolders),
 		projectMenuDissolve: intl.formatMessage(workbenchMessages.projectMenuDissolve),
 		projectMenuRename: intl.formatMessage(workbenchMessages.projectMenuRename),
 		projectOptions: intl.formatMessage(workbenchMessages.projectOptions),

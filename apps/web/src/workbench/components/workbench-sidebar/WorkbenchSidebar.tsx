@@ -16,8 +16,7 @@ import { sidebarNavigationGroups } from './model/sidebarNavigationGroups';
 import type { WorkbenchAgentNavigationInput } from '../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
 
-import { useWorkspaceCreationActivation } from '../../hooks/useWorkspaceCreationActivation';
-import { useWorkspaceWorktrees } from '../../hooks/useWorkspaceWorktrees';
+import { useStartWorkMenus } from '../../hooks/useStartWorkMenus';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/workbench-terminal-location-activation';
 import { ignorePortaledMenuRequest } from '../../utils/ignorePortaledMenuRequest';
 import { NameDialog } from '../name-dialog/NameDialog';
@@ -40,7 +39,6 @@ import { useWorkbenchSidebarWorkspaceLocations } from './hooks/useWorkbenchSideb
 import { useWorkspaceAgentMenu } from './hooks/useWorkspaceAgentMenu';
 import type {
 	WorkbenchProjectNavigationMessages,
-	WorkbenchSidebarWorkspaceCreation,
 	WorkbenchWorktreeCommands,
 	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
@@ -48,6 +46,7 @@ import type {
 import type { WorkbenchActionContextMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
 import type { WorkbenchSidebarRowEndChoice } from '../../types/workbench-sidebar-row-end';
+import type { StartWorkCommands } from '../../types/workbench-start-work';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
 import type { WorkbenchMachineMarks } from '../../types/workbench-other-machines';
@@ -66,7 +65,6 @@ interface WorkbenchSidebarProps {
 		workspaceId: string,
 		origin: WorkbenchTerminalLocationActivationOrigin,
 	) => void;
-	readonly createWorkspace: (input?: WorkbenchSidebarWorkspaceCreation) => void;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly createWorkspaceProject: (workspaceId: string, name: string) => void;
 	readonly deleteWorkspace: (workspaceId: string) => void;
@@ -105,7 +103,6 @@ interface WorkbenchSidebarProps {
 	readonly projectLabel: string;
 	readonly projectNavigationMessages: WorkbenchProjectNavigationMessages;
 	readonly projectWorkspaceState: ProjectWorkspaceState;
-	readonly subscribeNavigation: (listener: () => void) => () => void;
 	readonly removeProject: (projectId: string) => void;
 	/** The modifier that moves a row with ↑ and ↓: ⌘ on macOS, where ⌃↑ opens Mission Control. */
 	readonly reorderModifier: 'ctrl' | 'meta';
@@ -118,10 +115,14 @@ interface WorkbenchSidebarProps {
 	) => Promise<unknown>;
 	readonly renameProject: (projectId: string, name: string) => void;
 	readonly returnToTerminal?: (() => void) | undefined;
-	/** The menu of the list as a whole, which every part of it without a menu of its own opens. */
+	/**
+	 * What the menu of the list as a whole has after the rows that start work; every part of the list
+	 * without a menu of its own opens it.
+	 */
 	readonly sidebarMenu: readonly WorkbenchActionContextMenuEntry[];
 	/** The one-time hint that asks for a star, above the footer, present only while it shows. */
 	readonly starHint?: { readonly onClose: () => void; readonly onStar: () => void } | undefined;
+	readonly startWork: StartWorkCommands;
 	readonly toggleProjectExpansion: (projectId: string) => void;
 	readonly toggleRecentsExpansion: () => void;
 	readonly toggleMainAgentRow: (panelId: string) => void;
@@ -145,7 +146,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	rowEnd,
 	contentDragHover,
 	activateWorkspace,
-	createWorkspace,
 	setWorkspaceProject,
 	createWorkspaceProject,
 	deleteWorkspace,
@@ -165,7 +165,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	projectLabel,
 	projectNavigationMessages,
 	projectWorkspaceState,
-	subscribeNavigation,
 	removeProject,
 	reorderModifier,
 	reorderProject,
@@ -174,6 +173,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	returnToTerminal,
 	sidebarMenu,
 	starHint,
+	startWork,
 	toggleProjectExpansion,
 	toggleRecentsExpansion,
 	toggleMainAgentRow,
@@ -201,11 +201,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		kind: 'refuse',
 		reason: projectNavigationMessages.nameRequired,
 	} as const;
-	const workspaceActivation = useWorkspaceCreationActivation({
-		subscribeNavigation,
-		activateWorkspace: (workspaceId) => activateWorkspace(workspaceId, 'other'),
-		projectWorkspaceState,
-	});
 	// Where the rail has the list show one group, only it and its Workspaces are listed and take part
 	// in a drag; menus and dialogs still reach every Project.
 	const listedGroup = sidebarGroupKey(projectWorkspaceState.sidebarScope);
@@ -217,7 +212,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		holdWorkspace: (workspaceId) => {
 			const { activeLocation } = projectWorkspaceState;
 			if (activeLocation.kind === 'workspace' && activeLocation.workspaceId === workspaceId) return;
-			workspaceActivation.cancel();
 			activateWorkspace(workspaceId, 'other');
 		},
 		moveWorkspace,
@@ -251,14 +245,8 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	const workspaceProjectCreation = view.workspaceProjectCreation;
 	const workspaceRename = view.workspaceRename;
 	const keyboard = useWorkbenchSidebarKeyboard({
-		activateWorkspace: (workspaceId) => {
-			workspaceActivation.cancel();
-			activateWorkspace(workspaceId, 'keyboard');
-		},
-		createWorkspace: () => {
-			workspaceActivation.cancel();
-			createWorkspace();
-		},
+		activateWorkspace: (workspaceId) => activateWorkspace(workspaceId, 'keyboard'),
+		createWorkspace: () => startWork.createWorkspace(),
 		onSearch,
 		onShortcuts,
 		reorderModifier,
@@ -268,10 +256,12 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		state: projectWorkspaceState,
 	});
 	const scrollbar = useSidebarScrollbar(keyboard.listReference);
-	const workspaceWorktrees = useWorkspaceWorktrees({
-		beginWorkspaceActivation: workspaceActivation.begin,
-		commands: worktreeCommands,
+	const startWorkMenus = useStartWorkMenus({
 		locations: workspaceLocations,
+		machineMarks,
+		projectWorkspaceState,
+		startWork,
+		worktreeCommands,
 	});
 	return (
 		<>
@@ -282,7 +272,11 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				ref={rootReference}
 			>
 				<div ref={scrollbar.sectionReference} className={styles['projectSection']}>
-					<ContextMenu>
+					<ContextMenu
+						onOpenChange={(open) => {
+							if (open) startWorkMenus.refresh(null);
+						}}
+					>
 						<ContextMenuTrigger
 							render={
 								<div
@@ -309,12 +303,8 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										key={group.key}
 										alone={listedGroup !== null}
 										machineMarks={machineMarks}
-										activateWorkspace={(workspaceId, origin) => {
-											workspaceActivation.cancel();
-											activateWorkspace(workspaceId, origin);
-										}}
+										activateWorkspace={activateWorkspace}
 										activeLocation={projectWorkspaceState.activeLocation}
-										createWorkspace={createWorkspace}
 										deleteWorkspace={deleteWorkspace}
 										expanded={
 											listedGroup !== null ||
@@ -330,16 +320,10 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										heldWorkspaceId={heldWorkspaceId}
 										icons={icons}
 										messages={projectNavigationMessages}
-										navigateAgent={(input) => {
-											workspaceActivation.cancel();
-											navigateAgent(input);
-										}}
+										navigateAgent={navigateAgent}
 										acknowledgeAgentCompletion={acknowledgeAgentCompletion}
 										menuHandlers={menuHandlers}
 										group={group}
-										projectWorktrees={workspaceWorktrees.projectEntry}
-										prefetchWorktrees={workspaceWorktrees.prefetch}
-										refreshWorktrees={workspaceWorktrees.refresh}
 										onEntryPointerDown={drag.onEntryPointerDown}
 										removeProject={removeProject}
 										showProjectRename={view.showProjectRename}
@@ -353,8 +337,8 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										rowEnd={rowEnd.shown}
 										machineMenu={workspaceMachineMenu}
 										fileBarMenu={fileBarMenu}
+										startWork={startWorkMenus}
 										workspaceLocations={workspaceLocations}
-										worktreeMenu={workspaceWorktrees.menu}
 										state={listedGroup === null ? shownState : projectWorkspaceState}
 										setWorkspaceProject={setWorkspaceProject}
 										showWorkspaceProjectCreation={view.showWorkspaceProjectCreation}
@@ -372,7 +356,9 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 								</div>
 							)}
 						</ContextMenuTrigger>
-						<WorkbenchActionContextMenuContent entries={sidebarMenu} />
+						<WorkbenchActionContextMenuContent
+							entries={[...startWorkMenus.list(), ...sidebarMenu]}
+						/>
 					</ContextMenu>
 					<span aria-hidden='true' className={styles['scrollEdge']} data-edge='start' />
 					<span aria-hidden='true' className={styles['scrollEdge']} data-edge='end' />

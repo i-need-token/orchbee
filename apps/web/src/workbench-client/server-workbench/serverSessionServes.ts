@@ -39,7 +39,8 @@ type ServerSessionAction =
 	| 'transfer-terminal-files'
 	| 'type-control-c'
 	| 'use-agent-interfaces'
-	| 'use-web-pages';
+	| 'use-web-pages'
+	| 'work-in-several-repositories';
 
 /** Every capability this build's `client-server` offer lists, with the window actions that need it. */
 const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] = [
@@ -160,7 +161,11 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// The Session reads it itself: elsewhere a running operation counts no files, and a removal that
 	// a program holds up names neither the file nor the program.
 	['worktree-progress', []],
-	// Settings and the New Worktree form read its entries from the settings snapshot, which carries
+	// The rows that start work list every repository in reach with its branches, and make, open and
+	// remove the worktrees of several at once, only where it is listed; elsewhere they know the
+	// checkouts of the one repository the Workspace stands in.
+	['worktree-sets', ['work-in-several-repositories']],
+	// Settings and the worktree form read its entries from the settings snapshot, which carries
 	// them only where it is listed; elsewhere Settings lists no repository.
 	['worktree-repositories', []],
 ];

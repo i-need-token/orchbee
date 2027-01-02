@@ -109,12 +109,19 @@ interface UseWorkbenchActionsOptions {
 	/** Keep it stable across renders. */
 	readonly agentStartMachine: WorkbenchAgentStartMachine;
 	readonly authority: WorkbenchAuthority;
+	/**
+	 * Begins waiting for a Workspace that is being made, which the person goes to unless they have
+	 * moved on meanwhile; keep it stable across renders.
+	 */
+	readonly beginWorkspaceActivation: () => (workspaceId: string) => void;
 	/** The box the questions before closing offer; keep it stable across renders. */
 	readonly closeQuestionOption: WorkbenchCloseQuestionOption;
 	/** Which content's Move to menu the keyboard opened. */
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
 	/** Where the docked Areas this window floated whole stood. */
 	readonly floatedAreas: Map<string, WorkbenchDockedAreaReturn>;
+	/** Goes to a Workspace that is there already; keep it stable across renders. */
+	readonly goToWorkspace: (workspaceId: string) => void;
 	/** Which Tab's Move to menu the keyboard opened. */
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	/** Whether this window shows a layout's first Area of Tabs alone; keep it stable across renders. */
@@ -137,7 +144,7 @@ interface UseWorkbenchActionsOptions {
 	/** The host's scope, which the Workbench's own scope is created under; none for a standalone one. */
 	readonly hostActionScope?: ActionScope | undefined;
 	readonly isSidebarVisible: boolean;
-	/** Saves what a New Worktree form was asked to keep; keep it stable across renders. */
+	/** Saves what a New Branch form was asked to keep; keep it stable across renders. */
 	readonly keepWorktreeDefaults: WorkbenchWorktreeDefaultsKeeper;
 	/** Asks about what closing Workspaces would lose; keep it stable across renders. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
@@ -168,12 +175,15 @@ interface UseWorkbenchActionsOptions {
 	/** How the strip lays out Tabs now, which names the place after the active Tab. */
 	readonly tabStripOrientation: TabStripOrientation;
 	readonly toggleSidebar: () => void;
-	/** Opens the New Worktree form; keep it stable across renders. */
+	/** Opens the New Branch form; keep it stable across renders. */
 	readonly requestWorktreeForm: WorkbenchWorktreeFormRequest;
-	/** Asks before a Worktree is removed; keep it stable across renders. */
+	/** Asks before worktrees are removed; keep it stable across renders. */
 	readonly requestWorktreeRemoval: WorkbenchWorktreeRemovalRequest;
-	/** The localized default Worktree Workspace label with this ordinal; keep it stable across renders. */
-	readonly worktreeLabel: (ordinal: number) => string;
+	/**
+	 * Called as a Workspace is about to close; what it returns is called once it has closed. Keep it
+	 * stable across renders.
+	 */
+	readonly workspaceClosing: (workspaceId: string) => () => void;
 }
 
 interface WorkbenchActions {
@@ -209,10 +219,12 @@ export function useWorkbenchActions({
 	agentPanelViews,
 	agentStartMachine,
 	authority,
+	beginWorkspaceActivation,
 	closeQuestionOption,
 	contentMoveMenu,
 	floatedAreas,
 	floatingWindows,
+	goToWorkspace,
 	hiddenDockedAreas,
 	maximizedAreas,
 	configuredCommandCatalog,
@@ -247,7 +259,7 @@ export function useWorkbenchActions({
 	tabMoveMenu,
 	tabStripOrientation,
 	toggleSidebar,
-	worktreeLabel,
+	workspaceClosing,
 }: UseWorkbenchActionsOptions): WorkbenchActions {
 	const scope = React.useMemo(
 		() => runtime.createScope('workbench', hostActionScope ?? null),
@@ -432,6 +444,7 @@ export function useWorkbenchActions({
 				projectWorkspaceRuntime,
 				scope,
 				typedRuntime,
+				workspaceClosing,
 			}),
 			...(authority.agentCatalog === undefined
 				? []
@@ -478,6 +491,8 @@ export function useWorkbenchActions({
 			...(authority.worktrees === undefined
 				? []
 				: registerWorkbenchWorktreeActions({
+						beginWorkspaceActivation,
+						goToWorkspace,
 						keepWorktreeDefaults,
 						leaveWorkspaces,
 						projectWorkspaceRuntime,
@@ -485,7 +500,6 @@ export function useWorkbenchActions({
 						requestWorktreeRemoval,
 						scope,
 						typedRuntime,
-						worktreeLabel,
 						worktrees: authority.worktrees,
 					})),
 			...registerWorkbenchTabSelectionActions({
@@ -701,11 +715,13 @@ export function useWorkbenchActions({
 		agentPanelViews,
 		agentStartMachine,
 		authority,
+		beginWorkspaceActivation,
 		childTerminalTrail,
 		closeQuestionOption,
 		contentMoveMenu,
 		floatedAreas,
 		floatingWindows,
+		goToWorkspace,
 		hiddenDockedAreas,
 		maximizedAreas,
 		focusAfterTabClose,
@@ -741,7 +757,7 @@ export function useWorkbenchActions({
 		tabStripOrientation,
 		toggleSidebar,
 		typedRuntime,
-		worktreeLabel,
+		workspaceClosing,
 	]);
 
 	// Its own registration, so a changed list or key note registers the configured commands alone.

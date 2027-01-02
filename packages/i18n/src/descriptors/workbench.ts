@@ -221,12 +221,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.projects.menu.dissolve',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.menu.dissolve'],
 	},
-	projectMenuNew: {
-		description:
-			"Submenu of the Sidebar's own menu that creates a Project from a folder: Select Folder… or New Folder….",
-		id: 'workbench.projects.menu.new',
-		defaultMessage: enUSWorkbenchMessages['workbench.projects.menu.new'],
-	},
 	projectMenuRename: {
 		description: 'Project menu row that renames that Project; the menu title names it.',
 		id: 'workbench.projects.menu.rename',
@@ -906,11 +900,6 @@ export const workbenchMessages = defineMessages({
 			enUSWorkbenchMessages['workbench.projects.folderAcquisition.failure.validationFailed'],
 		description: 'Failure shown when a selected Folder cannot be validated safely.',
 	},
-	projectCreateWorkspaceAtDirectory: {
-		id: 'workbench.projects.actions.createWorkspaceAtDirectory',
-		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.createWorkspaceAtDirectory'],
-		description: 'Creates a Workspace in a selected directory within the addressed Project.',
-	},
 	projectCreateWorkspace: {
 		id: 'workbench.projects.actions.createWorkspace',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.createWorkspace'],
@@ -946,11 +935,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.reorder'],
 		description: 'Action that reorders a Project in the Workbench sidebar.',
 	},
-	projectSelectFolder: {
-		id: 'workbench.projects.actions.selectFolder',
-		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.selectFolder'],
-		description: 'Action that selects one Folder for a new Project.',
-	},
 	sidebarChooseScope: {
 		id: 'workbench.sidebar.actions.chooseScope',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.actions.chooseScope'],
@@ -961,12 +945,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.projects.actions.toggleExpansion',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.toggleExpansion'],
 		description: 'Action that toggles Project disclosure in the Workbench sidebar.',
-	},
-	projectFolders: {
-		id: 'workbench.projects.groups.folders',
-		defaultMessage: enUSWorkbenchMessages['workbench.projects.groups.folders'],
-		description:
-			"Heading of a Project's folders in its New Workspace menus; choosing one creates a Workspace there.",
 	},
 	recents: {
 		id: 'workbench.sidebar.sections.recents',
@@ -2201,34 +2179,174 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.label'],
 		description: 'Accessible label for the Workbench navigation sidebar.',
 	},
-	worktreeDefaultLabel: {
-		id: 'workbench.worktrees.defaultLabel',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.defaultLabel'],
-		description: 'Label of the Workspace a new Worktree opens in; the first unused ordinal.',
-	},
-	worktreeNew: {
-		id: 'workbench.worktrees.new',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.new'],
+	branchNew: {
+		id: 'workbench.branches.new',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.new'],
 		description:
-			'Menu and Search command that opens the New Worktree form; the Worktree is created only when the form is submitted.',
+			'Menu and Search command that opens the New Branch form, whose branch gets a folder of files of its own; nothing is created until the form is submitted.',
+	},
+	branchOpen: {
+		id: 'workbench.branches.open',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.open'],
+		description:
+			'Submenu and Search command that lists the branches that exist and opens one in a Workspace.',
+	},
+	branchesOnDisk: {
+		id: 'workbench.branches.onDisk',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.onDisk'],
+		description: 'Heading of the branches whose files are on disk while no Workspace has them.',
+	},
+	branchesOthers: {
+		id: 'workbench.branches.others',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.others'],
+		description:
+			'Heading of the branches that are open already or have no files on disk, under those on disk.',
+	},
+	branchOpened: {
+		id: 'workbench.branches.opened',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.opened'],
+		description: 'End of a branch’s row: a Workspace has it, and choosing it goes there.',
+	},
+	branchesSearch: {
+		id: 'workbench.branches.search',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.search'],
+		description: 'Placeholder and accessible name of the search field over the branches.',
+	},
+	branchesNoMatch: {
+		id: 'workbench.branches.noMatch',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.noMatch'],
+		description: 'Shown in place of the branches when none matches the search.',
+	},
+	branchesMore: {
+		id: 'workbench.branches.more',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.more'],
+		description: 'Last, disabled row of a list that leaves branches out.',
+	},
+	branchesReading: {
+		id: 'workbench.branches.reading',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.reading'],
+		description: 'Disabled row shown until Git has listed the branches.',
+	},
+	branchesNone: {
+		id: 'workbench.branches.none',
+		defaultMessage: enUSWorkbenchMessages['workbench.branches.none'],
+		description: 'Disabled row where the repository has no branch to open.',
+	},
+	workspaceCreateInSameFolder: {
+		id: 'workbench.workspaces.actions.createInSameFolder',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.createInSameFolder'],
+		description: 'Command that makes another Workspace at once in the folder where one stands.',
+	},
+	workspaceCreateInHomeFolder: {
+		id: 'workbench.workspaces.actions.createInHomeFolder',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.createInHomeFolder'],
+		description: 'Command that makes the first Workspace, in the person’s home folder.',
+	},
+	workspaceNoneOpen: {
+		id: 'workbench.workspaces.noneOpen',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.noneOpen'],
+		description: 'Fact that an empty window states above its ways to open a Workspace.',
+	},
+	workspaceOpenFolder: {
+		id: 'workbench.workspaces.actions.openFolder',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.openFolder'],
+		description: 'Command that asks for a folder and opens it in a new Workspace.',
+	},
+	workspaceAddRepository: {
+		id: 'workbench.workspaces.actions.addRepository',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.addRepository'],
+		description:
+			'Command of a Workspace whose folder holds the worktrees of several repositories, which adds one more.',
 	},
 	worktreeFormTitle: {
 		id: 'workbench.worktrees.form.title',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.title'],
 		description:
-			'Title of the form that asks for a new Worktree’s branch and base before creating it.',
+			'Title of the form that makes a new branch with its own files; `place` names the repository, or what holds several.',
 	},
-	worktreeFormBranch: {
-		id: 'workbench.worktrees.form.branch',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.branch'],
-		description:
-			'Label of the New Worktree form field naming the Git branch to check out or create.',
+	worktreeFormTitleUnplaced: {
+		id: 'workbench.worktrees.form.titleUnplaced',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.titleUnplaced'],
+		description: 'Title of the New Branch form while Git has not named the repository.',
 	},
-	worktreeFormBranchHelp: {
-		id: 'workbench.worktrees.form.branchHelp',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.branchHelp'],
+	worktreeFormAddTitle: {
+		id: 'workbench.worktrees.form.addTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.addTitle'],
 		description:
-			'Help under the Branch field: an existing branch is checked out, and a blank branch is generated with a default Workspace name.',
+			'Title of the form that adds the worktree of one more repository to the Workspace `name`.',
+	},
+	worktreeFormName: {
+		id: 'workbench.worktrees.form.name',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.name'],
+		description:
+			'Label of the New Branch form field that names the branch, its folder and its Workspace.',
+	},
+	worktreeFormNameHelp: {
+		id: 'workbench.worktrees.form.nameHelp',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.nameHelp'],
+		description: 'Under the name field of the New Branch form: what takes the name.',
+	},
+	worktreeFormNameTakes: {
+		id: 'workbench.worktrees.form.nameTakes',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.nameTakes'],
+		description:
+			'Under the name field of the New Branch form while the typed name holds spaces, which become dashes.',
+	},
+	worktreeFormBranchExists: {
+		id: 'workbench.worktrees.form.branchExists',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.branchExists'],
+		description:
+			'Under the name field while the typed branch exists already, so that nothing new is made.',
+	},
+	worktreeFormRepositories: {
+		id: 'workbench.worktrees.form.repositories',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.repositories'],
+		description: 'Label of the list of repositories in which the New Branch form makes the branch.',
+	},
+	worktreeFormFrom: {
+		id: 'workbench.worktrees.form.from',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.from'],
+		description:
+			'End of a repository’s row in the New Branch form: what its new branch starts at; a press changes it.',
+	},
+	worktreeFormHasBranch: {
+		id: 'workbench.worktrees.form.hasBranch',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.hasBranch'],
+		description:
+			'End of a repository’s row in the New Branch form where the repository has the typed branch already.',
+	},
+	worktreeFormIncluded: {
+		id: 'workbench.worktrees.form.included',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.included'],
+		description:
+			'End of a repository’s row in the Add a Repository form for one the Workspace has.',
+	},
+	worktreeFormAnotherRepository: {
+		id: 'workbench.worktrees.form.anotherRepository',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.anotherRepository'],
+		description:
+			'Button of the New Branch form that asks for a folder and lists its repositories too.',
+	},
+	worktreeFormRepositoryFolder: {
+		id: 'workbench.worktrees.form.repositoryFolder',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.repositoryFolder'],
+		description:
+			'Label of the field for the folder of another repository, where no folder picker is there.',
+	},
+	worktreeFormNoRepository: {
+		id: 'workbench.worktrees.form.noRepository',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.noRepository'],
+		description: 'Error where the chosen folder holds no repository to list.',
+	},
+	worktreeFormOpen: {
+		id: 'workbench.worktrees.form.open',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.open'],
+		description: 'Submits the New Branch form while the typed branch exists already.',
+	},
+	worktreeFormAdd: {
+		id: 'workbench.worktrees.form.add',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.add'],
+		description: 'Adds a folder’s repositories to the list, and submits the Add a Repository form.',
 	},
 	worktreeFormBranchInvalid: {
 		id: 'workbench.worktrees.form.branchInvalid',
@@ -2297,6 +2415,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Box under Base and Location: ticked, what is typed there becomes the default of this repository.',
 	},
+	worktreeFormKeepTogether: {
+		id: 'workbench.worktrees.form.keepTogether',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.keepTogether'],
+		description:
+			'Checkbox of the New Branch form that keeps the changed bases of several repositories.',
+	},
 	worktreeFormKeepLocation: {
 		id: 'workbench.worktrees.form.keepLocation',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.form.keepLocation'],
@@ -2325,34 +2449,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Error under a New Worktree form field whose text is longer than 1024 UTF-8 bytes.',
 	},
-	worktreeOpen: {
-		id: 'workbench.worktrees.open',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.open'],
-		description: "Action that opens one of the repository's other Git checkouts as a Workspace.",
-	},
-	worktreeMenu: {
-		id: 'workbench.worktrees.menu',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.menu'],
-		description:
-			"Project and Workspace submenu holding New Worktree… and the repository's checkouts to open.",
-	},
-	worktreeOpenExisting: {
-		id: 'workbench.worktrees.openExisting',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.openExisting'],
-		description:
-			'Heading of the Worktrees submenu checkouts no Workspace stands in; choosing one opens it in a new Workspace.',
-	},
-	worktreeSearch: {
-		id: 'workbench.worktrees.search',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.search'],
-		description:
-			'Placeholder and accessible name of the search field leading the Worktrees submenu.',
-	},
-	worktreeNoMatch: {
-		id: 'workbench.worktrees.noMatch',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.noMatch'],
-		description: 'Shown in the Worktrees submenu when no row matches the search.',
-	},
 	worktreeRemove: {
 		id: 'workbench.worktrees.remove',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.remove'],
@@ -2364,17 +2460,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.reading'],
 		description: 'Disabled menu row while Git lists the checkouts of a Workspace repository.',
 	},
-	worktreeNoOtherCheckouts: {
-		id: 'workbench.worktrees.noOtherCheckouts',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.noOtherCheckouts'],
-		description: 'Disabled menu row when the repository has no other checkout to open.',
-	},
-	worktreeAllOpen: {
-		id: 'workbench.worktrees.allOpen',
-		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.allOpen'],
-		description:
-			'Disabled menu row when a Workspace already stands in every other checkout of the repository.',
-	},
 	worktreeNotRepository: {
 		id: 'workbench.worktrees.notRepository',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.notRepository'],
@@ -2383,12 +2468,58 @@ export const workbenchMessages = defineMessages({
 	worktreeListingUnavailable: {
 		id: 'workbench.worktrees.listingUnavailable',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.listingUnavailable'],
-		description: 'Disabled menu row when the Git checkouts could not be listed.',
+		description:
+			'Disabled row, and refusal, where the Session could not read the repository’s branches.',
+	},
+	worktreeBranchCheckedOut: {
+		id: 'workbench.worktrees.failure.branchCheckedOut',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.branchCheckedOut'],
+		description: 'Git checks a branch out only once, and the folder named has it.',
+	},
+	worktreeCreateRefusedIn: {
+		id: 'workbench.worktrees.createRefusedIn',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.createRefusedIn'],
+		description: 'Git refused the worktree of one of several repositories, so none was made.',
+	},
+	worktreeFolderTaken: {
+		id: 'workbench.worktrees.failure.folderTaken',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.folderTaken'],
+		description: 'The folder for new worktrees holds something else, so nothing was made.',
+	},
+	worktreeFolderKept: {
+		id: 'workbench.worktrees.folderKept',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.folderKept'],
+		description:
+			'Notice after the worktrees of a Workspace were removed while their folder stayed.',
+	},
+	worktreeCheckingOutFilesOf: {
+		id: 'workbench.worktrees.checkingOutFilesOf',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.checkingOutFilesOf'],
+		description:
+			'Progress of the worktree of one of several repositories while its files are written.',
+	},
+	worktreeDeletingFilesOf: {
+		id: 'workbench.worktrees.deletingFilesOf',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deletingFilesOf'],
+		description:
+			'Progress of the worktree of one of several repositories while its files are deleted.',
 	},
 	worktreeRemoveTitle: {
 		id: 'workbench.worktrees.removeTitle',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeTitle'],
 		description: 'Title of the confirmation before a Worktree is removed.',
+	},
+	worktreeRemoveTogether: {
+		id: 'workbench.worktrees.removeTogether',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeTogether'],
+		description:
+			'What removing a Workspace with the worktrees of several repositories does; each is listed below.',
+	},
+	worktreeRemoveBranchKept: {
+		id: 'workbench.worktrees.removeBranchKept',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeBranchKept'],
+		description:
+			'Under one of several worktrees to be removed whose branch the question does not offer to delete.',
 	},
 	worktreeRemoveDescription: {
 		id: 'workbench.worktrees.removeDescription',
@@ -2429,6 +2560,51 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removeBranchState'],
 		description:
 			'Hint under the delete-branch checkbox: merged into the target branch, or how many commits only this branch has and that deleting it loses.',
+	},
+	worktreesLeft: {
+		id: 'workbench.worktrees.left',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.left'],
+		description:
+			'Line after a Workspace closed whose worktrees stay on disk, for a few seconds, with the two answers below; {name} is the Workspace.',
+	},
+	worktreesLeftReopen: {
+		id: 'workbench.worktrees.leftReopen',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.leftReopen'],
+		description: 'Answer to that line that opens the files in a Workspace of the same name again.',
+	},
+	worktreesLeftDelete: {
+		id: 'workbench.worktrees.leftDelete',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.leftDelete'],
+		description: 'Answer to that line that asks before it deletes the files.',
+	},
+	worktreeDeleteTitle: {
+		id: 'workbench.worktrees.deleteTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deleteTitle'],
+		description: 'Title of the question before the worktrees of a closed Workspace are deleted.',
+	},
+	worktreeDeleteDescription: {
+		id: 'workbench.worktrees.deleteDescription',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deleteDescription'],
+		description:
+			'What deleting the one worktree of a closed Workspace does: the checkout path and the branch Git keeps.',
+	},
+	worktreeDeleteTogether: {
+		id: 'workbench.worktrees.deleteTogether',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deleteTogether'],
+		description:
+			'What deleting the worktrees of several repositories that a closed Workspace left does; each is listed below.',
+	},
+	worktreeDeleteConfirm: {
+		id: 'workbench.worktrees.deleteConfirm',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deleteConfirm'],
+		description:
+			'Destructive confirmation button that deletes the worktrees of a closed Workspace.',
+	},
+	worktreeDeleteAnyway: {
+		id: 'workbench.worktrees.deleteAnyway',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deleteAnyway'],
+		description:
+			'Destructive confirmation button that deletes them with their uncommitted changes after Git refused to.',
 	},
 	worktreeBranchMoved: {
 		id: 'workbench.worktrees.branchMoved',
@@ -2485,6 +2661,11 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.removing',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removing'],
 		description: 'Status line while a Worktree is removed.',
+	},
+	worktreeDeleting: {
+		id: 'workbench.worktrees.deleting',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deleting'],
+		description: 'Status line while the worktrees of a closed Workspace are deleted.',
 	},
 	worktreeCheckingOutFiles: {
 		id: 'workbench.worktrees.checkingOutFiles',
@@ -3249,6 +3430,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.card.branch',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.branch'],
 		description: 'Label in the card beside a Workspace row, before the checked-out Git branch.',
+	},
+	sidebarCardRepositories: {
+		id: 'workbench.sidebar.card.repositories',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.repositories'],
+		description:
+			'Label in the card of a Workspace row before the repositories whose worktrees its folder holds.',
 	},
 	sidebarCardFolder: {
 		id: 'workbench.sidebar.card.folder',

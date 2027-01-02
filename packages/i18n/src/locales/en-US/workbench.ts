@@ -53,7 +53,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Rename',
 	'workbench.workspaces.rename.title': 'Rename Workspace',
 	'workbench.projects.menu.dissolve': 'Ungroup',
-	'workbench.projects.menu.new': 'New Project',
 	'workbench.projects.menu.rename': 'Rename',
 	'workbench.projects.rename.title': 'Rename Project',
 	'workbench.names.required': 'Enter a name.',
@@ -70,7 +69,7 @@ export const enUSWorkbenchMessages = {
 		'{count, plural, =0 {Close Workspaces?} =1 {Close Workspace?} other {Close # Workspaces?}}',
 	'workbench.sidebar.items.newWorkspace': 'New workspace',
 
-	'workbench.projects.newFolder.title': 'New Folder',
+	'workbench.projects.newFolder.title': 'New Project',
 	'workbench.projects.newFolder.description':
 		'Create a folder in the selected parent and open it as a Project.',
 	'workbench.projects.newFolder.parent': 'Parent folder',
@@ -80,14 +79,14 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.newFolder.creating': 'Creating folder…',
 	'workbench.projects.newFolder.opening': 'Opening Project…',
 	'workbench.projects.newFolder.retained':
-		'The folder was created and has been kept. Project opening was not confirmed. If the Project is not in the sidebar, use Select Folder to open the existing folder.',
+		'The folder was created and has been kept. Project opening was not confirmed. If the Project is not in the sidebar, use Open Folder to open the existing folder.',
 	'workbench.projects.newFolder.unknown': 'Not sure it finished. Check, then try again.',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'An item with this name already exists. Enter a different name.',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'Use a legal single folder name of at most 255 bytes, without path separators or reserved device names.',
 	'workbench.projects.folderAcquisition.failure.staleParent':
-		'The parent selection is no longer available. Close this dialog and choose New Folder again.',
+		'The parent selection is no longer available. Close this dialog and choose New Project again.',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panels',
 	'workbench.actions.categories.projects': 'Projects',
@@ -240,7 +239,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': 'End of Projects',
 	'workbench.projects.actions.collapse': 'Collapse project',
 	'workbench.projects.actions.create': 'Create Project',
-	'workbench.projects.actions.createWorkspaceAtDirectory': 'Choose directory for new Workspace…',
 	'workbench.projects.actions.createWorkspace': 'New Workspace',
 	'workbench.projects.actions.expand': 'Expand project',
 	'workbench.projects.actions.manage': 'Manage Project…',
@@ -249,7 +247,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.actions.options': 'Project options',
 	'workbench.projects.actions.remove': 'Ungroup',
 	'workbench.projects.actions.reorder': 'Reorder Project',
-	'workbench.projects.actions.selectFolder': 'Select Folder…',
 	'workbench.sidebar.actions.chooseScope': 'Choose the Project the sidebar lists',
 	'workbench.projects.actions.toggleExpansion': 'Toggle Project expansion',
 	'workbench.projects.create.description':
@@ -260,7 +257,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'A folder on {machine}.{home, select, known { ~ is its home folder.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/path/to/project',
-	'workbench.projects.create.title': 'Select Project Folder',
+	'workbench.projects.create.title': 'Open Folder',
 	'workbench.projects.folderAcquisition.failure.busy':
 		'Another folder selection is already in progress.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
@@ -275,7 +272,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.title': "Couldn't Add the Folder",
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		"Couldn't check the selected folder.",
-	'workbench.projects.groups.folders': 'New Workspace in folder',
 	'workbench.resource.actions.cancel': 'Cancel',
 	'workbench.resource.actions.close': 'Close',
 	'workbench.resource.actions.create': 'Create',
@@ -579,12 +575,37 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'unsaved changes',
 	'workbench.tabs.announcements.groupMembership':
 		'Tab {action, select, added {added to} other {removed from}} {groupKind, select, named {group {groupTitle}} other {unnamed group}}, {contents}',
-	'workbench.worktrees.defaultLabel': 'Worktree {ordinal}',
-	'workbench.worktrees.new': 'New Worktree…',
-	'workbench.worktrees.form.title': 'New Worktree',
-	'workbench.worktrees.form.branch': 'Branch',
-	'workbench.worktrees.form.branchHelp':
-		'Enter an existing branch to check it out, or leave blank for a generated name.',
+	'workbench.branches.new': 'New Branch with Its Own Files (Worktree)…',
+	'workbench.branches.open': 'Open Existing Branch',
+	'workbench.branches.onDisk': 'Already on Disk',
+	'workbench.branches.others': 'Other Branches',
+	'workbench.branches.opened': 'already open',
+	'workbench.branches.search': 'Search branches',
+	'workbench.branches.noMatch': 'No matching branches',
+	'workbench.branches.more': 'More branches: type to find them',
+	'workbench.branches.reading': 'Reading branches…',
+	'workbench.branches.none': 'No other branches',
+	'workbench.workspaces.actions.createInSameFolder': 'Another Workspace in the Same Folder',
+	'workbench.workspaces.actions.createInHomeFolder': 'New Workspace in Your Home Folder',
+	'workbench.workspaces.noneOpen': 'No Workspace is open.',
+	'workbench.workspaces.actions.openFolder': 'Open Folder…',
+	'workbench.workspaces.actions.addRepository': 'Add a Repository…',
+	'workbench.worktrees.form.title': 'New Branch in {place}',
+	'workbench.worktrees.form.titleUnplaced': 'New Branch',
+	'workbench.worktrees.form.addTitle': 'Add a Repository to {name}',
+	'workbench.worktrees.form.name': 'Name',
+	'workbench.worktrees.form.nameHelp': 'Names the branch, its folder and the Workspace.',
+	'workbench.worktrees.form.nameTakes': 'Becomes {branch}, as a branch name has no spaces.',
+	'workbench.worktrees.form.branchExists': 'This branch exists. It opens as it is.',
+	'workbench.worktrees.form.repositories': 'Repositories',
+	'workbench.worktrees.form.from': 'from {base}',
+	'workbench.worktrees.form.hasBranch': 'has this branch',
+	'workbench.worktrees.form.included': 'already here',
+	'workbench.worktrees.form.anotherRepository': 'Another Repository…',
+	'workbench.worktrees.form.repositoryFolder': 'Folder of the repository',
+	'workbench.worktrees.form.noRepository': 'No Git repository in {path}.',
+	'workbench.worktrees.form.open': 'Open',
+	'workbench.worktrees.form.add': 'Add',
 	'workbench.worktrees.form.branchInvalid': 'Use a valid branch name.',
 	'workbench.worktrees.form.base': 'Base',
 	'workbench.worktrees.form.baseDefault': 'Default base or HEAD',
@@ -597,6 +618,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.settings': 'Change defaults',
 	'workbench.worktrees.form.repositorySettings': 'Settings for this repository',
 	'workbench.worktrees.form.keep': 'Set as default for this repository',
+	'workbench.worktrees.form.keepTogether': 'Set as defaults for these repositories',
 	'workbench.worktrees.form.keepLocation': 'New worktrees go to {location}',
 	'workbench.worktrees.defaultsNotSaved': "Couldn't save the default for this repository.",
 	'workbench.worktrees.form.locationUnavailable':
@@ -604,18 +626,24 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.form.pathInvalid':
 		'Enter the full absolute path to the new folder (up to 4096 bytes).',
 	'workbench.worktrees.form.tooLong': 'Use at most 1024 bytes.',
-	'workbench.worktrees.open': 'Open Worktree',
-	'workbench.worktrees.menu': 'Worktrees',
-	'workbench.worktrees.openExisting': 'Open existing Worktree',
-	'workbench.worktrees.search': 'Search Worktrees',
-	'workbench.worktrees.noMatch': 'No matching Worktrees',
 	'workbench.worktrees.remove': 'Close and Remove Worktree…',
 	'workbench.worktrees.reading': 'Reading repository…',
-	'workbench.worktrees.noOtherCheckouts': 'No other checkouts',
-	'workbench.worktrees.allOpen': 'Every other Worktree is open',
 	'workbench.worktrees.notRepository': 'Not in a Git repository',
-	'workbench.worktrees.listingUnavailable': 'Checkouts unavailable',
-	'workbench.worktrees.removeTitle': 'Remove Worktree?',
+	'workbench.worktrees.listingUnavailable': 'Branches unavailable',
+	'workbench.worktrees.failure.branchCheckedOut': '{branch} is open in {path}.',
+	'workbench.worktrees.createRefusedIn':
+		"Couldn't create the worktree of {repository}. Git: {reason}",
+	'workbench.worktrees.failure.folderTaken': '{path} is not empty.',
+	'workbench.worktrees.folderKept':
+		'Worktrees removed. {path} holds something else, so it was kept.',
+	'workbench.worktrees.checkingOutFilesOf':
+		'{repository}: checking out files… {share, number, percent}',
+	'workbench.worktrees.deletingFilesOf': '{repository}: deleting files… {share, number, percent}',
+	'workbench.worktrees.removeTitle':
+		'{count, plural, one {Remove Worktree?} other {Remove # Worktrees?}}',
+	'workbench.worktrees.removeTogether':
+		'Orchbee closes “{workspace}”{terminals, plural, =0 {} one { and its terminal} other { and its # terminals}}, then deletes {path} with these worktrees.',
+	'workbench.worktrees.removeBranchKept': 'The branch {branch} is kept.',
 	'workbench.worktrees.removeDescription':
 		'Orchbee closes “{workspace}”{terminals, plural, =0 {} one { and its terminal} other { and its # terminals}}, then deletes the checkout at {path}.{kept, select, true { The branch {branch} is kept.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Remove',
@@ -626,6 +654,15 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.removeDeleteBranch': 'Also delete branch {branch}',
 	'workbench.worktrees.removeBranchState':
 		"{state, select, merged {Merged into {target}.} unique {{count, plural, one {# commit isn't} other {# commits aren't}} in {target} and will be lost if the branch is deleted.} uniqueUntargeted {{count, plural, one {# commit is} other {# commits are}} only on this branch and will be lost if it is deleted.} held {Not merged into {target}, but its commits are also on other branches or tags.} heldUntargeted {Its commits are also on other branches or tags.} unknown {Not merged into {target}. Its commits may be lost if it is deleted.} other {Its commits may be lost if it is deleted.}}",
+	'workbench.worktrees.left': '{name} is closed. Its files are still on disk.',
+	'workbench.worktrees.leftReopen': 'Reopen',
+	'workbench.worktrees.leftDelete': 'Delete…',
+	'workbench.worktrees.deleteTitle': 'Delete the Files of “{workspace}”?',
+	'workbench.worktrees.deleteDescription':
+		'Orchbee deletes the checkout at {path}.{kept, select, true { The branch {branch} is kept.} other {}}',
+	'workbench.worktrees.deleteTogether': 'Orchbee deletes {path} with these worktrees.',
+	'workbench.worktrees.deleteConfirm': 'Delete',
+	'workbench.worktrees.deleteAnyway': 'Delete Anyway',
 	'workbench.worktrees.branchMoved':
 		'Worktree removed. Branch {branch} changed after you confirmed, so it was kept.',
 	'workbench.worktrees.branchFailed': "Worktree removed, but Git couldn't delete branch {branch}.",
@@ -639,6 +676,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Creating worktree…',
 	'workbench.worktrees.opening': 'Opening worktree…',
 	'workbench.worktrees.removing': 'Removing worktree…',
+	'workbench.worktrees.deleting': 'Deleting worktree…',
 	'workbench.worktrees.checkingOutFiles': 'Checking out files… {share, number, percent}',
 	'workbench.worktrees.deletingFiles': 'Deleting files… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown': 'Not sure it finished. Check, then try again.',
@@ -810,6 +848,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.card.agents': 'Agents',
 	'workbench.sidebar.card.autoAllow': 'Auto-allow',
 	'workbench.sidebar.card.branch': 'Branch',
+	'workbench.sidebar.card.repositories': 'Repositories',
 	'workbench.sidebar.card.folder': 'Folder',
 	'workbench.sidebar.card.machine': 'Machine',
 	'workbench.sidebar.card.services': 'Services',

@@ -55,7 +55,6 @@ export const esESWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Cambiar nombre',
 	'workbench.workspaces.rename.title': 'Cambiar nombre del espacio de trabajo',
 	'workbench.projects.menu.dissolve': 'Desagrupar',
-	'workbench.projects.menu.new': 'Nuevo proyecto',
 	'workbench.projects.menu.rename': 'Cambiar nombre',
 	'workbench.projects.rename.title': 'Cambiar nombre del proyecto',
 	'workbench.names.required': 'Escribe un nombre.',
@@ -71,7 +70,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {¿Cerrar espacios de trabajo?} =1 {¿Cerrar espacio de trabajo?} other {¿Cerrar # espacios de trabajo?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nuevo espacio de trabajo',
-	'workbench.projects.newFolder.title': 'Nueva carpeta',
 	'workbench.projects.newFolder.description':
 		'Crea una carpeta en la carpeta principal seleccionada y ábrela como proyecto.',
 	'workbench.projects.newFolder.parent': 'Carpeta principal',
@@ -80,16 +78,12 @@ export const esESWorkbenchMessages = {
 		'Escribe un único nombre nuevo, sin ruta ni puntos o espacios al final.',
 	'workbench.projects.newFolder.creating': 'Creando la carpeta…',
 	'workbench.projects.newFolder.opening': 'Abriendo el proyecto…',
-	'workbench.projects.newFolder.retained':
-		'La carpeta se creó y se ha conservado. No se confirmó la apertura del proyecto. Si el proyecto no aparece en la barra lateral, usa Seleccionar carpeta para abrir la carpeta existente.',
 	'workbench.projects.newFolder.unknown':
 		'No se sabe si ha terminado. Compruébalo y vuelve a intentarlo.',
 	'workbench.projects.folderAcquisition.failure.alreadyExists':
 		'Ya existe un elemento con este nombre. Escribe otro nombre.',
 	'workbench.projects.folderAcquisition.failure.invalidName':
 		'Usa un nombre de carpeta único y válido de 255 bytes como máximo, sin separadores de ruta ni nombres de dispositivo reservados.',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'La carpeta principal seleccionada ya no está disponible. Cierra este cuadro de diálogo y vuelve a elegir Nueva carpeta.',
 	'workbench.actions.categories.navigation': 'Navegación',
 	'workbench.actions.categories.panels': 'Paneles',
 	'workbench.actions.categories.projects': 'Proyectos',
@@ -247,8 +241,6 @@ export const esESWorkbenchMessages = {
 	'workbench.sidebar.drop.endOfProjects': 'Final de los proyectos',
 	'workbench.projects.actions.collapse': 'Contraer proyecto',
 	'workbench.projects.actions.create': 'Crear proyecto',
-	'workbench.projects.actions.createWorkspaceAtDirectory':
-		'Elegir directorio para el nuevo espacio de trabajo…',
 	'workbench.projects.actions.createWorkspace': 'Nuevo espacio de trabajo',
 	'workbench.projects.actions.expand': 'Expandir proyecto',
 	'workbench.projects.actions.manage': 'Administrar proyecto…',
@@ -257,7 +249,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.actions.options': 'Opciones del proyecto',
 	'workbench.projects.actions.remove': 'Desagrupar',
 	'workbench.projects.actions.reorder': 'Reordenar proyecto',
-	'workbench.projects.actions.selectFolder': 'Seleccionar carpeta…',
 	'workbench.sidebar.actions.chooseScope': 'Elegir el proyecto que muestra la barra lateral',
 	'workbench.projects.actions.toggleExpansion': 'Alternar la expansión del proyecto',
 	'workbench.projects.create.description':
@@ -268,7 +259,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.create.pathOnMachine':
 		'Una carpeta en {machine}.{home, select, known { ~ es su carpeta personal.} other {}}',
 	'workbench.projects.create.pathPlaceholder': '/ruta/al/proyecto',
-	'workbench.projects.create.title': 'Seleccionar carpeta del proyecto',
 	'workbench.projects.folderAcquisition.failure.busy': 'Ya hay otra selección de carpeta en curso.',
 	'workbench.projects.folderAcquisition.failure.controlUnavailable':
 		'La selección de carpetas del escritorio ya no está disponible. Vuelve a intentarlo cuando la ventana se vuelva a conectar.',
@@ -282,7 +272,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.title': 'No se pudo añadir la carpeta',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'No se pudo comprobar la carpeta seleccionada.',
-	'workbench.projects.groups.folders': 'Nuevo espacio de trabajo en la carpeta',
 	'workbench.resource.actions.cancel': 'Cancelar',
 	'workbench.resource.actions.close': 'Cerrar',
 	'workbench.resource.actions.create': 'Crear',
@@ -601,12 +590,6 @@ export const esESWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'cambios sin guardar',
 	'workbench.tabs.announcements.groupMembership':
 		'Pestaña {action, select, added {añadida a} other {quitada de}} {groupKind, select, named {el grupo {groupTitle}} other {un grupo sin nombre}}, {contents}',
-	'workbench.worktrees.defaultLabel': 'Árbol de trabajo {ordinal}',
-	'workbench.worktrees.new': 'Nuevo árbol de trabajo…',
-	'workbench.worktrees.form.title': 'Nuevo árbol de trabajo',
-	'workbench.worktrees.form.branch': 'Rama',
-	'workbench.worktrees.form.branchHelp':
-		'Escribe una rama existente para desprotegerla o déjalo en blanco para generar un nombre.',
 	'workbench.worktrees.form.branchInvalid': 'Usa un nombre de rama válido.',
 	'workbench.worktrees.form.base': 'Base',
 	'workbench.worktrees.form.baseDefault': 'Base predeterminada o HEAD',
@@ -627,18 +610,9 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.form.pathInvalid':
 		'Escribe la ruta absoluta completa de la nueva carpeta (hasta 4096 bytes).',
 	'workbench.worktrees.form.tooLong': 'Usa como máximo 1024 bytes.',
-	'workbench.worktrees.open': 'Abrir árbol de trabajo',
-	'workbench.worktrees.menu': 'Árboles de trabajo',
-	'workbench.worktrees.openExisting': 'Abrir un árbol de trabajo existente',
-	'workbench.worktrees.search': 'Buscar árboles de trabajo',
-	'workbench.worktrees.noMatch': 'No hay árboles de trabajo coincidentes',
 	'workbench.worktrees.remove': 'Cerrar y quitar árbol de trabajo…',
 	'workbench.worktrees.reading': 'Leyendo el repositorio…',
-	'workbench.worktrees.noOtherCheckouts': 'No hay otras copias de trabajo',
-	'workbench.worktrees.allOpen': 'Todos los demás árboles de trabajo están abiertos',
 	'workbench.worktrees.notRepository': 'No está en un repositorio de Git',
-	'workbench.worktrees.listingUnavailable': 'Copias de trabajo no disponibles',
-	'workbench.worktrees.removeTitle': '¿Quitar el árbol de trabajo?',
 	'workbench.worktrees.removeDescription':
 		'Orchbee cierra “{workspace}”{terminals, plural, =0 {} one { y su terminal} other { y sus # terminales}} y luego elimina la copia de trabajo de {path}.{kept, select, true { Se conserva la rama {branch}.} other {}}',
 	'workbench.worktrees.removeConfirm': 'Quitar',

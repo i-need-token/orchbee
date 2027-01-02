@@ -91,10 +91,11 @@ describe('workbench action contracts', () => {
 			updateWorkspace: 'workbench.workspace.update',
 			createWorktree: 'workbench.worktree.create',
 			createFocusedPanelWorktree: 'workbench.worktree.active.create',
-			openWorktree: 'workbench.worktree.open',
-			openFocusedPanelWorktree: 'workbench.worktree.active.open',
+			openBranch: 'workbench.branch.open',
+			addWorkspaceRepository: 'workbench.workspace.repository.add',
 			removeWorktree: 'workbench.worktree.remove',
 			resumeWorktreeRemoval: 'workbench.worktree.resume-removal',
+			deleteLeftWorktrees: 'workbench.worktree.delete-left',
 		});
 	});
 

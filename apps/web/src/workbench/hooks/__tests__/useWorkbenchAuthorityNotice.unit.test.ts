@@ -164,9 +164,12 @@ describe('useWorkbenchAuthorityNotice', () => {
 		const finish = new Map<string, (outcome: WorkbenchWorktreeOutcome) => void>();
 		const authority = inertWorkbenchAuthority({
 			worktrees: {
+				branches: vi.fn<WorkbenchWorktrees['branches']>(),
 				discover: vi.fn<WorkbenchWorktrees['discover']>(),
-				locate: vi.fn<WorkbenchWorktrees['locate']>(),
+				known: () => null,
+				leftBy: vi.fn<WorkbenchWorktrees['leftBy']>(),
 				removalFacts: vi.fn<WorkbenchWorktrees['removalFacts']>(),
+				repositoriesIn: vi.fn<WorkbenchWorktrees['repositoriesIn']>(),
 				run: (command) => {
 					if (command.kind !== 'create') throw new Error('Expected Worktree creation.');
 					return new Promise((resolve) => {
@@ -191,7 +194,13 @@ describe('useWorkbenchAuthorityNotice', () => {
 		const worktrees = result.current.authority.worktrees;
 		if (worktrees === undefined) throw new Error('Missing Worktree authority.');
 		const create = (sequence: number) =>
-			worktrees.run({ kind: 'create', branch: 'topic', workspaceId: fixtureWorkspaceId(sequence) });
+			worktrees.run({
+				branch: 'topic',
+				kind: 'create',
+				repositories: [{ directory: '/srv/app', root: '/srv/app' }],
+				together: false,
+				workspaceId: fixtureWorkspaceId(sequence),
+			});
 		let one: Promise<WorkbenchWorktreeOutcome>;
 		let two: Promise<WorkbenchWorktreeOutcome>;
 		act(() => {

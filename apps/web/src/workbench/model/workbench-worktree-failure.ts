@@ -3,8 +3,9 @@ import { workbenchMessages } from '@orchbee/i18n';
 import type {
 	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeFailureCause,
-	WorkbenchWorktreeInUse,
+	WorkbenchWorktreeOutcome,
 } from '../types/workbench-worktrees';
+import { nativePath } from '../utils/nativePath';
 
 type WorktreeFailureDescriptor = (typeof workbenchMessages)[keyof typeof workbenchMessages];
 
@@ -17,6 +18,9 @@ const WORKTREE_FAILURE_DESCRIPTORS: Readonly<
 	Record<WorkbenchWorktreeFailureCause, WorktreeFailureDescriptor>
 > = {
 	'launch-request-too-large': workbenchMessages.launchRequestTooLarge,
+	// Both of these name a folder, which `workbenchWorktreeFailureMessage` adds.
+	'branch-checked-out': workbenchMessages.worktreeCreateFailed,
+	'folder-taken': workbenchMessages.worktreeCreateFailed,
 	'checkout-in-use': workbenchMessages.worktreeFailureCheckoutInUse,
 	'checkout-not-found': workbenchMessages.worktreeFailureFolderUnknown,
 	'close-incomplete': workbenchMessages.worktreeFailureCloseIncomplete,
@@ -76,32 +80,55 @@ export function workbenchWorktreeFailureDescriptor(
 }
 
 /**
- * What a failed Worktree command says: a creation or opening gives Git's reason, and a removal names
- * what is in use, where the Session says it.
+ * What a failed Worktree command says: a creation where its branch or folder is taken, or else, as an
+ * opening, Git's reason, and a removal what is in use, each where the Session says it.
  */
 export function workbenchWorktreeFailureMessage(
-	command: WorkbenchWorktreeCommand['kind'],
+	command: WorkbenchWorktreeCommand,
 	{
 		cause,
 		gitReason,
 		inUse,
-	}: {
-		readonly cause: WorkbenchWorktreeFailureCause;
-		readonly gitReason?: string;
-		readonly inUse?: WorkbenchWorktreeInUse;
-	},
+		path: taken,
+		repository,
+	}: Extract<WorkbenchWorktreeOutcome, { readonly kind: 'failed' }>,
 ): WorktreeFailureMessage {
-	const descriptor = workbenchWorktreeFailureDescriptor(command, cause);
-	if (gitReason !== undefined && descriptor === workbenchMessages.worktreeCreateFailed) {
-		return { descriptor: workbenchMessages.worktreeCreateRefused, values: { reason: gitReason } };
+	const descriptor = workbenchWorktreeFailureDescriptor(command.kind, cause);
+	if (command.kind === 'create') {
+		if (taken !== undefined && cause === 'branch-checked-out') {
+			return {
+				descriptor: workbenchMessages.worktreeBranchCheckedOut,
+				values: { branch: command.branch, path: nativePath(taken) },
+			};
+		}
+		if (taken !== undefined && cause === 'folder-taken') {
+			return {
+				descriptor: workbenchMessages.worktreeFolderTaken,
+				values: { path: nativePath(taken) },
+			};
+		}
+		if (gitReason === undefined || descriptor !== workbenchMessages.worktreeCreateFailed) {
+			return { descriptor };
+		}
+		return repository === undefined
+			? { descriptor: workbenchMessages.worktreeCreateRefused, values: { reason: gitReason } }
+			: {
+					descriptor: workbenchMessages.worktreeCreateRefusedIn,
+					values: { reason: gitReason, repository },
+				};
 	}
-	if (gitReason !== undefined && descriptor === workbenchMessages.worktreeOpenFailed) {
-		return { descriptor: workbenchMessages.worktreeOpenRefused, values: { reason: gitReason } };
+	if (command.kind === 'open') {
+		return gitReason !== undefined && descriptor === workbenchMessages.worktreeOpenFailed
+			? { descriptor: workbenchMessages.worktreeOpenRefused, values: { reason: gitReason } }
+			: { descriptor };
 	}
-	if (inUse === undefined || command === 'create' || command === 'open') return { descriptor };
-	const { path, program } = inUse;
+	if (inUse === undefined) return { descriptor };
+	const { program } = inUse;
 	// The system says who has a file open, and of a folder only that somebody does.
-	if (path === null) return { descriptor: workbenchMessages.worktreeFailureFolderInUse };
+	if (inUse.path === null) return { descriptor: workbenchMessages.worktreeFailureFolderInUse };
+	// A worktree among several lies in the Workspace's folder under its repository's name.
+	const separator = inUse.path.includes('\\') ? '\\' : '/';
+	const path = repository === undefined ? inUse.path : `${repository}${separator}${inUse.path}`;
 	return program === null
 		? { descriptor: workbenchMessages.worktreeFailureFileInUseUnnamed, values: { path } }
 		: { descriptor: workbenchMessages.worktreeFailureFileInUse, values: { path, program } };

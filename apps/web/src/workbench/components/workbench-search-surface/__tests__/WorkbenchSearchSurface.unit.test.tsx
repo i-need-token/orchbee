@@ -122,7 +122,7 @@ function renderReadPicker() {
 						? { data: { value: input.value }, success: true }
 						: { code: 'expected-pick-input', success: false },
 			},
-			title: workbenchMessages.worktreeOpen,
+			title: workbenchMessages.branchOpen,
 		}),
 	);
 	const picker: WorkbenchSearchProviderArgumentPicker = {
@@ -274,7 +274,7 @@ describe('WorkbenchSearchSurface', () => {
 			await waitFor(() => expect(reads).toHaveLength(count));
 		};
 		const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-		fireEvent.change(input, { target: { value: 'Open Worktree' } });
+		fireEvent.change(input, { target: { value: 'Open Existing Branch' } });
 
 		await enter(1);
 		expect(screen.getByText('Choose a checkout')).toBeDefined();
@@ -311,7 +311,7 @@ describe('WorkbenchSearchSurface', () => {
 	it('abandons a picker read when Search closes', async () => {
 		const { reads, unmount } = renderReadPicker();
 		const input = await screen.findByRole('combobox', { name: 'Search Orchbee' });
-		fireEvent.change(input, { target: { value: 'Open Worktree' } });
+		fireEvent.change(input, { target: { value: 'Open Existing Branch' } });
 		fireEvent.keyDown(input, { key: 'Enter' });
 		await waitFor(() => expect(reads).toHaveLength(1));
 

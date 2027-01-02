@@ -1,19 +1,27 @@
-import type { ActionExecution, ActionResult } from '@orchbee/actions';
+import type { ActionExecution } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type MessageDescriptor, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { WorkbenchWorktreeOpening } from '../actions/workbench-action-ids';
 import type { WorkbenchWorktreeCommands } from '../components/workbench-sidebar/types/workbench-sidebar-types';
+import {
+	branchRowDetails,
+	matchesBranchRow,
+	type WorkbenchBranchRow,
+	workbenchBranchRows,
+} from '../model/workbench-branch-rows';
+import { workbenchRepositoryAddition } from '../model/workbenchRepositoryAddition';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
+	WorkbenchActionMenuGroup,
 } from '../types/workbench-action-menu';
+import type { WorkbenchRepositorySurvey } from '../types/workbench-repositories';
 import type {
-	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
 } from '../types/workbench-worktrees';
+import type { WorkbenchWorkspace } from '../../project-workspace';
 import { ROWS_WITHOUT_SEARCH } from '../utils/menu-search';
 import {
 	sameWorktreeRowLine,
@@ -21,11 +29,16 @@ import {
 	type WorktreeRowsEvidence,
 } from '../utils/worktree-rows-evidence';
 
+/** How many branches the submenu shows at once; a search finds the others. */
+const SHOWN_BRANCHES = 100;
+/** How long a typed text rests before the Session is asked for what the list does not reach. */
+const SEARCH_REST_MILLISECONDS = 200;
+
 type WorkspaceDiscovery = { readonly kind: 'reading' } | WorkbenchWorktreeDiscoveryResult;
 
 const READING: WorkspaceDiscovery = { kind: 'reading' };
 
-/** What reads of a Workspace's repository said, and whether Git is being asked again. */
+/** What reads of a Workspace's repositories said, and whether Git is being asked again. */
 interface WorkspaceWorktreeState {
 	readonly reading: boolean;
 	/** The last read that settled, with the line its row showed as that read began. */
@@ -35,36 +48,41 @@ interface WorkspaceWorktreeState {
 	} | null;
 }
 
-export interface WorkspaceWorktreeMenu {
-	/** Worktrees ▸, while Git is known there. */
-	readonly entry: WorkbenchActionMenuEntry | null;
-	/** Whether the Workspace stands in a checkout it may remove, which keeps it with its repository. */
+/** The branches the Session has for a typed text, of repositories with more than a read lists. */
+interface BranchSearch {
+	/** Null where the Session did not say. */
+	readonly found: WorkbenchRepositorySurvey | 'reading' | null;
+	readonly text: string;
+	readonly workspaceId: string;
+}
+
+/** What a Workspace's menu says of its own worktrees. */
+export interface WorkspaceOwnWorktrees {
+	/** Add a Repository…, where the folder of its worktrees takes one more. */
+	readonly addRepository: WorkbenchActionMenuCommand | null;
+	/** Whether the Workspace has a worktree that it may remove, which keeps it with its repository. */
 	readonly linked: boolean;
 	/**
-	 * Close and Remove Worktree…, which stands under Close: for a checkout the Workspace may remove,
-	 * or a removal of it that stopped.
+	 * Close and Remove Worktree…, which stands under Close: for what the Workspace may remove, or a
+	 * removal of it that stopped.
 	 */
 	readonly removal: WorkbenchActionMenuCommand | null;
 }
 
 export interface WorkspaceWorktreesView {
-	readonly menu: (workspaceId: string) => WorkspaceWorktreeMenu;
+	/** New Branch… and Open Existing Branch ▸ from a Workspace; none while Git is not known there. */
+	readonly branches: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
+	readonly own: (workspaceId: string) => WorkspaceOwnWorktrees;
 	/**
-	 * A Project's Worktrees ▸, read from its first Workspace, the one named; null for a Project with
-	 * none or where Git is not known there.
-	 */
-	readonly projectEntry: (sourceWorkspaceId: string | null) => WorkbenchActionMenuEntry | null;
-	/**
-	 * Reads the Workspace's repository ahead of its menu, where nothing Git said still speaks for what
-	 * its row shows; the pointer or keyboard focus coming to the row calls it.
+	 * Reads the Workspace's repositories ahead of its menu, where nothing Git said still speaks for
+	 * what its row shows; the pointer or keyboard focus coming to the row calls it.
 	 */
 	readonly prefetch: (workspaceId: string) => void;
-	/** Reads the Workspace's repository again; a menu calls it each time it opens. */
+	/** Reads the Workspace's repositories again; a menu calls it each time it opens. */
 	readonly refresh: (workspaceId: string) => void;
 }
 
 interface UseWorkspaceWorktreesOptions {
-	readonly beginWorkspaceActivation: () => (workspaceId: string) => void;
 	readonly commands: WorkbenchWorktreeCommands | undefined;
 	/** What each Workspace's row shows of where it stands, including the branch Git reported there. */
 	readonly locations: {
@@ -72,9 +90,14 @@ interface UseWorkspaceWorktreesOptions {
 			workspaceId: string,
 		) => { readonly line: WorktreeRowsEvidence['line'] } | undefined;
 	};
+	readonly workspaces: readonly WorkbenchWorkspace[];
 }
 
-const NO_MENU: WorkspaceWorktreeMenu = { entry: null, linked: false, removal: null };
+const NO_OWN_WORKTREES: WorkspaceOwnWorktrees = {
+	addRepository: null,
+	linked: false,
+	removal: null,
+};
 
 /** Why a removal chosen from an earlier answer cannot go on, by Git's answer now, as the File Bar says. */
 function refusalCause(answer: WorkbenchWorktreeDiscoveryResult): WorkbenchWorktreeFailureCause {
@@ -82,35 +105,30 @@ function refusalCause(answer: WorkbenchWorktreeDiscoveryResult): WorkbenchWorktr
 	return answer.reason === 'not-repository' ? 'not-repository' : 'listing-unavailable';
 }
 
-/** Whether `query` names a row: any part of one of its texts, without regard to case. */
-function matches(query: string, ...texts: readonly (string | null)[]): boolean {
-	const wanted = query.trim().toLocaleLowerCase();
-	return wanted === '' || texts.some((text) => text?.toLocaleLowerCase().includes(wanted) === true);
-}
-
 /**
- * The Worktrees ▸ submenu of Project and Workspace menus, as the TUI offers it: New Worktree… and,
- * under a search and their heading, the checkouts no Workspace stands in, since opening one with a
- * Workspace would only enter it. A Workspace's Close and Remove Worktree… stands under its Close.
- * Each opening asks Git again. Until it answers, the rows show the last answer that found Git while
- * the row still shows what it showed as that read began, as the TUI keeps its answers; otherwise
- * they stay disabled. The pointer or keyboard focus coming to a row reads ahead where nothing known
- * speaks for it, so a first opening usually finds its answer. The submenu shows only where Git is known, from the
- * row's branch or a discovery that found Git, so a Workspace outside Git never shows it. A Project
- * reads the repository of its first Workspace. The rows invoke Workbench Actions, which own the
- * decisions; a checkout's row waits while one opens it, and a removal's while one removes it.
+ * What Git says of the Workspaces' repositories, as the rows of Project and Workspace menus: the two
+ * that open a branch with its own files, a new one or one that exists, and what a Workspace may do
+ * with its own worktrees. Each opening asks Git again. Until it answers, the rows show the last
+ * answer that found Git while the row still shows what it showed as that read began, as the TUI keeps
+ * its answers. The pointer or keyboard focus coming to a row reads ahead where nothing known speaks
+ * for it, so a first opening usually finds its answer. The rows show only where Git is known, from
+ * the row's line or a discovery that found Git, so a Workspace outside Git never shows them. They
+ * invoke Workbench Actions, which own the decisions and enter what opens; a branch's row waits while
+ * one opens it, and a removal's while one removes it.
  */
 export function useWorkspaceWorktrees({
-	beginWorkspaceActivation,
 	commands,
 	locations,
+	workspaces,
 }: UseWorkspaceWorktreesOptions): WorkspaceWorktreesView {
 	const intl = useOrchbeeIntl();
 	const [discoveries, setDiscoveries] = React.useState<ReadonlyMap<string, WorkspaceWorktreeState>>(
 		() => new Map(),
 	);
-	/** The checkouts being opened, by path, and the Workspaces being removed, by ID. */
+	/** The rows of branches being opened, and the Workspaces being removed, by ID. */
 	const [pending, setPending] = React.useState<ReadonlySet<string>>(() => new Set());
+	const [search, setSearch] = React.useState<BranchSearch | null>(null);
+	const searchRest = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	/** The read under way for each Workspace; an opening meanwhile awaits it rather than asking again. */
 	const reads = React.useRef(new Map<string, Promise<WorkbenchWorktreeDiscoveryResult>>());
 	const mounted = React.useRef(true);
@@ -119,6 +137,7 @@ export function useWorkspaceWorktrees({
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
+			clearTimeout(searchRest.current);
 		};
 	}, []);
 
@@ -170,27 +189,42 @@ export function useWorkspaceWorktrees({
 		read(commands, workspaceId);
 	});
 
-	/** Runs a command with the rows of `target` waiting for it. */
-	const follow = async <Output>(
-		target: string,
-		start: () => ActionExecution<Output>,
-	): Promise<ActionResult<Output>> => {
-		setPending((current) => new Set(current).add(target));
-		try {
-			return await start().completion;
-		} finally {
-			setPending((current) => new Set([...current].filter((kept) => kept !== target)));
+	/** Asks the Session for the branches a typed text names, once the typing rests. */
+	const searchFurther = (
+		available: WorkbenchWorktreeCommands,
+		workspaceId: string,
+		query: string,
+	): void => {
+		clearTimeout(searchRest.current);
+		const text = query.trim();
+		if (text === '') {
+			setSearch(null);
+			return;
 		}
+		setSearch({ found: 'reading', text, workspaceId });
+		const settle = (found: WorkbenchRepositorySurvey | null): void => {
+			if (!mounted.current) return;
+			setSearch((current) =>
+				current?.text === text && current.workspaceId === workspaceId
+					? { found, text, workspaceId }
+					: current,
+			);
+		};
+		searchRest.current = setTimeout(
+			() => void available.branches(workspaceId, text).then(settle, () => settle(null)),
+			SEARCH_REST_MILLISECONDS,
+		);
 	};
 
-	/** A Worktree that opens becomes where the person is, unless they have moved on meanwhile. */
-	const openInto = async (
-		run: () => Promise<ActionResult<WorkbenchWorktreeOpening>>,
-	): Promise<void> => {
-		const completeActivation = beginWorkspaceActivation();
-		const result = await run();
-		if (mounted.current && result.kind === 'completed' && result.value !== undefined) {
-			completeActivation(result.value.workspaceId);
+	/** Runs a command with the rows of `target` waiting for it. */
+	const follow = async (target: string, start: () => ActionExecution<void>): Promise<void> => {
+		setPending((current) => new Set(current).add(target));
+		try {
+			await start().completion;
+		} finally {
+			if (mounted.current) {
+				setPending((current) => new Set([...current].filter((kept) => kept !== target)));
+			}
 		}
 	};
 
@@ -215,121 +249,132 @@ export function useWorkspaceWorktrees({
 		});
 	};
 
-	const newWorktreeRow = (
-		available: WorkbenchWorktreeCommands,
-		workspaceId: string,
-		discovery: WorkbenchWorktreeDiscovery | null,
-	): WorkbenchActionMenuCommand => ({
-		disabled: discovery === null,
+	/** One dim row that says what is known in place of the branches. */
+	const status = (message: MessageDescriptor): WorkbenchActionMenuCommand => ({
+		disabled: true,
 		icon: 'git-branch',
-		id: 'new-worktree',
+		id: 'branch-status',
 		kind: 'command',
-		label: intl.formatMessage(workbenchMessages.worktreeNew),
-		onSelect: () => void openInto(() => available.create({ workspaceId }).completion),
+		label: intl.formatMessage(message),
+		onSelect: () => undefined,
 	});
 
+	const branchRow = (
+		available: WorkbenchWorktreeCommands,
+		workspaceId: string,
+		row: WorkbenchBranchRow,
+	): WorkbenchActionMenuCommand => {
+		const { opening } = row;
+		const end = branchRowDetails(row, intl).join(' · ');
+		return {
+			detail: end === '' ? undefined : end,
+			disabled: pending.has(row.id),
+			icon: 'git-branch',
+			id: row.id,
+			kind: 'command',
+			label: row.name,
+			onSelect: () => void follow(row.id, () => available.open({ opening, workspaceId })),
+		};
+	};
+
 	/**
-	 * The checkouts a query names among those no Workspace stands in. Until Git lists them, or where
-	 * none is left to open, one disabled row says what is known, which a query leaves in place, since
-	 * it speaks for the whole list.
+	 * The branches that a query names, the first hundred of them: those on disk that no Workspace has
+	 * and the others, each under its heading. What the Session found for the query takes the place of
+	 * what the last read lists once it is there.
 	 */
-	const checkoutRows = (
+	const branchGroups = (
 		available: WorkbenchWorktreeCommands,
 		workspaceId: string,
 		state: WorkspaceDiscovery,
 		query: string,
-	): readonly WorkbenchActionMenuCommand[] => {
-		const status = (message: MessageDescriptor): readonly WorkbenchActionMenuCommand[] => [
-			{
-				disabled: true,
-				icon: 'git-branch',
-				id: 'worktree-status',
-				kind: 'command',
-				label: intl.formatMessage(message),
-				onSelect: () => undefined,
-			},
+	): readonly WorkbenchActionMenuGroup[] => {
+		const alone = (message: MessageDescriptor): readonly WorkbenchActionMenuGroup[] => [
+			{ commands: [status(message)], id: 'branch-status' },
 		];
-		if (state.kind === 'reading') return status(workbenchMessages.worktreeReading);
+		if (state.kind === 'reading') return alone(workbenchMessages.branchesReading);
 		if (state.kind === 'failed') {
-			return status(
+			return alone(
 				state.reason === 'not-repository'
 					? workbenchMessages.worktreeNotRepository
 					: workbenchMessages.worktreeListingUnavailable,
 			);
 		}
-		const { checkouts } = state.discovery;
-		const unopened = checkouts.some((checkout) => !checkout.workspaceStands);
-		if (!unopened) {
-			if (query.trim() !== '') return [];
-			return status(
-				checkouts.length === 0
-					? workbenchMessages.worktreeNoOtherCheckouts
-					: workbenchMessages.worktreeAllOpen,
-			);
-		}
-		return checkouts.flatMap((checkout, index): WorkbenchActionMenuCommand[] =>
-			!checkout.workspaceStands && matches(query, checkout.branch, checkout.path)
-				? [
-						{
-							disabled: pending.has(checkout.path),
-							icon: 'git-branch',
-							id: `worktree-checkout-${index}`,
-							kind: 'command',
-							label: checkout.branch ?? checkout.path,
-							onSelect: () =>
-								void openInto(() =>
-									follow(checkout.path, () => available.open({ path: checkout.path, workspaceId })),
-								),
-						},
-					]
-				: [],
+		const text = query.trim();
+		const asked =
+			search !== null && search.workspaceId === workspaceId && search.text === text
+				? search.found
+				: null;
+		const { survey } = state.discovery;
+		const further = asked === 'reading' ? null : asked;
+		const rows = workbenchBranchRows(further ?? survey).filter((row) =>
+			matchesBranchRow(row, text),
 		);
-	};
-
-	/** Worktrees ▸ for the repository the Workspace stands in: New Worktree…, then its checkouts. */
-	const worktreeSubmenu = (
-		available: WorkbenchWorktreeCommands,
-		workspaceId: string,
-		state: WorkspaceDiscovery,
-	): WorkbenchActionMenuEntry => {
-		const create = newWorktreeRow(
-			available,
-			workspaceId,
-			state.kind === 'discovered' ? state.discovery : null,
-		);
-		const checkouts = (query: string) => checkoutRows(available, workspaceId, state, query);
-		return {
-			emptyLabel: () => intl.formatMessage(workbenchMessages.worktreeNoMatch),
-			groups: (query) => [
-				{ commands: matches(query, create.label) ? [create] : [], id: 'worktree-create' },
-				{
-					commands: checkouts(query),
-					id: 'worktree-checkouts',
-					// What choosing a checkout does.
-					label: intl.formatMessage(workbenchMessages.worktreeOpenExisting),
-				},
-			],
-			icon: 'git-branch',
-			id: 'worktrees',
-			kind: 'search-submenu',
-			label: intl.formatMessage(workbenchMessages.worktreeMenu),
-			searchLabel:
-				1 + checkouts('').length > ROWS_WITHOUT_SEARCH
-					? intl.formatMessage(workbenchMessages.worktreeSearch)
-					: undefined,
-		};
-	};
-
-	const projectEntry = (sourceWorkspaceId: string | null): WorkbenchActionMenuEntry | null => {
-		// A Project without Workspaces has no source.
-		if (commands === undefined || sourceWorkspaceId === null || !rowsShown(sourceWorkspaceId)) {
-			return null;
+		if (rows.length === 0) {
+			if (asked === 'reading') return alone(workbenchMessages.branchesReading);
+			return text === '' ? alone(workbenchMessages.branchesNone) : [];
 		}
-		return worktreeSubmenu(commands, sourceWorkspaceId, discoveryOf(sourceWorkspaceId));
+		const shown = rows.slice(0, SHOWN_BRANCHES);
+		const commandsOf = (onDisk: boolean) =>
+			shown
+				.filter((row) => row.onDisk === onDisk)
+				.map((row) => branchRow(available, workspaceId, row));
+		const onDisk = commandsOf(true);
+		const more =
+			rows.length > shown.length ||
+			(further ?? survey).repositories.some(({ moreBranches }) => moreBranches);
+		return [
+			{
+				commands: onDisk,
+				id: 'branches-on-disk',
+				label: intl.formatMessage(workbenchMessages.branchesOnDisk),
+			},
+			{
+				commands: [...commandsOf(false), ...(more ? [status(workbenchMessages.branchesMore)] : [])],
+				id: 'branches',
+				label:
+					onDisk.length === 0 ? undefined : intl.formatMessage(workbenchMessages.branchesOthers),
+			},
+		];
 	};
 
-	const menu = (workspaceId: string): WorkspaceWorktreeMenu => {
-		if (commands === undefined) return NO_MENU;
+	const branches = (workspaceId: string): readonly WorkbenchActionMenuEntry[] => {
+		if (commands === undefined || !rowsShown(workspaceId)) return [];
+		const state = discoveryOf(workspaceId);
+		const survey = state.kind === 'discovered' ? state.discovery.survey : null;
+		const moreBranches =
+			survey?.repositories.some((repository) => repository.moreBranches) === true;
+		const groups = (query: string) => branchGroups(commands, workspaceId, state, query);
+		const rows = groups('').reduce((count, group) => count + group.commands.length, 0);
+		return [
+			{
+				icon: 'worktree',
+				id: 'new-branch',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.branchNew),
+				onSelect: () => void commands.create({ workspaceId }),
+				whole: true,
+			},
+			{
+				emptyLabel: () => intl.formatMessage(workbenchMessages.branchesNoMatch),
+				groups,
+				icon: 'git-branch',
+				id: 'existing-branch',
+				kind: 'search-submenu',
+				label: intl.formatMessage(workbenchMessages.branchOpen),
+				...(moreBranches
+					? { onQueryChange: (query: string) => searchFurther(commands, workspaceId, query) }
+					: {}),
+				searchLabel:
+					rows > ROWS_WITHOUT_SEARCH
+						? intl.formatMessage(workbenchMessages.branchesSearch)
+						: undefined,
+				wide: true,
+			},
+		];
+	};
+
+	const own = (workspaceId: string): WorkspaceOwnWorktrees => {
+		if (commands === undefined) return NO_OWN_WORKTREES;
 		const state = discoveryOf(workspaceId);
 		/**
 		 * Close and Remove Worktree… is the one removal entry. Where a removal of this Workspace
@@ -348,20 +393,13 @@ export function useWorkspaceWorktrees({
 						}),
 					);
 			}
-			const target = answer.kind === 'discovered' ? answer.discovery.removal : null;
-			if (target === null) return null;
-			return () =>
-				void follow(workspaceId, () =>
-					commands.remove({
-						branch: target.branch,
-						path: target.path,
-						terminalCount: target.terminalCount,
-						workspaceId,
-					}),
-				);
+			const removal = answer.kind === 'discovered' ? answer.discovery.removal : null;
+			return removal === null
+				? null
+				: () => void follow(workspaceId, () => commands.remove({ removal, workspaceId }));
 		};
 		const remove = removalIn(state);
-		const removalEntry: WorkbenchActionMenuCommand | null =
+		const removal: WorkbenchActionMenuCommand | null =
 			remove === null
 				? null
 				: {
@@ -388,12 +426,25 @@ export function useWorkspaceWorktrees({
 							});
 						},
 					};
+		const workspace = workspaces.find(({ id }) => id === workspaceId);
+		const addable =
+			workspace !== undefined &&
+			state.kind === 'discovered' &&
+			workbenchRepositoryAddition(workspace, state.discovery.survey) !== null;
 		return {
-			entry: rowsShown(workspaceId) ? worktreeSubmenu(commands, workspaceId, state) : null,
-			linked: removalEntry !== null,
-			removal: removalEntry,
+			addRepository: addable
+				? {
+						icon: 'repo',
+						id: 'add-repository',
+						kind: 'command',
+						label: intl.formatMessage(workbenchMessages.workspaceAddRepository),
+						onSelect: () => void commands.addRepository(workspaceId),
+					}
+				: null,
+			linked: removal !== null,
+			removal,
 		};
 	};
 
-	return { menu, prefetch, projectEntry, refresh };
+	return { branches, own, prefetch, refresh };
 }

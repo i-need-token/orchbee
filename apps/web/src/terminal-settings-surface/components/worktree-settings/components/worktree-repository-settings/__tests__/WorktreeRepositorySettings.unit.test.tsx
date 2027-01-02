@@ -61,7 +61,7 @@ it('keeps the other repositories and the last change, answered or not', async ()
 	);
 });
 
-// The New Worktree form opens a repository's page also before it has settings of its own; only
+// The worktree form opens a repository's page also before it has settings of its own; only
 // looking at it writes nothing.
 it('lists a repository it was opened for with its first value', async () => {
 	const settings = memoryUserSettings({ platform: 'linux', worktreeRepositories: [] });

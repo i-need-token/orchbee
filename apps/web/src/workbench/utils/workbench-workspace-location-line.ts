@@ -2,9 +2,13 @@ import type { WorkbenchWorkspaceLocation } from '../types/workbench-workspace-lo
 
 /** What a Workspace's second line names of where it stands. */
 export interface WorkbenchWorkspaceLocationLine {
-	readonly kind: 'branch' | 'folder';
+	/** The branch there, with `repositories` the one they share; absent without one. */
+	readonly branch?: string | undefined;
+	readonly kind: 'branch' | 'folder' | 'repositories';
 	readonly text: string;
 }
+
+const BETWEEN = ' · ';
 
 /** A path's final folder, so `~/code/orchbee` reads `orchbee` and `~` stays `~`. */
 export function workbenchFolderName(path: string): string {
@@ -12,15 +16,43 @@ export function workbenchFolderName(path: string): string {
 	return parts.at(-1) ?? path;
 }
 
-/** The branch, otherwise the directory's own folder name, or `~` for home; null while neither is known. */
+/**
+ * The repositories whose worktrees the directory holds, each with its branch where they differ;
+ * otherwise the branch, otherwise the directory's own folder name, or `~` for home; null while none
+ * is known.
+ */
 export function workbenchWorkspaceLocationLine(
 	location: Pick<WorkbenchWorkspaceLocation, 'folder' | 'git'>,
 ): WorkbenchWorkspaceLocationLine | null {
 	const branch = location.git?.branch ?? null;
-	if (branch !== null) return { kind: 'branch', text: branch };
+	const repositories = location.git?.repositories;
+	if (repositories !== undefined) {
+		return branch === null
+			? {
+					kind: 'repositories',
+					text: repositories
+						.map(({ branch: own, name }) => (own === null ? name : `${name}: ${own}`))
+						.join(BETWEEN),
+				}
+			: { branch, kind: 'repositories', text: repositories.map(({ name }) => name).join(BETWEEN) };
+	}
+	if (branch !== null) return { branch, kind: 'branch', text: branch };
 	return location.folder === null
 		? null
 		: { kind: 'folder', text: workbenchFolderName(location.folder) };
+}
+
+/**
+ * A Workspace's second line under its name: before several repositories the branch they share, unless
+ * the name says it already.
+ */
+export function workbenchWorkspaceLineUnderName(
+	{ branch, kind, text }: WorkbenchWorkspaceLocationLine,
+	name: string,
+): string {
+	return kind === 'repositories' && branch !== undefined && branch.trim() !== name.trim()
+		? `${branch}${BETWEEN}${text}`
+		: text;
 }
 
 /**
@@ -36,7 +68,9 @@ export function workbenchWorkspaceLineBesideName(
 		| undefined,
 	name: string,
 ): string | null {
-	return location?.line?.kind === 'branch' && location.line.text.trim() === name.trim()
+	const line = location?.line ?? null;
+	if (location === undefined || line === null) return null;
+	return line.kind === 'branch' && line.text.trim() === name.trim()
 		? location.folderName
-		: (location?.line?.text ?? null);
+		: workbenchWorkspaceLineUnderName(line, name);
 }

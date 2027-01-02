@@ -18,6 +18,7 @@ export type {
 	ProjectWorkspaceTransition,
 	WorkbenchActiveLocation,
 	WorkbenchDockedArea,
+	WorkbenchPlace,
 	WorkbenchProject,
 	WorkbenchSidebarScope,
 	WorkbenchWorkspace,

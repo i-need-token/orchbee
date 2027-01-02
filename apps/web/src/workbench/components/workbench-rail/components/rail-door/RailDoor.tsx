@@ -23,8 +23,14 @@ interface RailDoorProps {
 	readonly marked?: boolean | undefined;
 	/** The menu that a press opens beside the door, for one that leads to several things. */
 	readonly menu?: readonly WorkbenchActionMenuEntry[] | undefined;
+	/** The edge of the door that the menu begins at: its foot for a door at the window's foot. */
+	readonly menuAlign?: 'end' | 'start' | undefined;
+	/** The menu opens, which a list that says where things stand reads for. */
+	readonly onMenuOpen?: (() => void) | undefined;
 	/** Absent for a menu, and while the Action is unavailable, which the button then says. */
 	readonly onPress?: ((event: React.MouseEvent<HTMLButtonElement>) => void) | undefined;
+	/** The pointer or the keyboard focus comes to the door. */
+	readonly onReach?: (() => void) | undefined;
 	readonly ref?: React.Ref<HTMLButtonElement> | undefined;
 	/** Absent for a door that no Action opens. */
 	readonly shortcutId?: string | undefined;
@@ -39,7 +45,10 @@ export function RailDoor({
 	label,
 	marked = false,
 	menu,
+	menuAlign = 'end',
+	onMenuOpen,
 	onPress,
+	onReach,
 	ref,
 	shortcutId,
 	shortcutLabel,
@@ -56,6 +65,8 @@ export function RailDoor({
 			data-slot={slot}
 			type='button'
 			onClick={onPress}
+			onFocus={onReach}
+			onPointerEnter={onReach}
 		/>
 	);
 	const picture = (
@@ -73,12 +84,18 @@ export function RailDoor({
 			{menu === undefined ? (
 				<TooltipTrigger render={button}>{picture}</TooltipTrigger>
 			) : (
-				<DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+				<DropdownMenu
+					open={menuOpen}
+					onOpenChange={(open) => {
+						setMenuOpen(open);
+						if (open) onMenuOpen?.();
+					}}
+				>
 					<DropdownMenuTrigger render={<TooltipTrigger render={button} />}>
 						{picture}
 					</DropdownMenuTrigger>
-					{/* The doors stand at the window's foot, so the menu grows up from the pressed one. */}
-					<WorkbenchActionDropdownMenuContent align='end' entries={menu} side='right' />
+					{/* It grows away from the end of the window that the door stands at. */}
+					<WorkbenchActionDropdownMenuContent align={menuAlign} entries={menu} side='right' />
 				</DropdownMenu>
 			)}
 			<TooltipContent side='right'>

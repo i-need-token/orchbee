@@ -122,3 +122,5 @@ export {
 	worktreePathPatternRefusal,
 	type WorktreePathPatternRefusal,
 } from './worktree-path-pattern';
+/** What the repositories in reach offer, by the rules the native Clients follow. */
+export { branchChoices, workspaceWorktrees, worktreesShareFolder } from './worktree-choices';

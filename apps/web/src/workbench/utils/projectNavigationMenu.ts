@@ -13,11 +13,9 @@ interface ProjectNavigationMenuOptions {
 		  }
 		| undefined;
 	readonly messages: WorkbenchProjectNavigationMessages;
-	/** New Workspace ▸, as `projectNewWorkspaceMenu` composes it. */
-	readonly newWorkspace: WorkbenchActionMenuEntry;
 	readonly showRename: () => void;
-	/** Worktrees ▸; null where Git is not known. */
-	readonly worktrees: WorkbenchActionMenuEntry | null;
+	/** The rows that start work in the Project, which its `+` offers too. */
+	readonly startWork: readonly WorkbenchActionMenuEntry[];
 }
 
 /** A Project's menu, which its heading in the Sidebar opens and its tile in the rail. */
@@ -25,13 +23,12 @@ export function projectNavigationMenu({
 	dissolve,
 	icon,
 	messages,
-	newWorkspace,
 	showRename,
-	worktrees,
+	startWork,
 }: ProjectNavigationMenuOptions): readonly WorkbenchActionMenuEntry[] {
 	return [
-		newWorkspace,
-		...(worktrees === null ? [] : [worktrees]),
+		...startWork,
+		{ id: 'start-work-separator', kind: 'separator' },
 		{
 			icon: 'edit',
 			id: 'rename-project',

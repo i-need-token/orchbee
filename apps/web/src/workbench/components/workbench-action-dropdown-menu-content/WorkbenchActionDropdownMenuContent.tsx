@@ -106,7 +106,9 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
 			{command.reason === undefined ? (
-				<span className={styles['label']}>{command.label}</span>
+				<span className={styles['label']} data-menu-whole={command.whole === true ? '' : undefined}>
+					{command.label}
+				</span>
 			) : (
 				<span className={styles['words']}>
 					<span className={styles['label']}>{command.label}</span>
@@ -209,7 +211,12 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 							<DropdownMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<DropdownMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
-									<span className={styles['label']}>{entry.label}</span>
+									<span
+										className={styles['label']}
+										data-menu-whole={entry.whole === true ? '' : undefined}
+									>
+										{entry.label}
+									</span>
 								</DropdownMenuSubTrigger>
 								<DropdownMenuSubContent className={styles['menu']}>
 									{groupItems(entry.groups)}
