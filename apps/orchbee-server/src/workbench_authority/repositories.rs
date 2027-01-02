@@ -11,7 +11,8 @@ use std::path::Path;
 /// The folders whose repositories are in reach, each once.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct RepositoryFolders {
-    /// Where one stands. These name the checkout a new branch starts from.
+    /// Where one stands, which names the checkout a new branch starts from, then the Workspace's own
+    /// folder where its first terminal has left it.
     pub own: Vec<WorkbenchDirectoryPath>,
     /// Where the other Workspaces of the Project stand.
     pub others: Vec<WorkbenchDirectoryPath>,

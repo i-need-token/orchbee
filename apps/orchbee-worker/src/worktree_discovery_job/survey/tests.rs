@@ -65,6 +65,12 @@ fn the_folder_one_stands_in_names_its_repositories_first() {
     );
     let one = survey(&scratch, &["mall/web", "mall"], &[], None, None);
     assert_eq!(names(&one), [("web", true), ("api", false)]);
+    // A terminal that left for a folder outside Git stands in neither of them any more.
+    let away = survey(&scratch, &["mall/docs", "mall"], &["notes"], None, None);
+    assert_eq!(
+        names(&away),
+        [("api", false), ("web", false), ("notes", false)]
+    );
     // A folder in no repository that holds none is none, and so is one that is gone.
     assert_eq!(
         survey(&scratch, &["mall/docs", "gone"], &[], None, None),

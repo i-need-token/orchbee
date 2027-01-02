@@ -28,9 +28,10 @@ pub struct WorktreeSurveyScope {
 }
 
 impl WorktreeSurveyScope {
-    /// `own` are the folders one stands in, whose repositories come first and name the checkout
-    /// stood in; one that holds nothing but worktrees counts before the rest of them. Of the
-    /// `others`, those that no longer fit one request are left out.
+    /// `own` are the folder one stands in, which names the checkout stood in, and then those that are
+    /// one's own besides. Their repositories come first, and a folder of them that holds nothing but
+    /// worktrees of one feature counts as the one stood in. Of the `others`, those that no longer fit
+    /// one request are left out.
     ///
     /// # Errors
     /// Refuses `own` folders that do not fit one request.

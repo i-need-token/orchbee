@@ -122,16 +122,17 @@ fn candidates(scope: &WorktreeSurveyScope) -> Vec<Candidate> {
         }
         Some(Found::Nowhere) => {
             let held = checkouts::held(Path::new(folder.as_str()), MAXIMUM_SURVEYED_REPOSITORIES);
-            let together = held
-                .iter()
-                .all(|held| held.stands && held.place.is_linked());
+            let together = !held.is_empty()
+                && held
+                    .iter()
+                    .all(|held| held.stands && held.place.is_linked());
             (together, held)
         }
         None => (false, Vec::new()),
     };
     let mut own: Vec<_> = scope.own().iter().map(look).collect();
-    own.retain(|(_, held)| !held.is_empty());
-    // The worktrees made together for one feature count before the folder a terminal is in.
+    // The worktrees made together for one feature count before the folder a terminal is in. Nothing
+    // else takes its place, so one in no repository is stood in none.
     if let Some(together) = own.iter().position(|(together, _)| *together) {
         own[..=together].rotate_right(1);
     }
