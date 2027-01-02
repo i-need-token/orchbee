@@ -14,15 +14,6 @@ use orchbee_workbench_protocol::{
 };
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, style::Modifier};
 
-/// A checkout path as the forms show it: Windows with its own separator, POSIX as reported.
-fn shown(path: &str) -> String {
-    if cfg!(windows) {
-        path.replace('/', "\\")
-    } else {
-        path.to_owned()
-    }
-}
-
 /// The form of a new branch over the shown Workspace, while nobody knows yet where its Panel is.
 fn preparing() -> WorkbenchClientUi {
     let (mut ui, _, clock, _) = super::workspace_setup::ready(true);
@@ -655,7 +646,7 @@ fn removal_confirmation_shows_full_target_scope_and_retained_branch_without_auto
                         "{locale:?} {width}x{height}: {}",
                         drawn.text
                     );
-                    assert!(drawn.text.contains(&shown("C:/trees/猫")));
+                    assert!(drawn.text.contains("C:\\trees\\猫"));
                     assert!(drawn.text.contains(&branch.replace(' ', "")));
                     assert!(drawn.text.contains(&format!("{cancel}Esc")));
                     assert!(drawn.text.contains(&format!("{remove}Enter")));
@@ -869,7 +860,7 @@ fn removal_failures_name_their_cause_and_point_to_the_held_close() {
             assert!(!text.contains("Gitrefused") && !text.contains("Git拒绝移除"));
             assert!(text.contains(&close), "{locale:?}: {text}");
             assert!(
-                file.is_none_or(|file| text.contains(&shown(&file))),
+                file.is_none_or(|file| text.contains(&file.replace('/', "\\"))),
                 "{locale:?}: {text}"
             );
         }

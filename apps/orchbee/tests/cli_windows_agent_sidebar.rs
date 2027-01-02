@@ -281,9 +281,9 @@ impl Sidebar<'_> {
     }
 }
 
-/// An Agent row names its provider by the product name, as in `fake · Codex`.
+/// An Agent's row names it by the title its program gives the window.
 fn agent_rows(screen: &str) -> impl Iterator<Item = &str> {
-    screen.lines().filter(|line| line.contains(" Codex"))
+    screen.lines().filter(|line| line.contains(" fake"))
 }
 
 fn repository(fixture: &Fixture, directory: &str) {

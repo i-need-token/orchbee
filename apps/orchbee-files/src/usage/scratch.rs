@@ -19,11 +19,14 @@ impl Folder {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        // The temporary folder is not judged: programs such as an Agent's sandbox leave entries on it.
+        // The temporary folder is not judged: programs such as an Agent's sandbox leave entries on
+        // it, and on Linux it is root's.
         #[cfg(windows)]
         drop(orchbee_local_runtime::private_filesystem::create_private_root(&path, &[]).unwrap());
         #[cfg(unix)]
-        orchbee_local_runtime::PrivateCache::prepare(&path).unwrap();
+        std::os::unix::fs::DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700)
+            .create(&path)
+            .unwrap();
         Self(path)
     }
 
