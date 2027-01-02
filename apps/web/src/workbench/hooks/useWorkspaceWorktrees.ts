@@ -1,6 +1,7 @@
 import type { ActionExecution } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type MessageDescriptor, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { standsInRepository } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import type { WorkbenchWorktreeCommands } from '../components/workbench-sidebar/types/workbench-sidebar-types';
@@ -24,6 +25,7 @@ import type {
 import type { WorkbenchWorkspace } from '../../project-workspace';
 import { ROWS_WITHOUT_SEARCH } from '../utils/menu-search';
 import {
+	lineSaysGit,
 	sameWorktreeRowLine,
 	worktreeRowsShown,
 	type WorktreeRowsEvidence,
@@ -70,8 +72,16 @@ export interface WorkspaceOwnWorktrees {
 }
 
 export interface WorkspaceWorktreesView {
-	/** New Branch… and Open Existing Branch ▸ from a Workspace; none while Git is not known there. */
+	/**
+	 * New Branch… and Open Existing Branch ▸ from a Workspace; none while no repository is known in its
+	 * reach.
+	 */
 	readonly branches: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
+	/**
+	 * Whether Git is known where the Workspace itself stands, rather than only where others of its
+	 * Project do.
+	 */
+	readonly inGit: (workspaceId: string) => boolean;
 	readonly own: (workspaceId: string) => WorkspaceOwnWorktrees;
 	/**
 	 * Reads the Workspace's repositories ahead of its menu, where nothing Git said still speaks for
@@ -247,6 +257,17 @@ export function useWorkspaceWorktrees({
 			settled:
 				settled === null ? null : { git: settled.result.kind === 'discovered', line: settled.line },
 		});
+	};
+
+	const inGit = (workspaceId: string): boolean => {
+		const line = locations.get(workspaceId)?.line ?? null;
+		if (lineSaysGit(line)) return true;
+		const settled = discoveries.get(workspaceId)?.settled ?? null;
+		if (settled?.result.kind !== 'discovered' || !sameWorktreeRowLine(settled.line, line)) {
+			return false;
+		}
+		const { repositories, source } = settled.result.discovery.survey;
+		return standsInRepository(repositories, source);
 	};
 
 	/** One dim row that says what is known in place of the branches. */
@@ -446,5 +467,5 @@ export function useWorkspaceWorktrees({
 		};
 	};
 
-	return { branches, own, prefetch, refresh };
+	return { branches, inGit, own, prefetch, refresh };
 }

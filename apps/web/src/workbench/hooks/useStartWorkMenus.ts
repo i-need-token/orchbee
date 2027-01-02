@@ -24,12 +24,17 @@ interface UseStartWorkMenusOptions {
 }
 
 export interface StartWorkMenus {
+	/** Whether Git is known where a Workspace stands, without which it has no changes and no graph. */
+	readonly inGit: (workspaceId: string) => boolean;
 	/** What the `+` offers, and the list's own menu first: work from where the person is. */
 	readonly list: () => readonly WorkbenchActionMenuEntry[];
 	readonly own: (workspaceId: string) => WorkspaceOwnWorktrees;
 	/** What a Project's `+` offers, and its menu first. */
 	readonly project: (project: WorkbenchProject) => readonly WorkbenchActionMenuEntry[];
-	/** The rows of a Workspace's menu that start work from it. */
+	/**
+	 * The rows of a Workspace's menu that start work from it. Those about branches show only where it
+	 * stands in Git itself; the `+` and its Project's menu also reach where the others of it stand.
+	 */
 	readonly workspace: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
 	/**
 	 * Reads Git for the rows ahead of their menu, for a Workspace, a Project or, for null, the list,
@@ -82,6 +87,7 @@ export function useStartWorkMenus({
 			: projectWorkSource(projectWorkspaceState, of.projectId);
 	};
 	return {
+		inGit: worktrees.inGit,
 		list: () => {
 			const { workspaceId } = keySource;
 			return workspaceId === null
@@ -131,7 +137,7 @@ export function useStartWorkMenus({
 		workspace: (workspaceId) => {
 			const { addRepository } = worktrees.own(workspaceId);
 			return [
-				...worktrees.branches(workspaceId),
+				...(worktrees.inGit(workspaceId) ? worktrees.branches(workspaceId) : []),
 				sameFolder(workspaceId),
 				...(addRepository === null ? [] : [addRepository]),
 			];

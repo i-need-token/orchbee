@@ -1,8 +1,8 @@
 // What the repositories in reach offer is worked out here for the native Clients and mirrored in
 // TypeScript for the GUI; both read this corpus, so the same branch opens alike everywhere.
 use orchbee_workbench_protocol::{
-    SurveyedRepository, WorkbenchDirectoryPath, branch_choices, workspace_worktrees,
-    worktrees_share_folder,
+    SurveyedRepository, WorkbenchDirectoryPath, branch_choices, stands_in_repository,
+    workspace_worktrees, worktrees_share_folder,
 };
 use serde_json::{Value, json};
 
@@ -30,5 +30,9 @@ fn repositories_in_reach_offer_the_shared_choices() {
     for case in corpus["sharedFolders"].as_array().unwrap() {
         let shared = json!(worktrees_share_folder(&survey(case), &path(case, "source")));
         assert_eq!(shared, case["shared"], "{}", case["name"]);
+    }
+    for case in corpus["stoodIn"].as_array().unwrap() {
+        let stands = json!(stands_in_repository(&survey(case), &path(case, "source")));
+        assert_eq!(stands, case["stands"], "{}", case["name"]);
     }
 }

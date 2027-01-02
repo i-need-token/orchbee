@@ -2,7 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { branchChoices, workspaceWorktrees, worktreesShareFolder } from '../worktree-choices';
+import {
+	branchChoices,
+	standsInRepository,
+	workspaceWorktrees,
+	worktreesShareFolder,
+} from '../worktree-choices';
 
 const survey = z.array(
 	z.looseObject({
@@ -32,6 +37,7 @@ const corpusSchema = z.strictObject({
 	branchChoices: z.array(z.strictObject({ ...fields, choices: z.array(z.unknown()) })),
 	contractVersion: z.literal(1),
 	sharedFolders: z.array(z.strictObject({ ...fields, shared: z.boolean(), source: z.string() })),
+	stoodIn: z.array(z.strictObject({ ...fields, source: z.string(), stands: z.boolean() })),
 	surveys: z.record(z.string(), survey),
 	workspaceWorktrees: z.array(
 		z.strictObject({ ...fields, directory: z.string(), worktrees: z.unknown() }),
@@ -61,5 +67,9 @@ it('offers what the native Clients offer for the same repositories', async () =>
 	for (const { name, shared, source, survey: of } of corpus.sharedFolders) {
 		const found = worktreesShareFolder(repositories(of), source);
 		expect({ name, shared: found }).toEqual({ name, shared });
+	}
+	for (const { name, source, stands, survey: of } of corpus.stoodIn) {
+		const found = standsInRepository(repositories(of), source);
+		expect({ name, stands: found }).toEqual({ name, stands });
 	}
 });

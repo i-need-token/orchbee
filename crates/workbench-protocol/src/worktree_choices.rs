@@ -292,19 +292,45 @@ pub fn workspace_worktrees(
 }
 
 /// Whether the worktrees of a new branch share a folder, each named after its repository: where
-/// more than one repository is in reach, or one stands below the only one.
+/// more than one repository is in reach, or `source` is the folder that holds the only one, as it
+/// would hold others beside it.
 #[must_use]
 pub fn worktrees_share_folder(
     repositories: &[SurveyedRepository],
     source: &WorkbenchDirectoryPath,
 ) -> bool {
-    match repositories {
-        [only] => !only
+    let [only] = repositories else {
+        return !repositories.is_empty();
+    };
+    let holds_it = only.checkouts.iter().any(|checkout| {
+        let place = if checkout.linked {
+            own_place(only, checkout)
+        } else {
+            holder(&checkout.path)
+        };
+        same_folder(place.as_ref(), Some(source))
+    });
+    holds_it
+        && !only
             .checkouts
             .iter()
-            .any(|checkout| directory_spelling_within(source.as_str(), checkout.path.as_str())),
-        several => !several.is_empty(),
-    }
+            .any(|checkout| is_in(source, checkout))
+}
+
+/// Whether `source` is in a checkout of one of the repositories or right above one, so that Git is
+/// there for whoever stands in it, rather than in reach through others of the Project only.
+#[must_use]
+pub fn stands_in_repository(
+    repositories: &[SurveyedRepository],
+    source: &WorkbenchDirectoryPath,
+) -> bool {
+    repositories.iter().flat_map(present).any(|checkout| {
+        is_in(source, checkout) || same_folder(holder(&checkout.path).as_ref(), Some(source))
+    })
+}
+
+fn is_in(source: &WorkbenchDirectoryPath, checkout: &SurveyedCheckout) -> bool {
+    directory_spelling_within(source.as_str(), checkout.path.as_str())
 }
 
 fn present(repository: &SurveyedRepository) -> impl Iterator<Item = &SurveyedCheckout> {

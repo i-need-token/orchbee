@@ -114,6 +114,7 @@ New Workspace ▸ and Worktrees ▸ stood side by side before. They made a perso
 - `Ctrl+Shift+N` stays immediate and equals Another Workspace in the Same Folder, whose row shows the key where both start from the same Workspace.
 - Without any Workspace the rows are Open Folder…, New Project… and New Workspace in Your Home Folder, and the empty window shows them too, since nothing else there says what to do.
 - The two rows about branches show only where Git is known before the menu paints, so that a Workspace outside Git never shows them, not even while its first read runs, and no row moves under the pointer. The pointer or keyboard focus coming to what opens the menu reads Git ahead; an opened menu shows the last answer that still speaks for the source until the new one is there.
+- A Workspace's own menu goes by the folder its row shows. One that stands outside Git, as after its terminal went to another folder, has neither these two rows nor View Changes and Open Git Graph, also where others of its Project stand in repositories: they would speak of files that are not its own. The `+` and the Project's menu reach those repositories all the same, because what they make belongs to the Project. A folder that holds repositories right below it counts as in Git, as Source Control shows them there.
 
 ### A folder
 

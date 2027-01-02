@@ -175,10 +175,12 @@ function renderWorktrees(initial: ReadonlyMap<string, WorkbenchSidebarWorkspaceL
 		await answer(result);
 		return { after: shown(), during };
 	};
+	const inGit = () => rendered.result.current.inGit(WORKSPACE);
 	const removal = () => rendered.result.current.own(WORKSPACE).removal;
 	const listed = () => branchGroups(rendered.result.current.branches(WORKSPACE));
 	return {
 		answer,
+		inGit,
 		listed,
 		read,
 		refused,
@@ -214,6 +216,26 @@ describe('useWorkspaceWorktrees', () => {
 		worktrees.rerender({ locations: location({ kind: 'folder', text: 'C:\\repo' }) });
 		expect(worktrees.shown()).toBe(false);
 		await expect(worktrees.read(GIT)).resolves.toEqual({ after: true, during: false });
+	});
+
+	it('tells a folder outside Git from the repositories that others of the Project stand in', async () => {
+		const worktrees = renderWorktrees(location({ kind: 'folder', text: 'C:\\notes' }));
+		await worktrees.read(discovered({ ...survey(), source: 'C:\\notes' }));
+		// The Project's `+` still offers their branches.
+		expect({ inGit: worktrees.inGit(), shown: worktrees.shown() }).toEqual({
+			inGit: false,
+			shown: true,
+		});
+
+		// The folder that holds the repositories shows no branch of its own.
+		worktrees.rerender({ locations: location({ kind: 'folder', text: 'C:\\' }) });
+		await worktrees.read(discovered({ ...survey(['feature', true]), source: 'C:\\worktrees' }));
+		expect(worktrees.inGit()).toBe(true);
+		await worktrees.read(NOT_REPOSITORY);
+		expect(worktrees.inGit()).toBe(false);
+
+		worktrees.rerender({ locations: location({ kind: 'branch', text: 'main' }) });
+		expect(worktrees.inGit()).toBe(true);
 	});
 
 	it('lists what is left on disk apart from what a Workspace has, and says where there is nothing', async () => {

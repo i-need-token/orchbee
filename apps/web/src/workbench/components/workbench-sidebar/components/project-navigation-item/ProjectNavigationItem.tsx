@@ -98,7 +98,7 @@ interface ProjectNavigationItemProps {
 	readonly rowEnd: WorkbenchSidebarRowEnd;
 	/** Change machine in each Workspace's menu, where remote nodes run. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
-	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
+	/** What shows a Workspace's files and history in its menu, where the window offers it. */
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	/** The rows that start work, for the Project's `+` and menu and for each Workspace's menu. */
 	readonly startWork: StartWorkMenus;

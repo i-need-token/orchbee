@@ -550,10 +550,60 @@
 			"shared": true
 		},
 		{
+			"name": "elsewhere than the only repository, which another of the Project stands in",
+			"survey": "shop",
+			"source": "/home/ada/notes",
+			"shared": false
+		},
+		{
+			"name": "a folder that collects the worktrees of the only repository",
+			"survey": "shop",
+			"source": "/home/ada/shop-worktrees",
+			"shared": false
+		},
+		{
 			"name": "no repository",
 			"survey": "none",
 			"source": "/home/ada",
 			"shared": false
+		}
+	],
+	"stoodIn": [
+		{
+			"name": "a folder of a checkout",
+			"survey": "shop",
+			"source": "/home/ada/shop-worktrees/login/src",
+			"stands": true
+		},
+		{
+			"name": "the folder that holds the repositories",
+			"survey": "mall",
+			"source": "c:/code/mall",
+			"stands": true
+		},
+		{
+			"name": "a folder that collects the worktrees of a repository",
+			"survey": "shop",
+			"source": "/home/ada/shop-worktrees",
+			"stands": true
+		},
+		{
+			"name": "a folder beside the repository, which another of the Project stands in",
+			"survey": "shop",
+			"source": "/home/ada/notes",
+			"stands": false
+		},
+		{
+			"name": "two folders above the repository",
+			"survey": "shop",
+			"source": "/home",
+			"stands": false
+		},
+		{
+			"name": "a worktree whose folder is gone",
+			"survey": "shop",
+			"source": "/home/ada/shop-worktrees/gone",
+			"stands": false
 		}
 	]
 }

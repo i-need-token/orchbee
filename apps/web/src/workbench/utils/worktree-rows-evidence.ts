@@ -23,6 +23,11 @@ export function sameWorktreeRowLine(
 		: left.kind === right.kind && left.text === right.text && left.branch === right.branch;
 }
 
+/** Whether a row's second line says that Git answers where the Workspace stands. */
+export function lineSaysGit(line: WorktreeRowLine | null): boolean {
+	return line !== null && line.kind !== 'folder';
+}
+
 /**
  * Worktree rows show only where Git is known, decided before the menu paints, so a Workspace outside
  * Git never shows them, not even while its first read runs. The last settled discovery decides while
@@ -31,5 +36,5 @@ export function sameWorktreeRowLine(
  */
 export function worktreeRowsShown({ line, settled }: WorktreeRowsEvidence): boolean {
 	if (settled !== null && sameWorktreeRowLine(settled.line, line)) return settled.git;
-	return line !== null && line.kind !== 'folder';
+	return lineSaysGit(line);
 }

@@ -40,8 +40,8 @@ interface PendingReveal {
  * additions: each makes the Workspace current without giving its terminal the keys, then shows the
  * File Bar's Explorer or Source Control with them as Show Explorer and Show Source Control do, over
  * the files the File Bar shows there, or the graph of the Workspace's own repository, the one that
- * holds its directory, whichever terminal the File Bar follows. Absent where the File Bar cannot
- * show, so a release offers none.
+ * holds its directory, whichever terminal the File Bar follows. A Workspace outside Git has neither
+ * changes nor a graph. Absent where the File Bar cannot show, so a release offers none.
  */
 export function useWorkbenchWorkspaceFileBarMenu({
 	actionRuntime,
@@ -103,7 +103,7 @@ export function useWorkbenchWorkspaceFileBarMenu({
 	const openGraphLabel = intl.formatMessage(gitGraphMessages.open);
 	return React.useMemo(
 		() => ({
-			entries: (workspaceId) => [
+			entries: (workspaceId, inGit) => [
 				{
 					icon: 'files',
 					id: 'reveal-in-file-bar',
@@ -111,14 +111,18 @@ export function useWorkbenchWorkspaceFileBarMenu({
 					label: revealLabel,
 					onSelect: () => reveal(workspaceId, 'explorer'),
 				},
-				{
-					icon: 'source-control',
-					id: 'view-changes',
-					kind: 'command',
-					label: viewChangesLabel,
-					onSelect: () => reveal(workspaceId, 'source-control'),
-				},
-				...(graphs
+				...(inGit
+					? ([
+							{
+								icon: 'source-control',
+								id: 'view-changes',
+								kind: 'command',
+								label: viewChangesLabel,
+								onSelect: () => reveal(workspaceId, 'source-control'),
+							},
+						] as const)
+					: []),
+				...(inGit && graphs
 					? ([
 							{
 								icon: 'git-graph',

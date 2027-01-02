@@ -123,7 +123,7 @@ interface WorkspaceNavigationRowProps {
 	readonly rowEnd: WorkbenchSidebarRowEnd;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
-	/** Reveal in File Bar and View Changes, where the window offers them. */
+	/** Reveal in File Bar, View Changes and Open Git Graph, where the window offers them. */
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	readonly deleteWorkspace: (workspaceId: string) => void;
 	/** Held by a drag: it stands where it would land, its disclosure and Agent rows tucked away. */
@@ -281,7 +281,7 @@ export function WorkspaceNavigationRow(
 		// The File Bar's items lead in a group of their own, as VS Code's navigation group leads.
 		...(fileBarMenu === undefined
 			? []
-			: [...fileBarMenu.entries(workspace.id), FILE_BAR_SEPARATOR]),
+			: [...fileBarMenu.entries(workspace.id, startWork.inGit(workspace.id)), FILE_BAR_SEPARATOR]),
 		...(agentMenu === undefined ? [] : [agentMenu.submenu(workspace.id)]),
 		...startWork.workspace(workspace.id),
 		{ id: 'start-work-separator', kind: 'separator' },

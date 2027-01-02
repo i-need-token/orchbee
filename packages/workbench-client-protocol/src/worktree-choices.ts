@@ -258,7 +258,8 @@ export function workspaceWorktrees(
 
 /**
  * Whether the worktrees of a new branch share a folder, each named after its repository: where more
- * than one repository is in reach, or one stands below the only one.
+ * than one repository is in reach, or `source` is the folder that holds the only one, as it would
+ * hold others beside it.
  */
 export function worktreesShareFolder(
 	repositories: readonly WorktreeChoicesRepository[],
@@ -266,7 +267,27 @@ export function worktreesShareFolder(
 ): boolean {
 	const [only, ...others] = repositories;
 	if (only === undefined) return false;
-	return others.length > 0 || !only.checkouts.some(({ path }) => isWithin(source, path));
+	if (others.length > 0) return true;
+	const places = only.checkouts.map((checkout) =>
+		checkout.linked ? ownPlace(only, checkout) : holder(checkout.path),
+	);
+	return (
+		places.some((place) => sameFolder(place, source)) &&
+		!only.checkouts.some(({ path }) => isWithin(source, path))
+	);
+}
+
+/**
+ * Whether `source` is in a checkout of one of the repositories or right above one, so that Git is
+ * there for whoever stands in it, rather than in reach through others of the Project only.
+ */
+export function standsInRepository(
+	repositories: readonly WorktreeChoicesRepository[],
+	source: string,
+): boolean {
+	return repositories
+		.flatMap(present)
+		.some(({ path }) => isWithin(source, path) || sameFolder(holder(path), source));
 }
 
 function present(repository: WorktreeChoicesRepository): readonly Checkout[] {

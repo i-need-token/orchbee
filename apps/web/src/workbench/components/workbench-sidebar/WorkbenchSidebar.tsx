@@ -68,7 +68,7 @@ interface WorkbenchSidebarProps {
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly createWorkspaceProject: (workspaceId: string, name: string) => void;
 	readonly deleteWorkspace: (workspaceId: string) => void;
-	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
+	/** What shows a Workspace's files and history in its menu, where the window offers it. */
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	/**
 	 * A development or test build's marker, which the footer exists for: its word, the checkout name

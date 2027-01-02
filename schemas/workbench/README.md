@@ -735,7 +735,8 @@ can disagree with the disk.
 The [sets corpus](v1/workbench-worktree-sets-conformance-v1.json) covers these shapes in Rust and
 TypeScript. What a person can do with the answer is worked out in the Clients, by one rule in each
 language that the [choices corpus](v1/worktree-choices-conformance-v1.json) pins: which branches exist
-and what opening each does, which worktrees are one Workspace's, and when new worktrees share a folder.
+and what opening each does, which worktrees are one Workspace's, when new worktrees share a folder, and
+whether the place one stands in is in Git itself, rather than only others of its Project.
 
 ## Project organization and Close wire contract
 

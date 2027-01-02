@@ -298,8 +298,8 @@ pub use directory::{
 };
 mod worktree_choices;
 pub use worktree_choices::{
-    BranchChoice, BranchOpening, WorkspaceWorktrees, branch_choices, workspace_worktrees,
-    worktrees_share_folder,
+    BranchChoice, BranchOpening, WorkspaceWorktrees, branch_choices, stands_in_repository,
+    workspace_worktrees, worktrees_share_folder,
 };
 mod worktree_path;
 pub use worktree_path::{

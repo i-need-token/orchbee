@@ -128,11 +128,8 @@ export interface WorkspaceMachineMenu {
 	) => WorkbenchActionMenuEntry | undefined;
 }
 
-/** What a Workspace's menu starts with: the views and pages that show something of the Workspace. */
+/** What a Workspace's menu starts with: what shows the Workspace's files and their history. */
 export interface WorkspaceFileBarMenu {
-	/**
-	 * Reveal in File Bar, View Changes and Open Git Graph where the window offers the File Bar, and the
-	 * Workspace's page of ports and processes and its usage page where the Session has them.
-	 */
-	readonly entries: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
+	/** Reveal in File Bar, and where the Workspace stands in Git, View Changes and Open Git Graph. */
+	readonly entries: (workspaceId: string, inGit: boolean) => readonly WorkbenchActionMenuEntry[];
 }
