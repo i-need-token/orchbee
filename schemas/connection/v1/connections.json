@@ -8,7 +8,7 @@
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-conversation", "addedIn": "0.1.0-beta.35" },
-				{ "name": "agent-conversation-machines", "addedIn": "next" },
+				{ "name": "agent-conversation-machines", "addedIn": "0.1.0-beta.39" },
 				{ "name": "agent-conversation-record", "addedIn": "0.1.0-beta.37" },
 				{ "name": "agent-conversation-title", "addedIn": "0.1.0-beta.37" },
 				{ "name": "agent-drafts", "addedIn": "0.1.0-beta.35" },
@@ -21,7 +21,7 @@
 				{ "name": "agent-new-conversation", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-orchestration", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-provider-doubao", "addedIn": "0.1.0-beta.31" },
-				{ "name": "agent-quota-resume", "addedIn": "next" },
+				{ "name": "agent-quota-resume", "addedIn": "0.1.0-beta.39" },
 				{ "name": "agent-screen-rows", "addedIn": "0.1.0-beta.38" },
 				{ "name": "agent-start-choices", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-start-message", "addedIn": "0.1.0-beta.35" },
@@ -34,12 +34,12 @@
 				{ "name": "configured-command-source-exited", "addedIn": "0.1.0-beta.15" },
 				{ "name": "current-directory-home", "addedIn": "0.1.0-beta.28" },
 				{ "name": "ended-before-restart", "addedIn": "0.1.0-beta.28" },
-				{ "name": "file-content-split", "addedIn": "next" },
+				{ "name": "file-content-split", "addedIn": "0.1.0-beta.39" },
 				{ "name": "files", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-edit", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-graph", "addedIn": "0.1.0-beta.35" },
 				{ "name": "files-history", "addedIn": "0.1.0-beta.27" },
-				{ "name": "files-line-counts", "addedIn": "next" },
+				{ "name": "files-line-counts", "addedIn": "0.1.0-beta.39" },
 				{ "name": "files-search", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-terminal", "addedIn": "0.1.0-beta.31" },
 				{ "name": "launch-failure-cause", "addedIn": "0.1.0-beta.28" },
@@ -65,16 +65,16 @@
 				{ "name": "update-check", "addedIn": "0.1.0-beta.15" },
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
 				{ "name": "workbench-areas", "addedIn": "0.1.0-beta.34" },
-				{ "name": "workbench-local-pages", "addedIn": "next" },
+				{ "name": "workbench-local-pages", "addedIn": "0.1.0-beta.39" },
 				{ "name": "workbench-processes", "addedIn": "0.1.0-beta.35" },
-				{ "name": "workbench-usage", "addedIn": "next" },
+				{ "name": "workbench-usage", "addedIn": "0.1.0-beta.39" },
 				{ "name": "workbench-web-pages", "addedIn": "0.1.0-beta.34" },
 				{ "name": "workspace-git-changes", "addedIn": "0.1.0-beta.30" },
 				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" },
 				{ "name": "worktree-branch-removal", "addedIn": "0.1.0-beta.33" },
 				{ "name": "worktree-progress", "addedIn": "0.1.0-beta.35" },
-				{ "name": "worktree-repositories", "addedIn": "next" },
-				{ "name": "worktree-sets", "addedIn": "next" },
+				{ "name": "worktree-repositories", "addedIn": "0.1.0-beta.39" },
+				{ "name": "worktree-sets", "addedIn": "0.1.0-beta.39" },
 				{ "name": "worktrees-path", "addedIn": "0.1.0-beta.32" }
 			],
 			"fingerprintInputs": [
@@ -164,7 +164,7 @@
 				{ "name": "recovery", "addedIn": "0.1.0-beta.23" },
 				{ "name": "region-gated-input", "addedIn": "0.1.0-beta.35" },
 				{ "name": "region-gated-send", "addedIn": "0.1.0-beta.37" },
-				{ "name": "resume-evidence", "addedIn": "next" },
+				{ "name": "resume-evidence", "addedIn": "0.1.0-beta.39" },
 				{ "name": "screen-gated-input", "addedIn": "0.1.0-beta.22" },
 				{ "name": "screen-gated-prompt", "addedIn": "0.1.0-beta.23" },
 				{ "name": "screen-gated-send", "addedIn": "0.1.0-beta.23" },
@@ -273,7 +273,8 @@
 			"sha256": "2814a6385845bb900c3a57e0bd9bacb3b5b40243d48a21780d8a10110b66926d"
 		},
 		{
-			"path": "schemas/files/v1/files-line-counts-conformance-v1.json"
+			"path": "schemas/files/v1/files-line-counts-conformance-v1.json",
+			"sha256": "5c729f2b555611c408ebf61bf44a6af13b74551abff3c1b74abb4ad5b8685e37"
 		},
 		{
 			"path": "schemas/files/v1/files-search-conformance-v1.json",
@@ -456,7 +457,8 @@
 			"sha256": "ee2b5fe3141617fcdcd89e9f9108f563a67f49ccfe3a5bdf4a366ca912b1c197"
 		},
 		{
-			"path": "schemas/terminal/v1/fixtures/resume-evidence-conformance.json"
+			"path": "schemas/terminal/v1/fixtures/resume-evidence-conformance.json",
+			"sha256": "9953e8c1a8e3ca79f83dbcdf7c207788e8d9c059a69b1fb4796c310ae4895ad1"
 		},
 		{
 			"path": "schemas/terminal/v1/fixtures/selection-export-chunk.bin",
@@ -583,7 +585,8 @@
 			"sha256": "8954393d430427f97bd8a4299a135d89c5fdba8cd4db288daad5b2e8163b48a1"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-file-split-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-file-split-conformance-v1.json",
+			"sha256": "8612e864fb170c0e2848cb781934e38b1973a9f4182312380499f039bd61e2d4"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-machine-conformance-v1.json",
@@ -718,7 +721,8 @@
 			"sha256": "51bef2961b9deb547427b553b2c5ec39deb38b962b53be5f50d8260580556ef6"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-quota-resume-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-quota-resume-conformance-v1.json",
+			"sha256": "56bc8fd58dc7b1f94191da5fdd2b00963684b1d9aeef96da9171add7d2370106"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-screen-rows-conformance-v1.json",
@@ -765,7 +769,8 @@
 			"sha256": "7b8c26bd83e163a810156682701de840e3c7b1b31fe9b17abedfe50de7a2e2eb"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-settings-worktree-repositories-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-settings-worktree-repositories-conformance-v1.json",
+			"sha256": "88a4f4b3d4f591b1b123672f9af1f40e286c8e55130eac38bf657aab2b723370"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-tab-duplicate-conformance-v1.json",
@@ -852,7 +857,8 @@
 			"sha256": "e5928f73930aca105349ec4542d1828431d2ffc4c801b2e0b0aaedc47b2cfbe9"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-worktree-sets-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-worktree-sets-conformance-v1.json",
+			"sha256": "ae9e123b72291b49abb95d9011eadf4cc0dab4b9ea4c386f288be0d66858db56"
 		}
 	]
 }
