@@ -567,7 +567,11 @@
 					},
 					"required": ["kind", "workspaceId", "force", "trustRepository"],
 					"not": {
-						"required": ["deleteBranch", "members"]
+						"required": ["deleteBranch", "members"],
+						"properties": {
+							"deleteBranch": {},
+							"members": {}
+						}
 					},
 					"additionalProperties": false
 				},
@@ -601,7 +605,11 @@
 					},
 					"required": ["kind", "path", "force", "trustRepository"],
 					"not": {
-						"required": ["deleteBranch", "members"]
+						"required": ["deleteBranch", "members"],
+						"properties": {
+							"deleteBranch": {},
+							"members": {}
+						}
 					},
 					"additionalProperties": false
 				}
@@ -1239,7 +1247,11 @@
 					},
 					"required": ["kind", "path", "workspaceId"],
 					"not": {
-						"required": ["branch", "members"]
+						"required": ["branch", "members"],
+						"properties": {
+							"branch": {},
+							"members": {}
+						}
 					},
 					"dependentRequired": {
 						"folderKept": ["members"]
@@ -1273,7 +1285,11 @@
 					},
 					"required": ["kind", "path"],
 					"not": {
-						"required": ["branch", "members"]
+						"required": ["branch", "members"],
+						"properties": {
+							"branch": {},
+							"members": {}
+						}
 					},
 					"dependentRequired": {
 						"folderKept": ["members"]
