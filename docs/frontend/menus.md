@@ -72,6 +72,9 @@ not implement parallel mutations for those invocation paths.
   too narrow to leave the labels room to tell rows apart shows them alone.
 - The Git Graph's menus, whose rows may end in why they cannot run, are as wide as their rows need
   and never narrower than `--ob-ref-size-menu`.
+- A menu that offers one kind of thing among others, and more of it than fits at a glance, lists the
+  few most used ones itself and ends them with one row whose submenu holds the rest. A pick moves no
+  row of it.
 - A menu that lists a whole catalog heads it with `MenuSearch` from `@orchbee/ui`, which holds the
   keyboard wherever the pointer rests in the menu and scrolls the rows, and nothing else of the menu,
   at `--ob-ref-size-menu-list`. What else such a menu offers stands below the rows and stays in sight.

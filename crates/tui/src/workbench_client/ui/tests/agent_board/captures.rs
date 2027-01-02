@@ -409,14 +409,19 @@ impl TerminalRoute {
         install_origin(&mut ui);
         ui.board.install_start_catalog_t(found);
         ui.board.accept_start_without_task_t();
+        let route = Self::to(&mut ui);
+        (ui, route)
+    }
+
+    /// A terminal of 120 by 36 cells in front of `ui`.
+    fn to(ui: &mut WorkbenchClientUi) -> Self {
         ui.observe_geometry(Geometry::new(120, 36, 8, 16).unwrap());
-        let route = Self {
+        Self {
             dispatcher: crate::terminal_input::InputDispatcher::default(),
             view: crate::client_view::ClientView::new(120),
             forwarded: Vec::new(),
             theme: crate::tui_theme::Theme::terminal_native(),
-        };
-        (ui, route)
+        }
     }
 
     fn send(&mut self, ui: &mut WorkbenchClientUi, bytes: &[u8]) {

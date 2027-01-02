@@ -72,8 +72,8 @@
 		"text": "Dans la barre latérale, la ligne d’un agent est désormais tout entière consacrée au titre. Laissez le pointeur dessus pour voir une carte avec le titre complet, l’état et le produit. Les icônes d’œil de cette carte ajoutent à chaque ligne la durée, ou un nom court comme `claude` ou `agy`."
 	},
 	"new-tab-agents": {
-		"title": "Les agents directement dans le menu Nouvel onglet",
-		"text": "Jusqu’à cinq agents installés, le menu les affiche tous directement : vous en lancez un sans ouvrir de sous-menu."
+		"title": "Vos agents les plus utilisés, directement dans les menus",
+		"text": "Chaque menu qui lance un agent affiche directement vos cinq agents les plus utilisés. **Autres agents** contient le reste, avec un champ de recherche quand la liste est longue."
 	},
 	"codex-resume-line": {
 		"title": "Voyez quand un Codex arrêté reprend",

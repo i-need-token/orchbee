@@ -230,7 +230,6 @@ export function WorkbenchTabList({
 				</ContextMenuTrigger>
 				<ContextMenuContent aria-label={tabStripMessages.newTabMenu}>
 					<TabStripNewTabMenu
-						messages={tabStripMessages}
 						sections={newTabSections}
 						onChoose={(newTabChoice) => {
 							newTabChoice.select();

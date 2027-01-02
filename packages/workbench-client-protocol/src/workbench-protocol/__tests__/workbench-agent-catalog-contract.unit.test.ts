@@ -49,6 +49,12 @@ const rowsCorpusSchema = z.strictObject({
 							}),
 						]),
 					),
+					menu: z
+						.strictObject({
+							listed: z.array(WorkbenchAgentStartProviderSchema),
+							more: z.array(WorkbenchAgentStartProviderSchema),
+						})
+						.optional(),
 				}),
 			}),
 		)
@@ -166,6 +172,19 @@ describe('Agent catalog', () => {
 					found.push('fold');
 				}
 			});
+			// A menu splits the Agents it can start: those under Recent and Installed.
+			const { menu } = test.expected;
+			const startable = test.expected.rows.flatMap((row) =>
+				row.kind === 'provider' && (row.group === 'recent' || row.group === 'installed')
+					? [row.providerId]
+					: [],
+			);
+			if (
+				menu !== undefined &&
+				[...menu.listed, ...menu.more].sort().join() !== startable.sort().join()
+			) {
+				found.push('menu');
+			}
 			// The Not found heading names the details listed under it.
 			const details = test.expected.rows.flatMap((row) =>
 				row.kind === 'provider' && row.group === 'not-found' ? [row.detail] : [],

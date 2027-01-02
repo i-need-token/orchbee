@@ -12,6 +12,7 @@ export const enUSAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': 'Not found or not checked',
 	'agentStart.group.recent': 'Recent',
 	'agentStart.list': 'Agents',
+	'agentStart.more': 'More Agents',
 	'agentStart.opensIn': 'Opens in',
 	'agentStart.place.newTab': 'New Tab',
 	'agentStart.place.newWorktree': 'New Worktree…',
@@ -25,7 +26,6 @@ export const enUSAgentStartMessages = {
 	'agentStart.status.noInstalled': 'No installed Agents found.',
 	'agentStart.status.unsupported': 'Starting an Agent is not supported on this platform.',
 	'agentStart.title': 'Start Agent',
-	'agentStart.titleInWorkspace': 'Start Agent in {name}',
 	'agentStart.unavailable.otherMachine': 'Agents can’t start on another machine yet',
 } as const;
 

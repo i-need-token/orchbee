@@ -49,7 +49,14 @@ export const agentStartMessages = defineMessages({
 		'Heading of the opened fold or matching rows when it lists both Agents not found and Agents that could not be checked.',
 	),
 	groupRecent: message('agentStart.group.recent', 'Heading of the Agents started most recently.'),
-	list: message('agentStart.list', 'Accessible name of the list of Agents to start.'),
+	list: message(
+		'agentStart.list',
+		'Accessible name of the list of Agents to start, in the dialog and in the menus that start one.',
+	),
+	more: message(
+		'agentStart.more',
+		'Row below the most used Agents of a menu that starts one; its submenu lists the other installed Agents.',
+	),
 	opensIn: message(
 		'agentStart.opensIn',
 		'Label of the control that chooses where the started Agent opens.',
@@ -96,10 +103,6 @@ export const agentStartMessages = defineMessages({
 		'Status line when the Session’s machine cannot start Agents at all.',
 	),
 	title: message('agentStart.title', 'Title of the Start Agent dialog and name of its action.'),
-	titleInWorkspace: message(
-		'agentStart.titleInWorkspace',
-		'Accessible name of a Workspace row’s Agent list, whose Agents start in a new Tab there. {name} is the Workspace name.',
-	),
 	unavailableOtherMachine: message(
 		'agentStart.unavailable.otherMachine',
 		'Why Start Agent is unavailable where its new terminal opens on another machine than this computer and the Session is too old to tell what that machine has installed.',

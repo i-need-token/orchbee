@@ -1,4 +1,5 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { withLaterNewTabChoices } from '@orchbee/tab-strip';
 import {
 	DropdownMenu,
 	DropdownMenuTrigger,
@@ -10,7 +11,7 @@ import {
 import { useState, type MouseEvent, type ReactNode } from 'react';
 
 import type { WorkbenchChildTerminalCreation } from '../../types/workbench-child-terminal-creation';
-import { withLaterChoices } from '../../utils/new-tab-menu';
+import { newTabMenuEntries } from '../../utils/newTabMenuEntries';
 import { WorkbenchActionDropdownMenuContent } from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import styles from './WorkbenchChildTerminalButton.module.css';
 
@@ -20,8 +21,8 @@ interface WorkbenchChildTerminalButtonProps {
 
 /**
  * A Panel bottom bar's New child terminal, drawn as the Tab strip's + ⌄, two tiles side by side: +
- * starts one with the default launch profile, and ⌄, or a right-click on either, opens every launch
- * profile and Agent under a search field. With the default profile the only choice, + stands alone.
+ * starts one with the default launch profile, and ⌄, or a right-click on either, lists the launch
+ * profiles and Agents of the New Tab menu. With the default profile the only choice, + stands alone.
  * Its tooltips and menu open above it, away from the Panel's edge.
  */
 export function WorkbenchChildTerminalButton({
@@ -29,18 +30,18 @@ export function WorkbenchChildTerminalButton({
 }: WorkbenchChildTerminalButtonProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [opened, setOpened] = useState(creation.catalog);
+	const [opened, setOpened] = useState(creation.sections);
 	const name = intl.formatMessage(workbenchMessages.panelNewChildTerminal);
 	const menuName = intl.formatMessage(workbenchMessages.panelNewChildTerminalMenu);
 	// The open menu keeps the rows it opened with.
-	const catalog =
+	const sections =
 		menuOpen && opened !== undefined
-			? withLaterChoices(opened, creation.catalog ?? opened)
-			: creation.catalog;
+			? withLaterNewTabChoices(opened, creation.sections ?? [])
+			: creation.sections;
 	const onOpenChange = (open: boolean) => {
 		if (open) {
 			creation.lookForAgents('list');
-			setOpened(creation.catalog);
+			setOpened(creation.sections);
 		}
 		setMenuOpen(open);
 	};
@@ -48,7 +49,7 @@ export function WorkbenchChildTerminalButton({
 		// The bottom bar offers no menu of its own here.
 		event.preventDefault();
 		event.stopPropagation();
-		if (catalog !== undefined) onOpenChange(true);
+		if (sections !== undefined) onOpenChange(true);
 		// With no Agent found yet there may be no menu, and one installed since would make it one.
 		else creation.lookForAgents('list');
 	};
@@ -70,7 +71,7 @@ export function WorkbenchChildTerminalButton({
 				</TooltipTrigger>
 				<TooltipContent side='top'>{name}</TooltipContent>
 			</Tooltip>
-			{catalog === undefined ? null : (
+			{sections === undefined ? null : (
 				<DropdownMenu open={menuOpen} onOpenChange={onOpenChange}>
 					<Tooltip>
 						<DropdownMenuTrigger
@@ -93,7 +94,7 @@ export function WorkbenchChildTerminalButton({
 					</Tooltip>
 					<WorkbenchActionDropdownMenuContent
 						align='start'
-						entries={[{ ...catalog, id: 'new-child-terminal', kind: 'catalog' }]}
+						entries={newTabMenuEntries(sections)}
 						side='top'
 					/>
 				</DropdownMenu>

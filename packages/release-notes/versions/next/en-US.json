@@ -72,8 +72,8 @@
 		"text": "An Agent's row in the sidebar now gives its whole line to the title. Rest the pointer on it for a card with the full title, the state and the product. The eyes on that card have every row show the time, or a short name such as `claude` or `agy`."
 	},
 	"new-tab-agents": {
-		"title": "Agents right in the New Tab menu",
-		"text": "With up to five installed Agents, the menu lists each of them directly, so one starts without opening a submenu."
+		"title": "Your most used Agents right in the menus",
+		"text": "Every menu that starts an Agent lists your five most used ones directly. **More Agents** holds the rest, with a search field where the list is long."
 	},
 	"codex-resume-line": {
 		"title": "See when a stopped Codex goes on",

@@ -1,6 +1,6 @@
+import { withLaterNewTabChoices } from '@orchbee/tab-strip';
 import { useState } from 'react';
 
-import { withLaterChoices } from '../../../../../../../utils/new-tab-menu';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 type PanelMenuChoices = Pick<
@@ -18,7 +18,7 @@ interface PanelMenuView {
 /**
  * What a terminal Panel's menu starts, as it stood when the menu opened: the launch profiles and Agents
  * may change while a person reads the menu, as when a lookup finds one, and no row then comes, goes or
- * moves under the pointer. An Agent found since joins the end of an open list of them.
+ * moves under the pointer. An Agent found since joins the end of More Agents.
  */
 export function usePanelMenuView(
 	panelId: string,
@@ -37,17 +37,17 @@ export function usePanelMenuView(
 			...view,
 			childTerminalCreation: (id) => {
 				const creation = opened.childTerminalCreation(id);
-				const now = view.childTerminalCreation(id)?.catalog;
-				return creation?.catalog === undefined || now === undefined
+				const now = view.childTerminalCreation(id)?.sections;
+				return creation?.sections === undefined || now === undefined
 					? creation
-					: { ...creation, catalog: withLaterChoices(creation.catalog, now) };
+					: { ...creation, sections: withLaterNewTabChoices(creation.sections, now) };
 			},
 			terminalAgentStart: (id, presentationId) => {
-				const catalog = opened.terminalAgentStart?.(id, presentationId);
+				const sections = opened.terminalAgentStart?.(id, presentationId);
 				const now = view.terminalAgentStart?.(id, presentationId);
-				return catalog === undefined || now === undefined
-					? catalog
-					: withLaterChoices(catalog, now);
+				return sections === undefined || now === undefined
+					? sections
+					: withLaterNewTabChoices(sections, now);
 			},
 		},
 	};

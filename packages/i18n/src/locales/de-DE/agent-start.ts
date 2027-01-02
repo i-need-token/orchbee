@@ -14,6 +14,7 @@ export const deDEAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': 'Nicht gefunden oder nicht geprüft',
 	'agentStart.group.recent': 'Zuletzt verwendet',
 	'agentStart.list': 'Agenten',
+	'agentStart.more': 'Weitere Agenten',
 	'agentStart.opensIn': 'Öffnen in',
 	'agentStart.place.newTab': 'Neuer Tab',
 	'agentStart.place.newWorktree': 'Neuer Worktree…',
@@ -28,7 +29,6 @@ export const deDEAgentStartMessages = {
 	'agentStart.status.unsupported':
 		'Das Starten eines Agenten wird auf dieser Plattform nicht unterstützt.',
 	'agentStart.title': 'Agent starten',
-	'agentStart.titleInWorkspace': 'Agent in {name} starten',
 	'agentStart.unavailable.otherMachine':
 		'Agenten können noch nicht auf einer anderen Maschine starten',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

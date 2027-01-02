@@ -48,12 +48,10 @@ struct Keys {
     enter: String,
 }
 
-/// One menu frame's rows, candidate and natural size, before it is placed.
-/// The rows an Agent list shows before it scrolls.
-const AGENT_LIST_ROWS: usize = 12;
 /// The cells a cascaded list's query row leaves for the query itself.
 const QUERY_ROOM: usize = 12;
 
+/// One menu frame's rows, candidate and natural size, before it is placed.
 struct Measured<'v> {
     menu: MenuView<'v>,
     binding_labels: Vec<Option<String>>,
@@ -415,12 +413,9 @@ fn measure<'v>(
     } else {
         menu.result_row_height(sized_by, 0, sized_by.len())
     };
-    // A list of every installed Agent scrolls instead of filling the terminal, as in the window.
-    let result_row_count = if matches!(
-        menu.source,
-        MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_) | MenuTarget::WorkspaceAgents(_)
-    ) {
-        result_row_count.min(AGENT_LIST_ROWS)
+    // A long list of Agents scrolls instead of filling the terminal, as in the window.
+    let result_row_count = if matches!(menu.source, MenuTarget::MoreAgents { .. }) {
+        result_row_count.min(crate::action_menu::MAXIMUM_AGENT_ROWS)
     } else {
         result_row_count
     };
@@ -1255,10 +1250,10 @@ fn search_result_actions(
         .collect()
 }
 
-/// Key rows answer a search only; the unsearched menu lists what it can run.
+/// The rows of a menu before any text, without those only a search shows.
 fn unsearched_actions(menu: &MenuView<'_>) -> Vec<usize> {
     (0..menu.actions.len())
-        .filter(|index| !matches!(menu.actions[*index], MenuAction::Key(_)))
+        .filter(|index| !menu.source.waits_for_search(&menu.actions[*index]))
         .collect()
 }
 
@@ -1860,11 +1855,10 @@ fn trailing_width(trailing: &[(Cow<'_, str>, Role)]) -> usize {
 fn no_results(menu: &MenuView<'_>, locale: Locale) -> &'static str {
     if menu.machines.is_some() {
         locale.machine_change_no_match()
-    } else if matches!(
-        menu.source,
-        MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_) | MenuTarget::WorkspaceAgents(_)
-    ) {
-        locale.new_tab_menu_no_results()
+    } else if matches!(menu.source, MenuTarget::MoreAgents { .. }) {
+        locale.shell().board.picker.no_match
+    } else if matches!(menu.source, MenuTarget::ChildProfiles(_)) {
+        locale.new_terminal_no_results()
     } else {
         locale.menu_search_no_results()
     }

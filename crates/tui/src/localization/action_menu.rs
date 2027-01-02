@@ -8,8 +8,6 @@ pub enum MenuHeading {
     Folders,
     /// The checkouts a Worktrees submenu opens, those no Workspace stands in.
     OpenWorktree,
-    /// The new-Tab menu's Agents, after its shells.
-    Agents,
     /// The machines a Change machine lists: where a Workspace runs, or where a terminal runs.
     RunsOn,
     /// The machines a Workspace's or a Tab's Change machine lists where remote nodes run, where its
@@ -158,8 +156,8 @@ impl Locale {
         }
     }
 
-    /// The New Tab menu holds shells and Agents, so its empty result names neither.
-    pub(crate) const fn new_tab_menu_no_results(self) -> &'static str {
+    /// A menu that starts a terminal holds shells and Agents, so its empty result names neither.
+    pub(crate) const fn new_terminal_no_results(self) -> &'static str {
         match self {
             Self::EnUs => "No matches.",
             Self::ZhCn => "没有匹配项。",
@@ -288,8 +286,6 @@ impl Locale {
             (Self::ZhCn, MenuHeading::Folders) => "在文件夹中新建工作区",
             (Self::EnUs, MenuHeading::OpenWorktree) => "Open existing Worktree",
             (Self::ZhCn, MenuHeading::OpenWorktree) => "打开已有工作树",
-            (Self::EnUs, MenuHeading::Agents) => "Agents",
-            (Self::ZhCn, MenuHeading::Agents) => "Agent",
             (Self::EnUs, MenuHeading::RunsOn) => "Runs on",
             (Self::ZhCn, MenuHeading::RunsOn) => "运行在",
             (Self::EnUs, MenuHeading::NewTerminalsOpenOn) => "New terminals open on",

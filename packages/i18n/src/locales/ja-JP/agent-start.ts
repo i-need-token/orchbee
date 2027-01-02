@@ -14,6 +14,7 @@ export const jaJPAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': '見つからないか未確認',
 	'agentStart.group.recent': '最近使用したもの',
 	'agentStart.list': 'エージェント',
+	'agentStart.more': 'その他のエージェント',
 	'agentStart.opensIn': '開く場所',
 	'agentStart.place.newTab': '新しいタブ',
 	'agentStart.place.newWorktree': '新しいワークツリー…',
@@ -28,6 +29,5 @@ export const jaJPAgentStartMessages = {
 	'agentStart.status.unsupported':
 		'このプラットフォームではエージェントの起動はサポートされていません。',
 	'agentStart.title': 'エージェントを起動',
-	'agentStart.titleInWorkspace': '{name}でエージェントを起動',
 	'agentStart.unavailable.otherMachine': 'ほかのマシンではまだエージェントを起動できません',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

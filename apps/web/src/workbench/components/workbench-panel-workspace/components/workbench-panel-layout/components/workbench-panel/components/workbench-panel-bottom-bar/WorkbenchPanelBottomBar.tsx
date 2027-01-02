@@ -84,7 +84,7 @@ export function WorkbenchPanelBottomBar({
 	const shownPosition = shownIndex === -1 ? null : shownIndex;
 	const creation = view.childTerminalCreation(panelId);
 	let addControl: PanelBottomBarAddControl = 'none';
-	if (creation !== undefined) addControl = creation.catalog === undefined ? 'button' : 'split';
+	if (creation !== undefined) addControl = creation.sections === undefined ? 'button' : 'split';
 	const layout = layoutPanelBottomBar(barWidth, terminals.length, shownPosition, addControl);
 	const { closable, named, shownClosable } = layout;
 	const show = (terminal: BottomBarTerminal) => {

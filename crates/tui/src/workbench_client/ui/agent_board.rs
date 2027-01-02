@@ -8,7 +8,7 @@ use super::{
 };
 #[cfg(test)]
 use crate::agent_board::AgentBoardInputContext;
-use crate::agent_board::picker::{PickedStart, PickerOutcome};
+use crate::agent_board::picker::{MenuAgents, PickedStart, PickerOutcome};
 use crate::agent_board::start::StartPlace;
 use crate::agent_board::start::jobs::Place;
 use crate::agent_board::{
@@ -121,9 +121,9 @@ impl WorkbenchClientUi {
     }
 
     /// The new-Tab menu's Agents from the catalog already held, fixed when it opens, or `None`
-    /// where the picker's new-Tab start would be hidden or refused, so the section is absent
+    /// where the picker's new-Tab start would be hidden or refused, so the rows are absent
     /// rather than disabled.
-    pub(super) fn new_tab_menu_agents(&self) -> Option<Vec<&'static str>> {
+    pub(super) fn new_tab_menu_agents(&self) -> Option<MenuAgents> {
         if self.view().no_current_workspace() {
             return None;
         }
@@ -132,7 +132,7 @@ impl WorkbenchClientUi {
 
     /// A Workspace's Start Agent ▸ rows, as the new-Tab menu's, or `None` where no Agent can start
     /// there, so the row is absent.
-    pub(super) fn menu_agents(&self) -> Option<Vec<&'static str>> {
+    pub(super) fn menu_agents(&self) -> Option<MenuAgents> {
         self.menu_agent_board()
             .map(crate::agent_board::AgentBoard::menu_agents)
     }

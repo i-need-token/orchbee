@@ -72,8 +72,8 @@
 		"text": "La fila de un agente en la barra lateral ahora dedica toda su línea al título. Deja el puntero sobre ella para ver una tarjeta con el título completo, el estado y el producto. Los ojos de esa tarjeta hacen que todas las filas muestren el tiempo o un nombre corto, como `claude` o `agy`."
 	},
 	"new-tab-agents": {
-		"title": "Los agentes, directamente en el menú Nueva pestaña",
-		"text": "Con hasta cinco agentes instalados, el menú muestra cada uno directamente, así que puedes iniciarlo sin abrir un submenú."
+		"title": "Tus agentes más usados, directamente en los menús",
+		"text": "Cada menú que inicia un agente muestra directamente los cinco que más usas. **Más agentes** contiene el resto, con un campo de búsqueda cuando la lista es larga."
 	},
 	"codex-resume-line": {
 		"title": "Mira cuándo continúa un Codex detenido",

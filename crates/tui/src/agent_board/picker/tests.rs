@@ -1,4 +1,4 @@
-use orchbee_workbench_protocol::{AgentCatalogEntryState, WorkbenchAgentCatalog, WorkbenchPanelId};
+use orchbee_workbench_protocol::{WorkbenchAgentCatalog, WorkbenchPanelId};
 use serde::Deserialize;
 
 use super::super::start::{Phase, StartPlace, place_after, test_catalog};
@@ -23,18 +23,8 @@ fn group(rows: &[Item], wanted: Group) -> Vec<&'static str> {
         .collect()
 }
 
-/// `catalog` with every provider in `checking` still being checked by the running lookup.
-fn checking(mut catalog: WorkbenchAgentCatalog, checking: &[&str]) -> WorkbenchAgentCatalog {
-    for entry in &mut catalog.agents {
-        if checking.contains(&entry.provider_id.agent().id()) {
-            entry.state = AgentCatalogEntryState::Checking;
-        }
-    }
-    catalog
-}
-
 /// The shared Agent start rows corpus: the rows and status row both Clients show for a catalog,
-/// a query and the fold's state.
+/// a query and the fold's state, and how their menus split the Agents that can start.
 #[test]
 fn the_picker_lists_every_corpus_case_as_the_shared_rule_says() {
     #[derive(Deserialize)]
@@ -57,6 +47,13 @@ fn the_picker_lists_every_corpus_case_as_the_shared_rule_says() {
     struct Expected {
         status: Option<String>,
         rows: Vec<Row>,
+        menu: Option<Menu>,
+    }
+    #[derive(Debug, Deserialize, Eq, PartialEq)]
+    #[serde(deny_unknown_fields)]
+    struct Menu {
+        listed: Vec<String>,
+        more: Vec<String>,
     }
     #[derive(Debug, Deserialize, Eq, PartialEq)]
     #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
@@ -127,6 +124,15 @@ fn the_picker_lists_every_corpus_case_as_the_shared_rule_says() {
             Status::Unsupported => "unsupported",
         });
         assert_eq!(status, case.expected.status.as_deref(), "{}", case.name);
+        if let Some(menu) = case.expected.menu {
+            let agents = menu_agents(&sources);
+            let named = |ids: Vec<&str>| ids.into_iter().map(str::to_owned).collect();
+            let split = Menu {
+                listed: named(agents.listed),
+                more: named(agents.more),
+            };
+            assert_eq!(split, menu, "{}", case.name);
+        }
     }
 }
 
@@ -419,57 +425,4 @@ fn esc_clears_the_query_then_leaves_the_picker() {
     assert_eq!(board.picker().unwrap().query(), "");
     assert!(board.picker_escape(), "Esc on an empty query closes");
     assert!(!board.is_open());
-}
-
-/// The new-Tab menu lists what the picker lists first: Recent, then Installed A–Z, and never a
-/// provider that is still being checked, not found or not checked.
-#[test]
-fn new_tab_menu_lists_the_pickers_found_providers() {
-    struct Case {
-        name: &'static str,
-        recent: &'static [&'static str],
-        installed: &'static [&'static str],
-        missing: &'static [&'static str],
-        pending: &'static [&'static str],
-        expect: &'static [&'static str],
-    }
-    let cases = [
-        Case {
-            name: "recent leads, then installed",
-            recent: &["gemini"],
-            installed: &["codex", "gemini"],
-            missing: &[],
-            pending: &[],
-            expect: &["gemini", "codex"],
-        },
-        Case {
-            name: "a provider still being checked waits; found so far is listed",
-            recent: &["codex"],
-            installed: &["gemini"],
-            missing: &[],
-            pending: &["codex", "amp"],
-            expect: &["gemini"],
-        },
-        Case {
-            name: "a provider not found is never listed",
-            recent: &["codex"],
-            installed: &["codex", "gemini"],
-            missing: &["codex"],
-            pending: &[],
-            expect: &["gemini"],
-        },
-        Case {
-            name: "nothing found lists nothing",
-            recent: &[],
-            installed: &[],
-            missing: &[],
-            pending: &[],
-            expect: &[],
-        },
-    ];
-    for case in cases {
-        let catalog = checking(test_catalog(case.installed, case.recent), case.pending);
-        let listed = menu_agents(&Sources::new(&catalog, case.missing));
-        assert_eq!(listed, case.expect, "{}", case.name);
-    }
 }

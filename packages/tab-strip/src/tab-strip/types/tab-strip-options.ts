@@ -112,26 +112,33 @@ export interface TabStripNewTabChoice {
 	readonly label: string;
 	/** Trailing words, such as the mark on the choice the button's own click already makes. */
 	readonly note?: string | undefined;
+	/** What else a search finds it by, such as the command an Agent is started with. */
+	readonly otherNames?: readonly string[] | undefined;
 	readonly select: () => void;
+}
+
+/** A section's less used choices, in a submenu that one row at the section's end opens. */
+interface TabStripNewTabMore {
+	readonly choices: readonly TabStripNewTabChoice[];
+	readonly icon: ProductIconName;
+	readonly label: string;
+	/** The words of the search field above the choices, for more of them than a list shows at once. */
+	readonly search?: { readonly emptyLabel: string; readonly label: string } | undefined;
 }
 
 /** One group of the New Tab button's menu, drawn after a separator when another group precedes it. */
 export interface TabStripNewTabSection {
 	readonly choices: readonly TabStripNewTabChoice[];
 	readonly id: string;
+	/** The group's accessible name, where its rows' marks already say what they are. */
+	readonly label?: string | undefined;
+	readonly more?: TabStripNewTabMore | undefined;
 	/**
 	 * Called as the menu opens, with or without choices here, and by a right-click on the New Tab button
 	 * that opens none for want of a second choice, so that a host whose choices come from a lookup can
 	 * look again. A host that draws the menu itself calls it.
 	 */
 	readonly onMenuOpen?: (() => void) | undefined;
-	/** A heading above the choices, which is neither selectable nor focusable. */
-	readonly label?: string | undefined;
-	/**
-	 * Draws the group, for a long catalog such as many Agents, as one row named by `label` after this
-	 * icon, whose submenu lists the choices under a search field.
-	 */
-	readonly submenuIcon?: ProductIconName | undefined;
 }
 
 /**

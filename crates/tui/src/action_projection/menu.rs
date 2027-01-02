@@ -913,6 +913,9 @@ impl MenuAction {
             Self::WorkspaceAgents => {
                 declared(words("Start Agent", "启动 Agent"), operation::START_AGENT)
             }
+            Self::MoreAgents => {
+                declared(words("More Agents", "更多 Agent"), operation::START_AGENT)
+            }
             Self::OpenNotificationTarget => declared(
                 words("Go to the Agent that notified", "跳到发通知的 Agent"),
                 built_in("orchbee.native.notification.target.open", C::Agent, AGENT),

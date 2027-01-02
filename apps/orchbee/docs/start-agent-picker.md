@@ -12,9 +12,10 @@ Maintain this reference with the private `agent_board/` module, its narrow acces
 
 One action, `agent.start`, opens the picker: `Ctrl+b Shift+G`, the action menu's
 **Start Agent…** and the status line's start Agent hint. Pressing `Ctrl+b Shift+G` again closes it.
-The new-Tab menu's and a Workspace's Start Agent ▸ rows start directly instead: they list this
-picker's Recent then Installed providers, fixed when the menu opens, and start one as the new-Tab
-place does, with the same notices ([action menus](native-action-menus.md)). Modal or confirmation ownership refuses opening.
+The new-Tab menu's and a Workspace's Start Agent ▸ rows start directly instead: they offer this
+picker's Recent and Installed providers, the most used ones themselves and the others in More Agents
+▸, and start one as the new-Tab place does, with the same notices
+([action menus](native-action-menus.md)). Modal or confirmation ownership refuses opening.
 
 Opening creates a stable episode and claims the top input slot before the first paint, so no
 keystroke falls through to the terminal shell. The first evaluated draw either admits that episode

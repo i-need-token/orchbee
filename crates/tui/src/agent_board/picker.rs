@@ -312,21 +312,54 @@ pub(crate) fn status(sources: &Sources<'_>) -> Option<Status> {
     }
 }
 
-/// The Agents the new-Tab menu and a Workspace's Start Agent ▸ list: the picker's own Recent then
-/// Installed rows, in its order. A provider still being checked, not found or not checked is never
-/// listed.
-pub(crate) fn menu_agents(sources: &Sources<'_>) -> Vec<&'static str> {
-    items(sources, "", false)
+/// How many Agents a menu lists itself before the others go into its More Agents ▸.
+const LISTED_AGENTS: usize = 5;
+
+/// The Agents a menu that starts one offers.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct MenuAgents {
+    /// Those the menu lists itself, the most used ones.
+    pub(crate) listed: Vec<&'static str>,
+    /// The others, in its More Agents ▸.
+    pub(crate) more: Vec<&'static str>,
+}
+
+impl MenuAgents {
+    /// Every one of them, those a menu lists itself first.
+    pub(crate) fn all(self) -> impl Iterator<Item = &'static str> {
+        self.listed.into_iter().chain(self.more)
+    }
+}
+
+/// The Agents the menus that start one offer: the picker's Recent and Installed rows. The first of
+/// them are the most used ones, which a menu lists itself, each part by popularity, so that
+/// starting an Agent moves no row. A provider still being checked, not found or not checked is
+/// never listed.
+pub(crate) fn menu_agents(sources: &Sources<'_>) -> MenuAgents {
+    let mut listed: Vec<Row<'_>> = items(sources, "", false)
         .into_iter()
         .filter_map(|item| match item {
             Item::Provider {
                 id,
                 group: Group::Recent | Group::Installed,
                 ..
-            } => Some(id),
+            } => sources.rows.iter().find(|row| row.id == id).copied(),
             _ => None,
         })
-        .collect()
+        .collect();
+    // A submenu that held a single Agent would take the row it saves.
+    let mut more = if listed.len() > LISTED_AGENTS + 1 {
+        listed.split_off(LISTED_AGENTS)
+    } else {
+        Vec::new()
+    };
+    by_popularity(&mut listed);
+    by_popularity(&mut more);
+    let ids = |rows: Vec<Row<'_>>| rows.into_iter().map(|row| row.id).collect();
+    MenuAgents {
+        listed: ids(listed),
+        more: ids(more),
+    }
 }
 
 /// A start the picker accepted; the composition runs it.
@@ -580,10 +613,10 @@ impl AgentBoard {
         })
     }
 
-    /// The Agents the new-Tab menu lists now, from what the picker would list.
-    pub(crate) fn menu_agents(&self) -> Vec<&'static str> {
+    /// The Agents the menus offer now, from what the picker would list.
+    pub(crate) fn menu_agents(&self) -> MenuAgents {
         self.sources()
-            .map_or_else(Vec::new, |sources| menu_agents(&sources))
+            .map_or_else(MenuAgents::default, |sources| menu_agents(&sources))
     }
 
     /// Holds a resting cursor on the provider it rests on, so a later catalog that lists a

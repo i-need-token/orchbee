@@ -33,5 +33,7 @@ export { HORIZONTAL_STRIP_SPACE } from './utils/horizontal-strip-space';
 // A host that draws one Tab outside the strip draws its icon and title as the strip does.
 export { TabIcon } from './components/tab-strip-view/components/tab-button/components/tab-icon/TabIcon';
 export { getVisibleTabTitle } from './components/tab-strip-view/components/tab-button/utils/getVisibleTabTitle';
-// A host that offers the New Tab menu outside the strip draws it as the strip does.
+// A host that offers the New Tab menu outside the strip draws it as the strip does, and one that
+// draws its rows itself lists and keeps them by the same rules.
 export { TabStripNewTabMenu } from './components/tab-strip-view/components/tab-strip-context-menu/components/tab-strip-new-tab-menu/TabStripNewTabMenu';
+export { findNewTabChoices, withLaterNewTabChoices } from './utils/new-tab-choices';

@@ -25,7 +25,10 @@ import { WorkbenchActionMenuSearchSubmenu } from '../workbench-action-menu-searc
 import styles from './WorkbenchActionContextMenuItems.module.css';
 
 interface WorkbenchActionContextMenuItemsProps {
-	readonly entries: readonly WorkbenchActionContextMenuEntry[];
+	/** The rows, or what reads them whenever the menu draws. */
+	readonly entries:
+		| readonly WorkbenchActionContextMenuEntry[]
+		| (() => readonly WorkbenchActionContextMenuEntry[]);
 }
 
 /**
@@ -69,7 +72,7 @@ export function WorkbenchActionContextMenuItems({
 	);
 	const groupItem = (group: WorkbenchActionMenuGroup) =>
 		group.columns === undefined ? (
-			<ContextMenuGroup key={group.id}>
+			<ContextMenuGroup key={group.id} aria-label={group.accessibleLabel}>
 				{group.label === undefined ? null : <ContextMenuLabel>{group.label}</ContextMenuLabel>}
 				{group.commands.map(commandItem)}
 			</ContextMenuGroup>
@@ -88,9 +91,10 @@ export function WorkbenchActionContextMenuItems({
 				{groupItem(group)}
 			</React.Fragment>
 		));
+	const rows = typeof entries === 'function' ? entries() : entries;
 	return (
 		<>
-			{entries.map((entry) => {
+			{rows.map((entry) => {
 				switch (entry.kind) {
 					case 'command':
 						return commandItem(entry);
@@ -172,13 +176,17 @@ export function WorkbenchActionContextMenuItems({
 						);
 					case 'menu':
 						return (
-							<ContextMenuSub key={entry.id}>
+							<ContextMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<ContextMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
 									<span className={styles['label']}>{entry.label}</span>
 								</ContextMenuSubTrigger>
 								<ContextMenuSubContent aria-label={entry.label}>
-									<NestedMenuItems read={entry.entries} />
+									{entry.live === true ? (
+										<WorkbenchActionContextMenuItems entries={entry.entries} />
+									) : (
+										<NestedMenuItems read={entry.entries} />
+									)}
 								</ContextMenuSubContent>
 							</ContextMenuSub>
 						);
@@ -204,7 +212,7 @@ export function WorkbenchActionContextMenuItems({
 function NestedMenuItems({
 	read,
 }: {
-	readonly read: () => WorkbenchActionContextMenuItemsProps['entries'];
+	readonly read: () => readonly WorkbenchActionContextMenuEntry[];
 }): React.ReactNode {
 	const [entries] = React.useState(read);
 	return <WorkbenchActionContextMenuItems entries={entries} />;

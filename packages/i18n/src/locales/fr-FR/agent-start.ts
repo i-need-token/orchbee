@@ -14,6 +14,7 @@ export const frFRAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': 'Introuvables ou non vérifiés',
 	'agentStart.group.recent': 'Récents',
 	'agentStart.list': 'Agents',
+	'agentStart.more': 'Autres agents',
 	'agentStart.opensIn': 'Ouvrir dans',
 	'agentStart.place.newTab': 'Nouvel onglet',
 	'agentStart.place.newWorktree': 'Nouvel arbre de travail…',
@@ -28,7 +29,6 @@ export const frFRAgentStartMessages = {
 	'agentStart.status.unsupported':
 		'Le démarrage d’un agent n’est pas pris en charge sur cette plateforme.',
 	'agentStart.title': 'Démarrer un agent',
-	'agentStart.titleInWorkspace': 'Démarrer un agent dans {name}',
 	'agentStart.unavailable.otherMachine':
 		'Impossible de démarrer des agents sur une autre machine pour l’instant',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

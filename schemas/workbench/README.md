@@ -2394,7 +2394,11 @@ neither reads the other's source.
   `not-found`), Not checked (every other row not `not-found`, in that order) and Not found. A provider in
   Recent is never repeated in another group. A query, trimmed and ignoring case, keeps the rows
   whose product name, command or id contains it, searches the folded rows as the open Not found
-  group, and a group without a row shows no heading. Case catalogs hold only the
+  group, and a group without a row shows no heading. A case's `menu`, where it has one, is how every
+  menu that starts an Agent splits the Recent and Installed rows: `listed`, the Agents the menu lists
+  itself, and `more`, those in its More Agents submenu. Up to six are all listed; of more, the first
+  five of those rows are. Both keep the order of popularity, so that starting an Agent moves no row.
+  Case catalogs hold only the
   rows a case needs, in catalog order, so they meet the catalog schema but not the bindings'
   one-row-per-provider rule. Both protocol packages check that the corpus is well formed; the
   native and GUI row models must produce its rows.

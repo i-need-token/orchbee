@@ -2,11 +2,10 @@ import { DropdownMenu, DropdownMenuTrigger } from '@orchbee/ui/components';
 import type * as React from 'react';
 
 import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
-import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
 import { useWorkbenchSidebarDropdownMenuPlacement } from './hooks/useWorkbenchSidebarDropdownMenuPlacement';
 
 interface WorkbenchSidebarDropdownMenuProps {
-	readonly entries: readonly WorkbenchActionMenuEntry[];
+	readonly entries: React.ComponentProps<typeof WorkbenchActionDropdownMenuContent>['entries'];
 	readonly onOpenChange?: ((open: boolean) => void) | undefined;
 	readonly trigger: React.ComponentProps<typeof DropdownMenuTrigger>['render'];
 	readonly triggerContent: React.ReactNode;

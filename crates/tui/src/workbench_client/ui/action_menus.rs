@@ -11,6 +11,7 @@ use crate::action_menu::{
     SearchRow,
 };
 use crate::action_projection::ActionAvailability;
+use crate::agent_board::picker::MenuAgents;
 use crate::client_view::KeyEvent;
 use crate::localization::SearchFilter;
 use crate::one_time_hint::OneTimeHint;
@@ -428,11 +429,12 @@ fn action_availability(
         return ActionAvailability::Disabled(MenuUnavailable::WorkspaceRequired);
     }
     // Worktrees ▸ needs the same host effect as the global Open Worktree…, and the Agent rows and
-    // Start Agent ▸ the same as Start Agent….
+    // the submenus of them the same as Start Agent….
     let effect = match action {
         MenuAction::WorkspaceWorktrees => MenuAction::OpenWorktree.client_action(),
         MenuAction::StartAgentInTab(_)
         | MenuAction::StartAgentInChild(_)
+        | MenuAction::MoreAgents
         | MenuAction::WorkspaceAgents => MenuAction::StartAgent.client_action(),
         _ => action.client_action(),
     };
@@ -825,6 +827,13 @@ fn intent_availability(
     }
 }
 
+/// The rows that start `agents` by `start`: those a menu lists itself, then More Agents ▸ for the
+/// others.
+fn agent_rows(agents: MenuAgents, start: fn(&'static str) -> MenuAction) -> Vec<MenuAction> {
+    let more = (!agents.more.is_empty()).then_some(MenuAction::MoreAgents);
+    agents.listed.into_iter().map(start).chain(more).collect()
+}
+
 /// The name a Workspace's own menus carry as their heading, the one its sidebar row shows.
 fn workspace_title(context: &crate::workbench_projection::ClientContext) -> String {
     context
@@ -837,7 +846,11 @@ impl WorkbenchClientView<'_> {
     /// Whether `[v]` beside `[+]` offers the new-Tab menu: more than one shell, or an Agent.
     pub(crate) fn new_tab_menu(&self) -> bool {
         self.new_tab_menu.is_some_and(|menu| {
-            menu.shells + menu.agents.map_or(0, |board| board.menu_agents().len()) > 1
+            menu.shells
+                + menu
+                    .agents
+                    .map_or(0, |board| board.menu_agents().listed.len())
+                > 1
         })
     }
 
@@ -1050,13 +1063,17 @@ impl WorkbenchClientUi {
         );
         let entry = target.clone();
         let tab_creation = matches!(target, MenuTarget::TabCreate(_));
-        if let MenuTarget::ChildProfiles(ref drawn) | MenuTarget::PanelTerminals(ref drawn) = target
-        {
+        // More Agents ▸ opens where the menu it belongs to does.
+        let level = match &target {
+            MenuTarget::MoreAgents { level, .. } => level.as_ref(),
+            target => target,
+        };
+        if let MenuTarget::ChildProfiles(drawn) | MenuTarget::PanelTerminals(drawn) = level {
             if !self.menu_carrier_live() {
                 return false;
             }
             if self.resolve_drawn_panel(drawn).is_none()
-                || (matches!(target, MenuTarget::ChildProfiles(_))
+                || (matches!(level, MenuTarget::ChildProfiles(_))
                     && !self.drawn_terminal_focused(drawn))
             {
                 return false;
@@ -1138,7 +1155,7 @@ impl WorkbenchClientUi {
             _ => None,
         };
         let tab_profiles = matches!(target, MenuTarget::TabProfiles(_));
-        if let MenuTarget::TabCreate(ref drawn) | MenuTarget::TabProfiles(ref drawn) = target
+        if let MenuTarget::TabCreate(drawn) | MenuTarget::TabProfiles(drawn) = level
             && self.view().tab_create_target().as_ref() != Some(drawn)
         {
             return false;
@@ -1160,6 +1177,11 @@ impl WorkbenchClientUi {
             | MenuTarget::UsagePage(_) => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
+            // Of the menus that start Agents, a Workspace's alone acts on what it opened on.
+            MenuTarget::MoreAgents { level, .. } => match *level {
+                level @ MenuTarget::WorkspaceAgents(_) => level,
+                _ => MenuTarget::Global,
+            },
             target => target,
         };
         let live = self.menu_carrier_live();
@@ -1397,7 +1419,8 @@ impl WorkbenchClientUi {
             | MenuTarget::UsagePage(_)
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
-            | MenuTarget::Machines(_) => {
+            | MenuTarget::Machines(_)
+            | MenuTarget::MoreAgents { .. } => {
                 return false;
             }
         };
@@ -1414,12 +1437,19 @@ impl WorkbenchClientUi {
         }
         if matches!(entry, MenuTarget::WorkspaceAgents(_)) {
             // Fixed now, as the new-Tab menu's Agents are.
-            actions = self
-                .menu_agents()
-                .unwrap_or_default()
-                .into_iter()
-                .map(MenuAction::StartAgentInTab)
-                .collect();
+            let agents = self.menu_agents().unwrap_or_default();
+            actions = agent_rows(agents, MenuAction::StartAgentInTab);
+        }
+        if let MenuTarget::MoreAgents { level, listed } = &entry {
+            let start = if matches!(**level, MenuTarget::ChildProfiles(_)) {
+                MenuAction::StartAgentInChild
+            } else {
+                MenuAction::StartAgentInTab
+            };
+            // Whatever `level` does not list is here, an Agent found since it opened too.
+            let agents = self.menu_agents().unwrap_or_default();
+            let others = agents.all().filter(|agent| !listed.contains(agent));
+            actions = listed.iter().copied().chain(others).map(start).collect();
         }
         if !self.notification_target {
             // The action opens only the Agent card shown now; without one it is irrelevant.
@@ -1513,10 +1543,10 @@ impl WorkbenchClientUi {
                     .into_iter()
                     .map(|profile| MenuAction::NewTabWithProfile(Box::new(profile))),
             );
-            // The Agents follow, as in the strip's `[v]` menu; another machine starts only its
-            // System shell.
-            if let Some(agents) = agents.as_ref().filter(|_| !self.starts_elsewhere(place)) {
-                actions.extend(agents.iter().copied().map(MenuAction::StartAgentInTab));
+            // Every Agent follows, for the query this list leads with; another machine starts only
+            // its System shell.
+            if let Some(agents) = agents.clone().filter(|_| !self.starts_elsewhere(place)) {
+                actions.extend(agents.all().map(MenuAction::StartAgentInTab));
             }
         }
         let profiles = &self.preferences.launch_profiles;
@@ -1549,11 +1579,15 @@ impl WorkbenchClientUi {
                 actions.push(MenuAction::NewTab);
             }
             if let Some(agents) = agents {
-                actions.extend(agents.into_iter().map(if child_profiles {
-                    MenuAction::StartAgentInChild
+                // In the box of the global menu this list leads with a query, for which it holds
+                // every Agent.
+                actions.extend(if !child_profiles {
+                    agent_rows(agents, MenuAction::StartAgentInTab)
+                } else if self.menus.opens_in_box() {
+                    agents.all().map(MenuAction::StartAgentInChild).collect()
                 } else {
-                    MenuAction::StartAgentInTab
-                }));
+                    agent_rows(agents, MenuAction::StartAgentInChild)
+                });
             }
         }
         let mut terminal_labels = Vec::new();
@@ -1697,7 +1731,9 @@ impl WorkbenchClientUi {
         // Start Agent ▸ leads a Workspace's menu while an installed Agent can start there.
         if matches!(&entry, MenuTarget::Workspace(_))
             && live
-            && self.menu_agents().is_some_and(|agents| !agents.is_empty())
+            && self
+                .menu_agents()
+                .is_some_and(|agents| !agents.listed.is_empty())
         {
             actions.insert(0, MenuAction::WorkspaceAgents);
         }
@@ -1732,8 +1768,8 @@ impl WorkbenchClientUi {
                 .chain(
                     self.new_tab_menu_agents()
                         .filter(|_| !self.starts_elsewhere(place))
-                        .unwrap_or_default()
                         .into_iter()
+                        .flat_map(MenuAgents::all)
                         .map(MenuAction::StartAgentInTab),
                 )
                 .filter(|action| {
@@ -2046,6 +2082,17 @@ impl WorkbenchClientUi {
             && matches!(self.menus.intent().map(Intent::stage), Some(Stage::Open))
     }
 
+    /// A menu that opens again beneath or above its own submenu. The Session may have moved on
+    /// since the strip's create control was painted, which makes that menu no other one.
+    fn redrawn(&self, target: MenuTarget) -> MenuTarget {
+        match target {
+            MenuTarget::TabProfiles(drawn) => {
+                MenuTarget::TabProfiles(self.view().tab_create_target().unwrap_or(drawn))
+            }
+            target => target,
+        }
+    }
+
     /// Leaves an open submenu for its parent. The row that opened the submenu becomes the
     /// candidate unless the pointer chose another parent row.
     fn return_to_parent_action_menu(&mut self, row: Option<usize>) -> bool {
@@ -2069,6 +2116,7 @@ impl WorkbenchClientUi {
         let released = self.menus.intent().is_some_and(Intent::pointer_released);
         self.menus.menu.cancel();
         self.menus.release_intent();
+        let target = self.redrawn(target);
         if self.open_action_menu_hidden(target, anchor, released, false, search) {
             self.menus.menu.set_query(query.as_deref());
             self.menus.menu.select_action(selected);
@@ -2302,7 +2350,8 @@ impl WorkbenchClientUi {
         };
         let place = super::launch_profiles::NewTerminal::Child(&drawn);
         let agents = if self.child_terminal_actions() {
-            self.new_tab_menu_agents().map_or(0, |agents| agents.len())
+            self.new_tab_menu_agents()
+                .map_or(0, |agents| agents.listed.len())
         } else {
             0
         };
@@ -2472,6 +2521,7 @@ impl WorkbenchClientUi {
                         | MenuAction::MoveToMachine(_)
                         | MenuAction::ManageMachines
                         | MenuAction::WorkspaceAgents
+                        | MenuAction::MoreAgents
                         | MenuAction::StartAgentInTab(_)
                         | MenuAction::OpenProcesses
                         | MenuAction::OpenUsage
@@ -2672,6 +2722,7 @@ impl WorkbenchClientUi {
                                     | MenuAction::MoveToMachine(_)
                                     | MenuAction::ManageMachines
                                     | MenuAction::WorkspaceAgents
+                                    | MenuAction::MoreAgents
                                     | MenuAction::StartAgentInTab(_)
                                     | MenuAction::OpenProcesses
                                     | MenuAction::OpenUsage
@@ -2958,6 +3009,21 @@ impl WorkbenchClientUi {
             (Target::Workspace { location, .. }, MenuAction::WorkspaceAgents) => {
                 Some(MenuTarget::WorkspaceAgents(location.clone()))
             }
+            (_, MenuAction::MoreAgents) => Some(MenuTarget::MoreAgents {
+                level: Box::new(self.redrawn(intent.entry().clone())),
+                listed: self
+                    .menus
+                    .menu
+                    .view()?
+                    .actions
+                    .iter()
+                    .filter_map(|action| match action {
+                        MenuAction::StartAgentInTab(agent)
+                        | MenuAction::StartAgentInChild(agent) => Some(*agent),
+                        _ => None,
+                    })
+                    .collect(),
+            }),
             (Target::Project { project, .. }, MenuAction::WorkspaceCreation) => {
                 Some(MenuTarget::WorkspaceCreation(project.project_id.clone()))
             }
@@ -3025,7 +3091,11 @@ impl WorkbenchClientUi {
         }
         match &action {
             MenuAction::NewChildTerminal(_) | MenuAction::StartAgentInChild(_) => {
-                let MenuTarget::ChildProfiles(drawn) = intent.entry() else {
+                let level = match intent.entry() {
+                    MenuTarget::MoreAgents { level, .. } => level.as_ref(),
+                    entry => entry,
+                };
+                let MenuTarget::ChildProfiles(drawn) = level else {
                     self.fail_action_menu();
                     return None;
                 };
@@ -3209,7 +3279,7 @@ impl WorkbenchClientUi {
             _ => {}
         }
         // The Agent rows run as the picker's new-Tab place does, without asking: in the current
-        // Workspace, or in the Workspace whose Start Agent ▸ lists them.
+        // Workspace, or in the Workspace whose Start Agent ▸ leads to them.
         if let MenuAction::StartAgentInTab(provider) = action {
             let workspace = match intent.target() {
                 Target::Workspace { location, .. } => Some(location.clone()),
@@ -3517,7 +3587,9 @@ impl WorkbenchClientUi {
             return;
         }
         self.menus.release_intent();
-        if self.open_action_menu_hidden(child, parent.anchor, pointer_released, hidden, None) {
+        let anchor = parent.anchor;
+        self.menus.push_parent(parent);
+        if self.open_action_menu_hidden(child, anchor, pointer_released, hidden, None) {
             // In the box a submenu leads with its query, as Search does.
             if in_box {
                 self.menus.menu.add_query();
@@ -3525,7 +3597,6 @@ impl WorkbenchClientUi {
             if inherits_query {
                 self.menus.menu.set_query(matched.as_deref());
             }
-            self.menus.push_parent(parent);
         } else {
             self.menus.clear_parents();
         }

@@ -14,6 +14,7 @@ export const esESAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': 'No encontrados o sin comprobar',
 	'agentStart.group.recent': 'Recientes',
 	'agentStart.list': 'Agentes',
+	'agentStart.more': 'Más agentes',
 	'agentStart.opensIn': 'Se abre en',
 	'agentStart.place.newTab': 'Nueva pestaña',
 	'agentStart.place.newWorktree': 'Nuevo árbol de trabajo…',
@@ -27,6 +28,5 @@ export const esESAgentStartMessages = {
 	'agentStart.status.noInstalled': 'No se encontraron agentes instalados.',
 	'agentStart.status.unsupported': 'No se pueden iniciar agentes en esta plataforma.',
 	'agentStart.title': 'Iniciar agente',
-	'agentStart.titleInWorkspace': 'Iniciar agente en {name}',
 	'agentStart.unavailable.otherMachine': 'Todavía no se pueden iniciar agentes en otra máquina',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

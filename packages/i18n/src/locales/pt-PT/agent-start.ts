@@ -14,6 +14,7 @@ export const ptPTAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': 'Não encontrados ou não verificados',
 	'agentStart.group.recent': 'Recentes',
 	'agentStart.list': 'Agentes',
+	'agentStart.more': 'Mais agentes',
 	'agentStart.opensIn': 'Abre em',
 	'agentStart.place.newTab': 'Novo separador',
 	'agentStart.place.newWorktree': 'Nova árvore de trabalho…',
@@ -27,6 +28,5 @@ export const ptPTAgentStartMessages = {
 	'agentStart.status.noInstalled': 'Não foram encontrados agentes instalados.',
 	'agentStart.status.unsupported': 'Esta plataforma não suporta o início de agentes.',
 	'agentStart.title': 'Iniciar agente',
-	'agentStart.titleInWorkspace': 'Iniciar agente em {name}',
 	'agentStart.unavailable.otherMachine': 'Ainda não é possível iniciar agentes noutra máquina',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

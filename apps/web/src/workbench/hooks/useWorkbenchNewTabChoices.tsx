@@ -12,13 +12,10 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
-import { AgentProviderMark } from '../../agent-provider-mark';
-import { projectWorkbenchAgentLaunchChoices } from '../components/workbench-agent-start-dialog/model/projectWorkbenchAgentLaunchChoices';
 import type {
 	WorkbenchChildTerminalCreation,
 	WorkbenchChildTerminalCreationSource,
 } from '../types/workbench-child-terminal-creation';
-import type { WorkbenchActionMenuCatalog } from '../types/workbench-action-menu';
 import type {
 	WorkbenchAgentCatalogSnapshot,
 	WorkbenchAgentConversationStart,
@@ -26,7 +23,7 @@ import type {
 } from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
 import { THIS_COMPUTER } from '../utils/agent-catalogs';
-import { newTabCatalog } from '../utils/new-tab-menu';
+import { agentMenuSection } from '../utils/agent-menu-section';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
 interface WorkbenchNewTabChoices {
@@ -50,7 +47,7 @@ interface WorkbenchNewTabChoices {
 	readonly terminalAgentStart: (
 		panelId: string,
 		presentationId: string,
-	) => WorkbenchActionMenuCatalog | undefined;
+	) => readonly TabStripNewTabSection[] | undefined;
 	/**
 	 * The New Tab menu of an Area of Tabs, whose choices start their Tab there. It ends with New File
 	 * and Git Graph where the row can hold them.
@@ -127,10 +124,9 @@ interface UseWorkbenchNewTabChoicesOptions {
 
 /**
  * The New Tab button's menu, by the kind of Tab it starts: every saved launch profile, the default
- * first and marked Default, then, while the Session can start an Agent, every installed Agent by
- * product name under an Agents heading, the Recent then Installed rows of Start Agent; more than a few
- * stand behind one Agents row instead, whose submenu searches them. A profile starts one Tab with it
- * and never changes the default; an Agent starts in a new Tab without a question. Where this window
+ * first and marked Default, then, while the Session can start an Agent, the most used installed Agents
+ * and More Agents, whose submenu lists the others. A profile starts one Tab with it and never changes
+ * the default; an Agent starts in a new Tab without a question. Where this window
  * opens pages, New Web Page follows in a section of its own, which goes on with New File where the
  * window has file views and ends with Git Graph where the Session draws graphs. Without a Workspace
  * there is nowhere to put that Tab, so the button offers no menu. Where the new terminal runs on
@@ -270,10 +266,8 @@ export function useWorkbenchNewTabChoices({
 					if (opened === 'list' || !lookedRecently(machine)) lookForAgents(machine);
 				};
 				// One choice is what the + already starts.
-				if (sections.reduce((count, section) => count + section.choices.length, 0) < 2) {
-					return { catalog: undefined, create, lookForAgents: lookAgain };
-				}
-				return { catalog: newTabCatalog(sections, intl), create, lookForAgents: lookAgain };
+				const several = sections.reduce((count, section) => count + section.choices.length, 0) > 1;
+				return { create, lookForAgents: lookAgain, sections: several ? sections : undefined };
 			},
 		[
 			agentsOn,
@@ -296,15 +290,17 @@ export function useWorkbenchNewTabChoices({
 	// A new identity whenever the Agents change, so the memoized Panels that list them draw them again.
 	const terminalAgentStart = React.useMemo(
 		() =>
-			(panelId: string, presentationId: string): WorkbenchActionMenuCatalog | undefined => {
+			(panelId: string, presentationId: string): readonly TabStripNewTabSection[] | undefined => {
 				// A Panel's terminals run where its main terminal runs.
 				const agents = agentsOn(machines.child(panelId));
 				if (!startsInTerminals || agents?.startable !== true) return undefined;
-				const choices = agentChoices(agents, markPrefix, (providerId) =>
-					startInTerminal(presentationId, providerId),
-				);
+				const section = agentMenuSection(agents, {
+					choose: (providerId) => startInTerminal(presentationId, providerId),
+					intl,
+					markPrefix,
+				});
 				// As the New Tab menu leaves its Agents out while none is installed.
-				return choices.length === 0 ? undefined : newTabCatalog([{ choices, id: 'agents' }], intl);
+				return section.choices.length === 0 ? undefined : [section];
 			},
 		[agentsOn, intl, machines, markPrefix, startInTerminal, startsInTerminals],
 	);
@@ -383,9 +379,6 @@ interface NewTabChoiceStarts {
 	readonly lookForAgents: () => void;
 }
 
-/** The most Agents the New Tab menu lists itself; more stand in a submenu of their own. */
-const MAXIMUM_LISTED_AGENTS = 5;
-
 /**
  * The New Tab menu's sections, each choice starting what one of `starts` starts. On another machine
  * the only profile is that machine's System shell, its default there.
@@ -428,38 +421,9 @@ function buildNewTabSections(
 		{ choices: elsewhere ? [systemShell] : profileChoices, id: 'profiles' },
 	];
 	if (agents?.startable !== true) return sections;
-	const choices = agentChoices(agents, markPrefix, chooseAgent);
 	sections.push({
-		choices,
-		id: 'agents',
+		...agentMenuSection(agents, { choose: chooseAgent, intl, markPrefix }),
 		onMenuOpen: lookForAgents,
-		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
-		...(choices.length > MAXIMUM_LISTED_AGENTS ? { submenuIcon: 'agent' } : {}),
 	});
 	return sections;
-}
-
-/**
- * The Agents a menu starts directly, the Recent then the Installed rows of Start Agent, each by its
- * product name and mark, and each starting what `choose` starts.
- */
-function agentChoices(
-	agents: WorkbenchAgentCatalogSnapshot,
-	markPrefix: string,
-	choose: (providerId: WorkbenchAgentStartProvider) => void,
-): TabStripNewTabChoice[] {
-	const productNames = new Map(
-		agents.agents.map((entry) => [entry.providerId, entry.productName] as const),
-	);
-	return projectWorkbenchAgentLaunchChoices(agents).map(
-		(providerId): TabStripNewTabChoice => ({
-			icon: 'agent',
-			id: `agent:${providerId}`,
-			label: productNames.get(providerId) ?? providerId,
-			leadingMark: (
-				<AgentProviderMark gradientPrefix={`${markPrefix}-${providerId}`} providerId={providerId} />
-			),
-			select: () => choose(providerId),
-		}),
-	);
 }

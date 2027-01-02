@@ -1,6 +1,6 @@
 //! The Tab strip's new-Tab menu lists Agents after its shells, and a Workspace menu's Start Agent ▸
 //! lists the same Agents; either starts one as the picker's new-Tab place does, from raw terminal
-//! bytes through the production dispatcher.
+//! bytes through the production dispatcher. More Agents ▸ holds those a menu does not list itself.
 
 use super::*;
 use crate::action_menu::{MenuAction, MenuTarget};
@@ -17,12 +17,27 @@ fn open_menu(ui: &mut WorkbenchClientUi, route: &TerminalRoute) -> Vec<MenuActio
     menu_actions(ui)
 }
 
+/// The rows the open menu shows.
 fn menu_actions(ui: &WorkbenchClientUi) -> Vec<MenuAction> {
-    ui.view()
-        .action_menu()
-        .expect("the new-Tab menu is open")
-        .actions
-        .to_vec()
+    let view = ui.view();
+    let menu = view.action_menu().expect("a menu is open");
+    menu.result_actions
+        .iter()
+        .map(|index| menu.actions[*index].clone())
+        .collect()
+}
+
+/// The Agents among them.
+fn menu_agents(ui: &WorkbenchClientUi) -> Vec<&'static str> {
+    menu_actions(ui)
+        .into_iter()
+        .filter_map(|action| match action {
+            MenuAction::StartAgentInTab(agent) | MenuAction::StartAgentInChild(agent) => {
+                Some(agent)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Moves the menu's candidate onto `wanted` with Down arrows.
@@ -36,9 +51,14 @@ fn select(ui: &mut WorkbenchClientUi, route: &mut TerminalRoute, wanted: &MenuAc
     for _ in selected..target {
         route.send(ui, b"\x1b[B");
     }
-    let menu = ui.view();
-    let menu = menu.action_menu().unwrap();
-    assert_eq!(menu.actions.get(menu.selected), Some(wanted));
+    let selected = ui.view().action_menu().unwrap().selected;
+    assert_eq!(menu_actions(ui).get(selected), Some(wanted));
+}
+
+/// Takes the row `wanted` of the open menu with Enter.
+fn choose(ui: &mut WorkbenchClientUi, route: &mut TerminalRoute, wanted: &MenuAction) {
+    select(ui, route, wanted);
+    route.send(ui, b"\r");
 }
 
 fn queued_agent_start(ui: &WorkbenchClientUi) -> Option<&'static str> {
@@ -48,11 +68,12 @@ fn queued_agent_start(ui: &WorkbenchClientUi) -> Option<&'static str> {
         .unwrap()
         .try_recv()
         .unwrap()
-        .expect("a Tab creation is queued");
-    let QueuedCommand::Create(marker) = lease.record_mut() else {
-        panic!("the queued command creates a Tab");
-    };
-    marker.operation().agent_start()
+        .expect("the creation of a terminal is queued");
+    match lease.record_mut() {
+        QueuedCommand::Create(marker) => marker.operation().agent_start(),
+        QueuedCommand::Panel(marker) => marker.operation().agent_start(),
+        _ => panic!("the queued command creates a Tab or a child terminal"),
+    }
 }
 
 /// A terminal's Enter is a bare CR, the canonical `Ctrl+M`: on an Agent row it asks for a new Tab
@@ -175,7 +196,7 @@ fn a_late_lookup_result_leaves_the_open_menu_unchanged() {
 
     // The picker would now list one more Agent.
     ui.board.install_start_catalog_t(&["amp", "codex"]);
-    assert_eq!(ui.board.menu_agents().len(), 2);
+    assert_eq!(ui.board.menu_agents().listed.len(), 2);
     route.send(&mut ui, b"");
     assert_eq!(menu_actions(&ui), opened, "the open menu keeps its rows");
 
@@ -227,4 +248,111 @@ fn a_workspace_start_agent_row_starts_it_in_a_new_tab_there() {
     assert!(!ui.board.is_open(), "no picker opens");
     assert!(route.forwarded.is_empty(), "no key reached the Panel");
     assert_eq!(queued_agent_start(&ui), Some("gemini"));
+}
+
+/// Every installed Agent stands in a menu that starts Agents or in its More Agents ▸ and in one of
+/// them only, one that the lookup the menu asked for finds too, and starts from either where that
+/// menu starts one. A Session that moves on meanwhile closes neither.
+#[test]
+fn more_agents_starts_what_the_menu_beneath_it_does_not_list() {
+    use crate::workbench_client::ui::tests::refresh_gating::{
+        background_read, settle_background_read,
+    };
+    let found = [
+        "claude-code",
+        "codex",
+        "antigravity",
+        "grok",
+        "omp",
+        "pi",
+        "opencode",
+        "amp",
+    ];
+    for way in [
+        None,
+        Some(MenuAction::ChildTerminalChoices),
+        Some(MenuAction::WorkspaceAgents),
+    ] {
+        let (mut ui, clock) = without_agents(None);
+        let mailbox = Arc::clone(ui.mailbox.as_ref().unwrap());
+        let mut route = TerminalRoute::to(&mut ui);
+        ui.board.install_start_catalog_t(&found);
+        ui.board.accept_start_without_task_t();
+        let state = ui.state.as_ref().unwrap();
+        let target = match way {
+            None => MenuTarget::TabProfiles(ui.view().tab_create_target().unwrap()),
+            Some(MenuAction::WorkspaceAgents) => {
+                MenuTarget::Workspace(state.cache().location().clone())
+            }
+            _ => MenuTarget::Pane(state.focus_pane_ref().unwrap()),
+        };
+        assert!(ui.open_action_menu(target, None, false), "{way:?}");
+        route.send(&mut ui, b"");
+        if let Some(row) = &way {
+            choose(&mut ui, &mut route, row);
+        }
+        let listed = menu_agents(&ui);
+
+        let mut snapshot = ui
+            .state
+            .as_ref()
+            .unwrap()
+            .cache()
+            .canonical_snapshot()
+            .clone();
+        snapshot.revision = orchbee_workbench_protocol::WorkbenchRevision::new(2);
+        let read = background_read(&mut ui, &mailbox);
+        settle_background_read(&mut ui, &mailbox, &clock, read, snapshot, false);
+        ui.board
+            .install_start_catalog_t(&[&found[..], &["cursor"]].concat());
+        choose(&mut ui, &mut route, &MenuAction::MoreAgents);
+        let mut offered = [listed, menu_agents(&ui)].concat();
+        offered.sort_unstable();
+        let mut installed = [&found[..], &["cursor"]].concat();
+        installed.sort_unstable();
+        assert_eq!(offered, installed, "{way:?}");
+
+        // Left returns to the menu beneath, whose candidate is the way back in.
+        route.send(&mut ui, b"\x1b[D");
+        assert!(
+            menu_actions(&ui).contains(&MenuAction::MoreAgents),
+            "{way:?}"
+        );
+        route.send(&mut ui, b"\r");
+        let row = menu_actions(&ui).pop().unwrap();
+        let last = menu_agents(&ui).pop();
+        choose(&mut ui, &mut route, &row);
+        assert!(ui.view().action_menu().is_none(), "{way:?}");
+        assert_eq!(queued_agent_start(&ui), last, "{way:?}");
+    }
+}
+
+/// Only a More Agents ▸ too long to take in at a glance leads with a query, which finds the Agents
+/// the menu beneath it lists as well.
+#[test]
+fn a_long_more_agents_leads_with_a_query_that_finds_every_agent() {
+    let query = |ui: &WorkbenchClientUi| {
+        ui.view()
+            .action_menu()
+            .unwrap()
+            .query
+            .map(ToOwned::to_owned)
+    };
+    for (found, asks) in [
+        (&crate::agent_provider::CANONICAL_IDS[..10], false),
+        (crate::agent_provider::CANONICAL_IDS, true),
+    ] {
+        let (mut ui, mut route) = TerminalRoute::ready(found);
+        open_menu(&mut ui, &route);
+        assert_eq!(query(&ui), None);
+        let listed = menu_agents(&ui);
+        choose(&mut ui, &mut route, &MenuAction::MoreAgents);
+        assert_eq!(query(&ui).is_some(), asks);
+        assert!(!menu_agents(&ui).iter().any(|agent| listed.contains(agent)));
+        if asks {
+            let product = crate::agent_provider::product_name(listed[0]);
+            route.send(&mut ui, product.as_bytes());
+            assert!(menu_agents(&ui).contains(&listed[0]), "{product}");
+        }
+    }
 }

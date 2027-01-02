@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
 import { ActionRuntime, defineAction, noActionInput } from '@orchbee/actions';
-import { OrchbeeI18nProvider, useOrchbeeIntl } from '@orchbee/i18n';
+import { OrchbeeI18nProvider } from '@orchbee/i18n';
+import type { TabStripNewTabChoice } from '@orchbee/tab-strip';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import { TERMINAL_ACTION_IDS } from '../../../../../../../../../actions/terminal-action-contracts';
-import { newTabCatalog } from '../../../../../../../../../utils/new-tab-menu';
 import type { WorkbenchTerminalSurfaceProps } from '../../../../../../../../../types/workbench-terminal-surface';
 import type { TerminalPresentation } from '../../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../../types/panel-workspace-view';
@@ -117,7 +117,10 @@ function createView(actionRuntime: ActionRuntime): WorkbenchPanelWorkspaceView {
 	} as unknown as WorkbenchPanelWorkspaceView;
 }
 
-/** The terminal of a Panel whose menus can start `agents`, as the Workbench offers them. */
+/**
+ * The terminal of a Panel whose menus can start `agents`, as the Workbench offers them: the first one
+ * listed, the others behind More Agents.
+ */
 function ViewportWithAgents({
 	actionRuntime,
 	agents,
@@ -127,25 +130,25 @@ function ViewportWithAgents({
 	readonly agents: readonly string[];
 	readonly lookForAgents: (opened: 'list' | 'panel-menu') => void;
 }): React.ReactNode {
-	const intl = useOrchbeeIntl();
 	const [view] = React.useState(() => createView(actionRuntime));
-	const catalog =
-		agents.length === 0
+	const [first, ...others] = agents.map(
+		(label): TabStripNewTabChoice => ({
+			icon: 'agent',
+			id: label,
+			label,
+			select: () => undefined,
+		}),
+	);
+	const sections =
+		first === undefined
 			? undefined
-			: newTabCatalog(
-					[
-						{
-							choices: agents.map((label) => ({
-								icon: 'agent',
-								id: label,
-								label,
-								select: () => undefined,
-							})),
-							id: 'agents',
-						},
-					],
-					intl,
-				);
+			: [
+					{
+						choices: [first],
+						id: 'agents',
+						more: { choices: others, icon: 'agent' as const, label: 'More Agents' },
+					},
+				];
 	return (
 		<WorkbenchTerminalViewport
 			displayed
@@ -159,14 +162,14 @@ function ViewportWithAgents({
 			terminalSurface={TestTerminalSurface}
 			view={{
 				...view,
-				childTerminalCreation: () => ({ catalog, create: () => undefined, lookForAgents }),
+				childTerminalCreation: () => ({ create: () => undefined, lookForAgents, sections }),
 				messages: {
 					...view.messages,
 					newChildTerminal: 'New child terminal',
 					startAgentInTerminal: 'Start Agent in this terminal',
 				},
 				presentationAgentStatuses: new Map(),
-				terminalAgentStart: () => catalog,
+				terminalAgentStart: () => sections,
 			}}
 		/>
 	);
@@ -400,15 +403,14 @@ describe('WorkbenchTerminalViewport', () => {
 		await openMenu();
 		expect(lookForAgents.mock.calls).toEqual([['panel-menu'], ['panel-menu']]);
 		fireEvent.click(screen.getByRole('menuitem', { name: 'Start Agent in this terminal' }));
+		fireEvent.click(await screen.findByRole('menuitem', { name: 'More Agents' }));
 		const list = (await screen.findByRole('menuitem', { name: 'Pi' })).closest<HTMLElement>(
 			'[role="menu"]',
 		);
 		if (list === null) throw new Error('The Agents stand in no menu.');
 		expect(lookForAgents).toHaveBeenLastCalledWith('list');
 		rendered.rerender(viewport(['Amp', 'Codex', 'Pi']));
-		expect(names(list)).toEqual(['Amp', 'Pi', 'Codex']);
-		fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'p' } });
-		expect(names(list)).toEqual(['Amp', 'Pi']);
+		expect(names(list)).toEqual(['Pi', 'Codex']);
 		rendered.unmount();
 		actionRuntime.dispose();
 	});

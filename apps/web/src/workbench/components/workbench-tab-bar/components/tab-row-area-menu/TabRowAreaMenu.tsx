@@ -12,7 +12,7 @@ import {
 import * as React from 'react';
 
 import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
-import { newTabMenuEntries } from '../../../../utils/new-tab-menu';
+import { newTabMenuEntries } from '../../../../utils/newTabMenuEntries';
 import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import styles from './TabRowAreaMenu.module.css';
 
@@ -43,7 +43,7 @@ export function TabRowAreaMenu({
 		if (newTabSections === undefined) return area;
 		return [
 			{
-				entries: () => newTabMenuEntries(newTabSections, intl),
+				entries: () => newTabMenuEntries(newTabSections),
 				icon: 'add',
 				id: 'new-tab',
 				kind: 'menu',

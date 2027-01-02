@@ -29,7 +29,7 @@ interface WorkbenchActionDropdownMenuContentProps {
 	readonly alignOffset?: number | undefined;
 	/** What a menu that opens without a trigger stands by, as one a finished pick opens. */
 	readonly anchor?: React.ComponentProps<typeof DropdownMenuContent>['anchor'];
-	readonly entries: readonly WorkbenchActionMenuEntry[];
+	readonly entries: DropdownMenuEntriesProps['entries'];
 	readonly finalFocus?: React.ComponentProps<typeof DropdownMenuContent>['finalFocus'];
 	/**
 	 * Whether opening highlights the first row that can be chosen, as a menu the keyboard opens from
@@ -78,14 +78,19 @@ export function WorkbenchActionDropdownMenuContent({
 			sideOffset={sideOffset}
 		>
 			{leading}
-			{leading === null || entries.length === 0 ? null : <DropdownMenuSeparator />}
+			{leading === null || (typeof entries !== 'function' && entries.length === 0) ? null : (
+				<DropdownMenuSeparator />
+			)}
 			<DropdownMenuEntries entries={entries} />
 		</DropdownMenuContent>
 	);
 }
 
 interface DropdownMenuEntriesProps {
-	readonly entries: readonly WorkbenchActionMenuEntry[];
+	/** The rows, or what reads them whenever the menu draws, which a closed menu never does. */
+	readonly entries:
+		| readonly WorkbenchActionMenuEntry[]
+		| (() => readonly WorkbenchActionMenuEntry[]);
 }
 
 /** A dropdown menu's rows, the menu's own or those of a menu within it. */
@@ -124,7 +129,7 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 	);
 	const groupItem = (group: WorkbenchActionMenuGroup) =>
 		group.columns === undefined ? (
-			<DropdownMenuGroup key={group.id}>
+			<DropdownMenuGroup key={group.id} aria-label={group.accessibleLabel}>
 				{group.label === undefined ? null : <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
 				{group.commands.map(commandItem)}
 			</DropdownMenuGroup>
@@ -143,9 +148,10 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 				{groupItem(group)}
 			</React.Fragment>
 		));
+	const rows = typeof entries === 'function' ? entries() : entries;
 	return (
 		<>
-			{entries.map((entry) => {
+			{rows.map((entry) => {
 				switch (entry.kind) {
 					case 'command':
 						return commandItem(entry);
@@ -184,13 +190,17 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 						);
 					case 'menu':
 						return (
-							<DropdownMenuSub key={entry.id}>
+							<DropdownMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
 								<DropdownMenuSubTrigger>
 									<ProductIcon name={entry.icon} size='menu-leading' />
 									<span className={styles['label']}>{entry.label}</span>
 								</DropdownMenuSubTrigger>
 								<DropdownMenuSubContent aria-label={entry.label}>
-									<NestedMenuEntries read={entry.entries} />
+									{entry.live === true ? (
+										<DropdownMenuEntries entries={entry.entries} />
+									) : (
+										<NestedMenuEntries read={entry.entries} />
+									)}
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 						);
@@ -216,7 +226,7 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 function NestedMenuEntries({
 	read,
 }: {
-	readonly read: () => DropdownMenuEntriesProps['entries'];
+	readonly read: () => readonly WorkbenchActionMenuEntry[];
 }): React.ReactNode {
 	const [entries] = React.useState(read);
 	return <DropdownMenuEntries entries={entries} />;

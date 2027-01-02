@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 
-import { OrchbeeI18nProvider, useOrchbeeIntl } from '@orchbee/i18n';
+import { OrchbeeI18nProvider } from '@orchbee/i18n';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { newTabCatalog } from '../../../utils/new-tab-menu';
 import { WorkbenchChildTerminalButton } from '../WorkbenchChildTerminalButton';
 
 beforeEach(() => {
@@ -27,8 +25,7 @@ const lookForAgents = vi.fn<() => void>();
 const start = vi.fn<(label: string) => void>();
 
 /** The button of a Panel that can start Zsh and `agents`, as the Workbench offers them. */
-function ButtonWithAgents({ agents }: { readonly agents: readonly string[] }): ReactNode {
-	const intl = useOrchbeeIntl();
+const button = (agents: readonly string[]) => {
 	const choices = (labels: readonly string[]) =>
 		labels.map((label) => ({
 			icon: 'terminal' as const,
@@ -38,19 +35,20 @@ function ButtonWithAgents({ agents }: { readonly agents: readonly string[] }): R
 		}));
 	const sections = [
 		{ choices: choices(['Zsh']), id: 'profiles' },
-		{ choices: choices(agents), id: 'agents', label: 'Agents' },
+		{ choices: choices(agents), id: 'agents' },
 	];
-	const catalog = agents.length === 0 ? undefined : newTabCatalog(sections, intl);
 	return (
-		<WorkbenchChildTerminalButton creation={{ catalog, create: () => undefined, lookForAgents }} />
+		<OrchbeeI18nProvider locale='en-US'>
+			<WorkbenchChildTerminalButton
+				creation={{
+					create: () => undefined,
+					lookForAgents,
+					sections: agents.length === 0 ? undefined : sections,
+				}}
+			/>
+		</OrchbeeI18nProvider>
 	);
-}
-
-const button = (agents: readonly string[]) => (
-	<OrchbeeI18nProvider locale='en-US'>
-		<ButtonWithAgents agents={agents} />
-	</OrchbeeI18nProvider>
-);
+};
 
 it('keeps the highlighted row while a lookup it asked for finds an Agent', async () => {
 	const rendered = render(button([]));
@@ -67,7 +65,7 @@ it('keeps the highlighted row while a lookup it asked for finds an Agent', async
 	const rows = () => screen.getAllByRole('menuitem').map((row) => row.textContent);
 	expect(rows()).toEqual(['Zsh', 'Amp', 'Pi']);
 	rendered.rerender(button(['Amp', 'Codex', 'Pi']));
-	expect(rows()).toEqual(['Zsh', 'Amp', 'Pi', 'Codex']);
+	expect(rows()).toEqual(['Zsh', 'Amp', 'Pi']);
 	fireEvent.click(third);
 	expect(start.mock.calls).toEqual([['Pi']]);
 });

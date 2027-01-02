@@ -78,6 +78,14 @@ fn agent_start_rows_parity_corpus_is_well_formed() {
         #[serde(deserialize_with = "Option::deserialize")]
         status: Option<Status>,
         rows: Vec<Row>,
+        menu: Option<Menu>,
+    }
+    /// How a menu that starts an Agent splits them: those it lists itself, and More Agents.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Menu {
+        listed: Vec<AgentStartSelector>,
+        more: Vec<AgentStartSelector>,
     }
     #[derive(Debug, Deserialize)]
     #[serde(rename_all = "kebab-case")]
@@ -204,6 +212,25 @@ fn agent_start_rows_parity_corpus_is_well_formed() {
                     );
                 }
             }
+        }
+        if let Some(Menu { listed, more }) = &case.expected.menu {
+            let mut split: Vec<_> = listed.iter().chain(more).copied().map(position).collect();
+            let mut startable: Vec<_> = case
+                .expected
+                .rows
+                .iter()
+                .filter_map(|row| match row {
+                    Row::Provider {
+                        provider_id,
+                        group: Group::Recent | Group::Installed,
+                        ..
+                    } => Some(position(*provider_id)),
+                    _ => None,
+                })
+                .collect();
+            split.sort_unstable();
+            startable.sort_unstable();
+            assert_eq!(split, startable, "{context}: menu");
         }
         // The Not found heading names the details listed under it.
         let details: Vec<Detail> = case

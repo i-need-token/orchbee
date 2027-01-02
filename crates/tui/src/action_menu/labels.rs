@@ -47,7 +47,7 @@ pub(crate) fn action_name(
     let label = label.filter(|_| !matches!(action, MenuAction::ChangeMachine));
     if let MenuAction::StartAgentInTab(provider) | MenuAction::StartAgentInChild(provider) = action
     {
-        // Under the Agents heading a row names only its Agent, as the picker does.
+        // A row names only its Agent, as the picker does.
         return crate::agent_provider::product_name(provider).to_owned();
     }
     if let (

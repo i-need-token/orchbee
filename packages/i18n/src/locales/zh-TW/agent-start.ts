@@ -14,6 +14,7 @@ export const zhTWAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': '找不到或無法檢查',
 	'agentStart.group.recent': '最近使用',
 	'agentStart.list': '代理程式',
+	'agentStart.more': '更多代理程式',
 	'agentStart.opensIn': '開啟位置',
 	'agentStart.place.newTab': '新分頁',
 	'agentStart.place.newWorktree': '新工作樹…',
@@ -27,6 +28,5 @@ export const zhTWAgentStartMessages = {
 	'agentStart.status.noInstalled': '找不到已安裝的代理程式。',
 	'agentStart.status.unsupported': '此平台不支援啟動代理程式。',
 	'agentStart.title': '啟動代理程式',
-	'agentStart.titleInWorkspace': '在 {name} 中啟動代理程式',
 	'agentStart.unavailable.otherMachine': '目前還無法在其他機器上啟動代理程式',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

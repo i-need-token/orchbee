@@ -42,8 +42,8 @@ requests a machine or context switch on opening or cancellation.
 
 The Panel menu follows Split down with a separated group of two rows, as the GUI's terminal and
 Panel menus do. **New child terminal** starts a child terminal with the default launch profile, and
-**Start in new child terminal ▸** lists the saved Launch Profiles and available Agents in the same
-order as the New Tab menu, under a search field. The second row is omitted where it would list the
+**Start in new child terminal ▸** lists the saved Launch Profiles and the Agents as the New Tab menu
+does, its More Agents ▸ included. The second row is omitted where it would list the
 default alone, such as on another machine than this computer, which starts its System shell alone.
 An Agent starts as the new shell's first command. The global menu holds the same rows, and also offers **Child terminals ▸** for a
 Panel with children: it lists the child terminals, where choosing the shown one returns to the main
@@ -189,23 +189,27 @@ lists Move Tab To…'s places under the group's name, grey alike while the group
 holds, and its row sends `tab.relocate` of the whole group, which keeps its name and color; this
 window then shows the group's first Tab where it lands. A Tab moved alone leaves its group.
 Right-clicking the new-Tab button, or a click on the `[v]` beside it, lists
-the saved launch profiles, the default first and marked Default, then a separated Agents section
-under its heading: every Agent the picker lists as Recent or Installed, in its order, by product
-name. `[v]` is painted only while the menu holds more than one row and the strip has room for it. An
+the saved launch profiles, the default first and marked Default, then, apart from them, Agents by
+product name: the five most used ones, which are the first five the picker lists as Recent or
+Installed, and **More Agents ▸** for the others. Up to six are all listed, without that row. Both
+lists keep the order of popularity whatever was started last, so starting an Agent moves no row.
+`[v]` is painted only while the menu holds more than one row and the strip has room for it. An
 Agent row starts that Agent in a new Tab of the current Workspace without a question, through the
 [Start Agent picker](start-agent-picker.md)'s new-Tab place. The rows come from the Session's Agent catalog as already held
 and are fixed when the menu opens, so a catalog that arrives later reorders nothing. Each opening also
 asks the Server to look again, as the lists of Agents in a child terminal's and a Workspace's menu do,
-so an Agent installed since is there at the next opening. A pane's and a Workspace's menu only lead to
+so an Agent installed since is there at the next opening, and in a More Agents ▸ opened after the
+lookup ended, which holds every Agent the menu beneath it does not list. A pane's and a Workspace's
+menu only lead to
 such a list and open for much else, so they ask once the last lookup is a minute old: on macOS and
 Linux one lookup starts the person's login shell. A menu whose terminals would start on another
-machine lists no Agent and asks for none. While a lookup runs the section lists what is
+machine lists no Agent and asks for none. While a lookup runs the menu lists what is
 known, and a provider still being checked or not found is never listed. Where the picker could not
 start an Agent in a new Tab — no Agent launch on this host, a Session that cannot start Agents, no
-catalog, or no current Workspace — the section is absent and the profiles stand alone. With a single profile and no section it opens no
+catalog, or no current Workspace — the profiles stand alone. With a single profile and no Agent it opens no
 menu, because a click already creates a Tab with the default. Where the new Tab would open on
 another machine than this computer, this menu and the global menu's new-Tab submenu hold that
-machine's System shell alone, marked Default, without the section, as
+machine's System shell alone, marked Default, without Agents, as
 [Remote machines](machines.md#change-machine) states. These menus open through the
 [group configuration owner](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 A pane menu, titled with the panel's name, leads with Copy for the focused panel, then holds
@@ -229,8 +233,9 @@ panel, then opens the [Find bar](native-terminal-find.md) on it. Both rows share
 rule: they are disabled with Terminal disconnected exactly when the shortcut would refuse with that
 notice. A panel too small for the bar keeps the row enabled; choosing it shows the bar's notice.
 
-The global menu, its new-Tab submenu, the `[v]` new-Tab menu and Start Agent ▸ include a query row;
-the last two scroll after twelve rows. Printable characters and Space edit the
+The global menu and its submenus, the Worktrees submenus and a More Agents ▸ of more than twelve
+rows include a query row. That More Agents ▸ shows twelve rows and scrolls, and its query finds the
+Agents the menu beneath it lists as well. Printable characters and Space edit the
 query directly; Backspace removes the previous grapheme, Ctrl+u clears it from the end, and the
 other shared readline keys of the [native line editor](native-line-editor.md) edit it at its cursor
 while arrows and Home/End keep navigating the menu. The query is limited
@@ -273,8 +278,8 @@ has the keyboard, or only as a key; it shows no reason, and choosing one changes
 that needs the clipboard, and the sidebar's search key without sidebar search, are hidden as their
 keys are. The new-Tab submenu retains quick default creation and also lists the confirmed device
 launch profiles, calling one without a name by the command it starts, System shell or Custom
-executable, as the GUI does, then the `[v]` menu's Agents section, so a search of the global menu
-for an Agent finds New Tab as well. Each saved choice names its profile and creates one Tab
+executable, as the GUI does, then every Agent, those the `[v]` menu lists itself first, so a search
+of the global menu for an Agent finds New Tab as well. Each saved choice names its profile and creates one Tab
 with that profile's literal executable and arguments; it never changes the shared default. System
 shell uses the native system-shell resolver only after the current origin establishes a direct local
 Session, independently of the configured default profile. A remote or unknown origin refuses that
@@ -580,13 +585,14 @@ Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown
 Worktrees ▸, [Open Ports & Processes](native-ports-and-processes.md), [Open Usage](native-usage-page.md) and a separated close section: Close Workspace… (shown as Close) and, where the Workspace directory is a
 linked non-bare checkout, a destructive Close and Remove Worktree…, the one Remove entry, which asks
 first and then closes the Workspace and deletes its checkout. Start Agent ▸ lists the new-Tab menu's
-Agents, fixed when the menu opens; a row starts that Agent in a new Tab of the addressed Workspace,
+Agents and its More Agents ▸, fixed when the menu opens; a row starts that Agent in a new Tab of the
+addressed Workspace,
 which it selects first when another Workspace is current. The row is absent while no Agent is found.
 Where the addressed Workspace's new Tabs open on another machine than this computer, Start Agent ▸
 is grey and its candidate words say "Agents can’t start on another machine yet", since the list is
 this computer's; the [machines](machines.md) document owns the rule.
 Worktrees ▸
-opens the Worktrees submenu, which a search field leads, as Start Agent ▸ does: typing filters its
+opens the Worktrees submenu, which a query row leads: typing filters its
 rows by name. It holds New Worktree…, which opens the New Worktree form with its defaults for the
 sidebar Create route and creates only on that form's Create, then, under the heading Open existing
 Worktree, the discovered non-bare checkouts no Workspace stands in, each named by its branch, else its

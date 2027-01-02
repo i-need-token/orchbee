@@ -22,10 +22,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-function sections(
-	agents: readonly string[],
-	submenuIcon: TabStripNewTabSection['submenuIcon'],
-): readonly TabStripNewTabSection[] {
+function sections(more: readonly string[]): readonly TabStripNewTabSection[] {
 	const choices = (labels: readonly string[]) =>
 		labels.map((label) => ({
 			icon: 'terminal' as const,
@@ -35,31 +32,25 @@ function sections(
 		}));
 	return [
 		{ choices: choices(['Zsh']), id: 'profiles' },
-		{ choices: choices(agents), id: 'agents', label: 'Agents', submenuIcon },
+		{
+			choices: choices(['Claude Code']),
+			id: 'agents',
+			more: { choices: choices(more), icon: 'agent', label: 'More Agents' },
+		},
 		{ choices: choices(['New Web Page']), id: 'pages' },
 	];
 }
 
-it.each([
-	{ listed: 'in a submenu', submenuIcon: 'agent' as const },
-	{ listed: 'among the rows', submenuIcon: undefined },
-])('moves no row as an Agent is found while the Agents stand $listed', async ({ submenuIcon }) => {
-	const menu = (agents: readonly string[]) => (
+it('moves no row of the open New Tab menu as an Agent is found', async () => {
+	const menu = (more: readonly string[]) => (
 		<OrchbeeI18nProvider locale='en-US'>
-			<TabRowAreaMenu
-				entries={undefined}
-				newTabSections={sections(agents, submenuIcon)}
-				onRestore={undefined}
-			/>
+			<TabRowAreaMenu entries={undefined} newTabSections={sections(more)} onRestore={undefined} />
 		</OrchbeeI18nProvider>
 	);
 	const rendered = render(menu(['Amp', 'Pi']));
 	fireEvent.click(screen.getByRole('button'));
 	fireEvent.click(await screen.findByRole('menuitem', { name: 'New Tab' }));
-	await screen.findByRole('menuitem', { name: 'Zsh' });
-	if (submenuIcon !== undefined) {
-		fireEvent.click(screen.getByRole('menuitem', { name: 'Agents' }));
-	}
+	fireEvent.click(await screen.findByRole('menuitem', { name: 'More Agents' }));
 	await screen.findByRole('menuitem', { name: 'Pi' });
 	const rows = () => screen.getAllByRole('menuitem').map((row) => row.textContent);
 	const before = rows();

@@ -56,12 +56,6 @@ export type WorkbenchAgentStartMachine = (
 	workspaceId?: string,
 ) => string;
 
-/** The Workspace a sidebar start opens its new Tab in, and the name its row shows. */
-export interface WorkbenchAgentStartWorkspace {
-	readonly id: string;
-	readonly name: string;
-}
-
 /** Sidebar entry points backed by the Agent catalogs of the machines the Workspaces are on. */
 export interface WorkbenchWorkspaceAgentLaunch {
 	/**

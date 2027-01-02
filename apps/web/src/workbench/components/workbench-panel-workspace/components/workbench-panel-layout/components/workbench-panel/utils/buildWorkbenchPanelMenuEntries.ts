@@ -6,6 +6,7 @@ import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 } from '../../../../../../../types/workbench-action-menu';
+import { newTabMenuEntries } from '../../../../../../../utils/newTabMenuEntries';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 interface WorkbenchPanelMenuOptions {
@@ -158,10 +159,9 @@ export function buildWorkbenchPanelMenuEntries({
 }
 
 /**
- * New child terminal, one row: where the New Tab button offers choices it opens every launch profile,
- * the default first, and every Agent under a search field, and where the default profile is the only
- * choice it starts one with it. Only a terminal has child terminals, so a Panel that shows a file or a
- * page has no such row.
+ * New child terminal, one row: where the New Tab button offers choices it opens that menu's launch
+ * profiles and Agents, and where the default profile is the only choice it starts one with it. Only a
+ * terminal has child terminals, so a Panel that shows a file or a page has no such row.
  */
 function childTerminalEntries(
 	panelId: string,
@@ -172,7 +172,8 @@ function childTerminalEntries(
 	if (panel?.content.kind !== 'terminal') return [];
 	const creation = view.childTerminalCreation(panelId);
 	if (creation === undefined) return [];
-	if (creation.catalog === undefined) {
+	const { sections } = creation;
+	if (sections === undefined) {
 		return [
 			{
 				icon: 'add',
@@ -185,11 +186,12 @@ function childTerminalEntries(
 	}
 	return [
 		{
-			...creation.catalog,
+			entries: () => newTabMenuEntries(sections),
 			icon: 'add',
 			id: 'new-child-terminal',
-			kind: 'search-submenu',
+			kind: 'menu',
 			label: view.messages.newChildTerminal,
+			live: true,
 			onOpenChange: (open) => {
 				if (open) creation.lookForAgents('list');
 			},
@@ -198,20 +200,20 @@ function childTerminalEntries(
 }
 
 /**
- * Start Agent in this terminal, one row above New child terminal: the Agents the New Tab menu lists,
- * under a search field, and the one chosen starts in the terminal the menu stands for, at its shell's
- * prompt, with the person's launch settings. A terminal that already runs an Agent keeps the row,
- * unavailable. A menu that stands for no terminal has no such row, nor has one where the window
- * starts no Agent in a running terminal.
+ * Start Agent in this terminal, one row above New child terminal: the Agents as the New Tab menu lists
+ * them, and the one chosen starts in the terminal the menu stands for, at its shell's prompt, with the
+ * person's launch settings. A terminal that already runs an Agent keeps the row, unavailable. A menu
+ * that stands for no terminal has no such row, nor has one where the window starts no Agent in a
+ * running terminal.
  */
 function terminalAgentStartEntries(
 	panelId: string,
 	presentationId: string | null,
 	view: WorkbenchPanelWorkspaceView,
 ): readonly WorkbenchActionMenuEntry[] {
-	const catalog =
+	const sections =
 		presentationId === null ? undefined : view.terminalAgentStart?.(panelId, presentationId);
-	if (presentationId === null || catalog === undefined) return [];
+	if (presentationId === null || sections === undefined) return [];
 	const row = {
 		icon: 'agent',
 		id: 'start-agent-in-terminal',
@@ -222,8 +224,9 @@ function terminalAgentStartEntries(
 		: [
 				{
 					...row,
-					...catalog,
-					kind: 'search-submenu',
+					entries: () => newTabMenuEntries(sections),
+					kind: 'menu',
+					live: true,
 					onOpenChange: (open) => {
 						if (open) view.childTerminalCreation(panelId)?.lookForAgents('list');
 					},

@@ -2,12 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { projectWorkbenchAgentLaunchChoices } from '../projectWorkbenchAgentLaunchChoices';
 import { projectWorkbenchAgentStartRows } from '../projectWorkbenchAgentStartRows';
 
 const stateSchema = z.enum(['cant-check', 'checking', 'found', 'not-found', 'unknown']);
 const groupSchema = z.enum(['installed', 'not-checked', 'not-found', 'recent']);
 
-/** The shared Agent start rows corpus, which the TUI's picker satisfies too. */
+/** The shared Agent start rows corpus, which the TUI's picker and menus satisfy too. */
 const corpus = z
 	.strictObject({
 		cases: z.array(
@@ -29,6 +30,9 @@ const corpus = z
 				}),
 				expanded: z.boolean(),
 				expected: z.strictObject({
+					menu: z
+						.strictObject({ listed: z.array(z.string()), more: z.array(z.string()) })
+						.optional(),
 					rows: z.array(
 						z.discriminatedUnion('kind', [
 							z.strictObject({
@@ -72,8 +76,14 @@ const corpus = z
 describe('Start Agent rows', () => {
 	it.each(corpus.cases.map((entry) => [entry.name, entry] as const))(
 		'%s',
-		(_name, { catalog, expanded, expected, query }) => {
+		(_name, { catalog, expanded, expected: { menu, ...expected }, query }) => {
 			expect(projectWorkbenchAgentStartRows(catalog, query, expanded)).toStrictEqual(expected);
+			if (menu === undefined) return;
+			const { listed, more } = projectWorkbenchAgentLaunchChoices(catalog);
+			expect({
+				listed: listed.map(({ providerId }) => providerId),
+				more: more.map(({ providerId }) => providerId),
+			}).toStrictEqual(menu);
 		},
 	);
 });

@@ -14,6 +14,7 @@ export const zhCNAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': '未找到或无法检查',
 	'agentStart.group.recent': '最近使用',
 	'agentStart.list': 'Agent',
+	'agentStart.more': '更多 Agent',
 	'agentStart.opensIn': '打开位置',
 	'agentStart.place.newTab': '新标签页',
 	'agentStart.place.newWorktree': '新工作树…',
@@ -27,6 +28,5 @@ export const zhCNAgentStartMessages = {
 	'agentStart.status.noInstalled': '未找到已安装的 Agent。',
 	'agentStart.status.unsupported': '此平台尚不支持启动 Agent。',
 	'agentStart.title': '启动 Agent',
-	'agentStart.titleInWorkspace': '在 {name} 中启动 Agent',
 	'agentStart.unavailable.otherMachine': '暂时不能在别的机器上启动 Agent',
 } as const satisfies Readonly<Record<AgentStartMessageId, string>>;

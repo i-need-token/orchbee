@@ -52,7 +52,6 @@ import {
 	suppressDuplicateNavigationContextMenu,
 } from '../../utils/navigation-row-menu';
 import { workspaceMoveToProjectMenu } from '../../utils/workspaceMoveToProjectMenu';
-import { WorkspaceAgentLaunchMenu } from '../workspace-agent-launch-menu/WorkspaceAgentLaunchMenu';
 import { WorkspaceAgentList } from '../workspace-agent-list/WorkspaceAgentList';
 import { WorkspaceAgentStatusLine } from '../workspace-agent-status-line/WorkspaceAgentStatusLine';
 import { WorkspaceMainAgentLine } from '../workspace-main-agent-line/WorkspaceMainAgentLine';
@@ -281,7 +280,7 @@ export function WorkspaceNavigationRow(
 		...(fileBarMenu === undefined
 			? []
 			: [...fileBarMenu.entries(workspace.id), FILE_BAR_SEPARATOR]),
-		...(agentMenu === undefined ? [] : [agentMenu.submenu(startTarget)]),
+		...(agentMenu === undefined ? [] : [agentMenu.submenu(workspace.id)]),
 		workspaceMoveToProjectMenu({
 			icons: icons?.choices,
 			messages,
@@ -355,7 +354,7 @@ export function WorkspaceNavigationRow(
 					onOpenChange={(open, details) => {
 						if (open) {
 							refreshWorktrees(workspace.id);
-							agentMenu?.refresh(workspace.id);
+							agentMenu?.opens(workspace.id);
 						}
 						menuFocus.onOpenChange(workspace.id, open, details);
 					}}
@@ -461,8 +460,11 @@ export function WorkspaceNavigationRow(
 									) : null}
 									{agentMenu !== undefined && agentsUnavailable === undefined ? (
 										<Tooltip>
-											<WorkspaceAgentLaunchMenu
-												menu={agentMenu}
+											<WorkbenchSidebarDropdownMenu
+												onOpenChange={(open) => {
+													if (open) agentMenu.opens(workspace.id);
+												}}
+												entries={() => agentMenu.entries(workspace.id)}
 												trigger={
 													<TooltipTrigger
 														render={
@@ -478,7 +480,6 @@ export function WorkspaceNavigationRow(
 													/>
 												}
 												triggerContent={<ProductIcon name='add' />}
-												workspace={startTarget}
 											/>
 											<TooltipContent side='bottom'>{agentMenu.label}</TooltipContent>
 										</Tooltip>
@@ -488,7 +489,7 @@ export function WorkspaceNavigationRow(
 											onOpenChange={(open) => {
 												if (!open) return;
 												refreshWorktrees(workspace.id);
-												agentMenu?.refresh(workspace.id);
+												agentMenu?.opens(workspace.id);
 											}}
 											entries={menuEntries}
 											trigger={

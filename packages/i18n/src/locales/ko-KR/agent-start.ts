@@ -14,6 +14,7 @@ export const koKRAgentStartMessages = {
 	'agentStart.group.notFoundOrCantCheck': '찾을 수 없거나 확인하지 못함',
 	'agentStart.group.recent': '최근 항목',
 	'agentStart.list': '에이전트',
+	'agentStart.more': '에이전트 더 보기',
 	'agentStart.opensIn': '열 위치',
 	'agentStart.place.newTab': '새 탭',
 	'agentStart.place.newWorktree': '새 작업 트리…',
@@ -27,6 +28,5 @@ export const koKRAgentStartMessages = {
 	'agentStart.status.noInstalled': '설치된 에이전트가 없습니다.',
 	'agentStart.status.unsupported': '이 플랫폼에서는 에이전트 시작을 지원하지 않습니다.',
 	'agentStart.title': '에이전트 시작',
-	'agentStart.titleInWorkspace': '{name}에서 에이전트 시작',
 	'agentStart.unavailable.otherMachine': '아직 다른 머신에서는 에이전트를 시작할 수 없습니다.',
 } as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

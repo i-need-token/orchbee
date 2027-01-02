@@ -431,6 +431,8 @@ pub enum MenuAction {
     StartAgent,
     /// A Workspace's Start Agent submenu of the Agents its new Tab can start.
     WorkspaceAgents,
+    /// The submenu of the Agents a menu does not list itself.
+    MoreAgents,
     /// A new-Tab menu or Start Agent submenu row: starts this provider in a new Tab of the current
     /// Workspace, or of the submenu's Workspace.
     StartAgentInTab(&'static str),
@@ -609,6 +611,7 @@ impl MenuAction {
                 | Self::WorkspaceWorktrees
                 | Self::ChangeMachine
                 | Self::WorkspaceAgents
+                | Self::MoreAgents
                 | Self::AgentConfirmations
         )
     }
@@ -729,6 +732,7 @@ impl MenuAction {
             | Self::DeleteProject
             // The menu's owner runs these through the picker's own new-Tab start.
             | Self::WorkspaceAgents
+            | Self::MoreAgents
             | Self::StartAgentInTab(_)
             | Self::ChildTerminalCreation
             | Self::ChildTerminalChoices

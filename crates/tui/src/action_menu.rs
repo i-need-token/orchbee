@@ -84,6 +84,12 @@ pub enum MenuTarget {
     Machines(Box<Self>),
     /// One Workspace's Start Agent submenu: the Agents the new-Tab menu lists, starting there.
     WorkspaceAgents(crate::workbench_projection::ClientContextLocation),
+    /// The More Agents submenu of `level`, a menu that starts Agents: every other Agent than the
+    /// ones in `listed`, which that menu lists itself and a search here finds too.
+    MoreAgents {
+        level: Box<Self>,
+        listed: Vec<&'static str>,
+    },
     /// One Project's New Workspace submenu: New Workspace, the directory choice and its folders.
     WorkspaceCreation(orchbee_workbench_protocol::WorkbenchProjectId),
     /// What one row of a Ports & Processes page offers.
@@ -104,6 +110,19 @@ impl MenuTarget {
             Self::Global => false,
             Self::Drawn { target, .. } => target.context_menu(),
             _ => true,
+        }
+    }
+
+    /// Whether `action` shows only once a search finds it: a key's row, which nothing runs, and in
+    /// More Agents ▸ an Agent the menu beneath it lists.
+    pub(crate) fn waits_for_search(&self, action: &MenuAction) -> bool {
+        match (self, action) {
+            (_, MenuAction::Key(_)) => true,
+            (
+                Self::MoreAgents { listed, .. },
+                MenuAction::StartAgentInTab(agent) | MenuAction::StartAgentInChild(agent),
+            ) => listed.contains(agent),
+            _ => false,
         }
     }
 
@@ -717,6 +736,8 @@ pub(crate) const MAXIMUM_ACTION_MENU_QUERY_BYTES: usize = 128;
 /// The longest menu: a Tab menu with every group of its Workspace, or the global menu with every
 /// built-in row, every key row and up to 64 configured commands.
 const MAXIMUM_MENU_ROWS: usize = orchbee_workbench_protocol::MAXIMUM_TAB_GROUPS_PER_CONTEXT + 128;
+/// The rows More Agents ▸ shows at once. A longer list scrolls and leads with its query.
+pub(crate) const MAXIMUM_AGENT_ROWS: usize = 12;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum GlobalMenuGroup {
@@ -800,11 +821,11 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
     }
 }
 
-/// The new-Tab menu's Agents section: its provider rows.
+/// The rows that start an Agent in a new terminal, and the way to more of them.
 const fn agent_row(action: &MenuAction) -> bool {
     matches!(
         action,
-        MenuAction::StartAgentInTab(_) | MenuAction::StartAgentInChild(_)
+        MenuAction::StartAgentInTab(_) | MenuAction::StartAgentInChild(_) | MenuAction::MoreAgents
     )
 }
 
@@ -826,13 +847,6 @@ fn heading_before(
     let previous = index.checked_sub(1).map(|index| &actions[index]);
     if let MenuTarget::Machines(level) = source {
         return (index == 0).then(|| machines_heading(level));
-    }
-    if matches!(
-        source,
-        MenuTarget::TabCreate(_) | MenuTarget::TabProfiles(_) | MenuTarget::ChildProfiles(_)
-    ) {
-        return (agent_row(&actions[index]) && !previous.is_some_and(agent_row))
-            .then_some(MenuHeading::Agents);
     }
     if matches!(source, MenuTarget::UsagePage(_)) {
         return (index == 0 && matches!(actions[index], MenuAction::UsageAct(Act::Divide(_))))
@@ -925,7 +939,7 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         // What every Agent's row shows is no act on this one.
         MenuAction::SidebarRowEnd { .. } => !matches!(previous, MenuAction::SidebarRowEnd { .. }),
         MenuAction::OpenWorktreeAt(_) => !matches!(previous, MenuAction::OpenWorktreeAt(_)),
-        // The new-Tab menu's Agents follow its shells as their own section.
+        // A menu's Agents follow its shells as their own section.
         action if agent_row(action) => !agent_row(previous),
         // The pane's copy row is its own group above the split and close commands.
         MenuAction::SplitPanel(_) => matches!(previous, MenuAction::CopySelection),
@@ -1435,11 +1449,15 @@ impl ActionMenu {
         let searchable = match &source {
             MenuTarget::Global
             | MenuTarget::TabCreate(_)
-            | MenuTarget::TabProfiles(_)
-            | MenuTarget::ChildProfiles(_)
-            | MenuTarget::WorkspaceAgents(_)
             | MenuTarget::WorkspaceWorktrees(_)
             | MenuTarget::CreationWorktrees(_) => true,
+            MenuTarget::MoreAgents { .. } => {
+                actions
+                    .iter()
+                    .filter(|action| !source.waits_for_search(action))
+                    .count()
+                    > MAXIMUM_AGENT_ROWS
+            }
             // Past eight saved machines the list leads with its query row; This computer is the
             // one row that is no saved machine.
             MenuTarget::Machines(_) => {
@@ -1451,9 +1469,9 @@ impl ActionMenu {
             }
             _ => false,
         };
-        // Key rows wait for a search, as the renderer shows them.
+        // Rows that wait for a search are in no unsearched menu, as the renderer shows it.
         let result_actions = (0..actions.len())
-            .filter(|index| !matches!(actions[*index], MenuAction::Key(_)))
+            .filter(|index| !source.waits_for_search(&actions[*index]))
             .collect();
         self.menu = Some(Menu {
             source,

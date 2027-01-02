@@ -1968,93 +1968,51 @@ describe('TabStrip', () => {
 		expect(screen.queryByRole('menu')).toBeNull();
 	});
 
-	it('opens for a labelled section beside a single choice, whose rows run their own pick', () => {
-		const model = createModel();
-		const selected: string[] = [];
-		const choice = (id: string, label: string): TabStripNewTabChoice => ({
-			icon: 'agent',
-			id,
-			label,
-			select: () => selected.push(id),
-		});
-		render(
-			<TabStrip
-				model={model}
-				newTabSections={[
-					{ choices: [{ ...choice('zsh', 'Zsh'), icon: 'terminal' }], id: 'profiles' },
-					{
-						choices: [choice('codex', 'Codex'), choice('more', 'More Agents…')],
-						id: 'agents',
-						label: 'Agents',
-					},
-				]}
-			/>,
-		);
-
-		fireEvent.contextMenu(screen.getByRole('button', { name: 'New tab' }), {
-			clientX: 1000,
-			clientY: 30,
-		});
-		const menu = screen.getByRole('menu', { name: 'New tab menu' });
-		// The heading names the section; it is no row of its own.
-		expect(within(menu).getByText('Agents')).toBeTruthy();
-		expect(
-			within(menu)
-				.getAllByRole('menuitem')
-				.map((item) => item.textContent),
-		).toEqual(['Zsh', 'Codex', 'More Agents…']);
-		fireEvent.click(within(menu).getByRole('menuitem', { name: 'Codex' }));
-		expect(selected).toEqual(['codex']);
-	});
-
-	it('asks for new choices as the menu opens and adds a later one after the rows already shown', () => {
+	it('asks for new choices as the menu opens and adds a later one to the end of a submenu alone', () => {
 		const model = createModel();
 		const onMenuOpen = vi.fn<() => void>();
-		const strip = (agents: readonly string[]) => (
+		const selected: string[] = [];
+		const choices = (labels: readonly string[]): readonly TabStripNewTabChoice[] =>
+			labels.map((label) => ({
+				icon: 'agent',
+				id: label,
+				label,
+				select: () => selected.push(label),
+			}));
+		const strip = (listed: readonly string[], rest: readonly string[]) => (
 			<TabStrip
 				model={model}
 				newTabSections={[
+					{ choices: choices(['Zsh']), id: 'profiles' },
 					{
-						choices: [
-							{ icon: 'terminal', id: 'zsh', label: 'Zsh', select: () => undefined },
-							{ icon: 'terminal', id: 'fish', label: 'Fish', select: () => undefined },
-						],
-						id: 'profiles',
-					},
-					{
-						choices: agents.map((label) => ({
-							icon: 'agent',
-							id: label,
-							label,
-							select: () => undefined,
-						})),
+						choices: choices(listed),
 						id: 'agents',
 						label: 'Agents',
+						more: { choices: choices(rest), icon: 'agent', label: 'More Agents' },
 						onMenuOpen,
-						submenuIcon: 'agent',
 					},
 				]}
 			/>
 		);
-		const { rerender } = render(strip([]));
-		const newTabButton = screen.getByRole('button', { name: 'New tab' });
-		const openMenu = () => fireEvent.contextMenu(newTabButton, { clientX: 1000, clientY: 30 });
-		// A section without choices yet asks too, since its first choice is what the lookup may find.
-		openMenu();
-		expect(onMenuOpen).toHaveBeenCalledOnce();
-		fireEvent.click(screen.getByRole('menuitem', { name: 'Fish' }));
-
-		rerender(strip(['Amp', 'Pi']));
-		openMenu();
-		expect(onMenuOpen).toHaveBeenCalledTimes(2);
-		fireEvent.click(screen.getByRole('menuitem', { name: 'Agents' }));
-		const listed = () =>
-			within(screen.getByRole('menu', { name: 'Agents' }))
+		const rows = (name: string) =>
+			within(screen.getByRole('menu', { name }))
 				.getAllByRole('menuitem')
 				.map((item) => item.textContent);
-		expect(listed()).toEqual(['Amp', 'Pi']);
-		rerender(strip(['Amp', 'Codex', 'Pi']));
-		expect(listed()).toEqual(['Amp', 'Pi', 'Codex']);
+		const { rerender } = render(strip(['Codex'], ['Amp', 'Pi']));
+		fireEvent.contextMenu(screen.getByRole('button', { name: 'New tab' }), {
+			clientX: 1000,
+			clientY: 30,
+		});
+		expect(onMenuOpen).toHaveBeenCalledOnce();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'More Agents' }));
+		expect(rows('More Agents')).toEqual(['Amp', 'Pi']);
+
+		// A lookup found Cline, and Pi counts among the most used by now.
+		rerender(strip(['Codex', 'Pi'], ['Amp', 'Cline']));
+		expect(rows('New tab menu')).toEqual(['Zsh', 'Codex', 'More Agents']);
+		expect(rows('More Agents')).toEqual(['Amp', 'Pi', 'Cline']);
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Cline' }));
+		expect(selected).toEqual(['Cline']);
 	});
 
 	it('asks for new choices on a right-click that opens no menu for want of a second one', () => {
@@ -2067,7 +2025,7 @@ describe('TabStrip', () => {
 						choices: [{ icon: 'terminal', id: 'zsh', label: 'Zsh', select: () => undefined }],
 						id: 'profiles',
 					},
-					{ choices: [], id: 'agents', label: 'Agents', onMenuOpen, submenuIcon: 'agent' },
+					{ choices: [], id: 'agents', onMenuOpen },
 				]}
 			/>,
 		);

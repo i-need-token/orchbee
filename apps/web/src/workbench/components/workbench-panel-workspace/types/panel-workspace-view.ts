@@ -1,4 +1,5 @@
 import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
+import type { TabStripNewTabSection } from '@orchbee/tab-strip';
 
 import type { TerminalCloseImpact } from '../../../model/terminal-close-impact';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
@@ -23,7 +24,6 @@ import type {
 	WorkbenchWebPageMenu,
 } from '../../../types/workbench-web-pages';
 import type {
-	WorkbenchActionMenuCatalog,
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
@@ -230,7 +230,7 @@ export interface WorkbenchPanelWorkspaceView {
 	 * where the window starts no Agent in a running terminal, which leaves the Panel menu's row out.
 	 */
 	readonly terminalAgentStart?:
-		| ((panelId: string, presentationId: string) => WorkbenchActionMenuCatalog | undefined)
+		| ((panelId: string, presentationId: string) => readonly TabStripNewTabSection[] | undefined)
 		| undefined;
 	/**
 	 * Where every child terminal drawer in the window starts below the top of its Panel's terminal

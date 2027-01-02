@@ -38,6 +38,8 @@ export interface WorkbenchActionMenuCommand {
 }
 
 export interface WorkbenchActionMenuGroup {
+	/** The group's accessible name where no `label` heads it, as its rows' marks say what they are. */
+	readonly accessibleLabel?: string | undefined;
 	/**
 	 * The names of up to four columns its rows end with, as Change machine's figures stand: its label
 	 * ends with them, each over the cells under it, and the menu holding it widens to fit them.
@@ -73,6 +75,10 @@ interface WorkbenchActionMenuNested {
 	readonly id: string;
 	readonly kind: 'menu';
 	readonly label: string;
+	/** Reads `entries` again whenever the menu draws, for a list whose owner keeps its rows in place. */
+	readonly live?: boolean | undefined;
+	/** Hears the menu open and close, as a list that looks for more only while open does. */
+	readonly onOpenChange?: ((open: boolean) => void) | undefined;
 }
 
 /**
@@ -85,7 +91,7 @@ export interface WorkbenchActionMenuCatalog {
 	readonly searchLabel: string;
 }
 
-/** A catalog that is a menu's whole content, as the menu of a split button's arrow is. */
+/** A catalog that is a menu's whole content, as a button that opens the list of machines has it. */
 interface WorkbenchActionMenuCatalogContent extends WorkbenchActionMenuCatalog {
 	readonly id: string;
 	readonly kind: 'catalog';

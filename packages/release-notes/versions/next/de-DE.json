@@ -72,8 +72,8 @@
 		"text": "Die Zeile eines Agenten in der Seitenleiste gehört jetzt ganz dem Titel. Zeigen Sie darauf, und eine Karte nennt den vollständigen Titel, den Status und das Produkt. Mit den Augensymbolen auf dieser Karte blenden Sie in jeder Zeile die Dauer oder einen Kurznamen wie `claude` oder `agy` ein."
 	},
 	"new-tab-agents": {
-		"title": "Agenten direkt im Menü „Neuer Tab“",
-		"text": "Bei bis zu fünf installierten Agenten führt das Menü jeden direkt auf, sodass Sie ihn ohne Untermenü starten."
+		"title": "Ihre meistgenutzten Agenten direkt in den Menüs",
+		"text": "Jedes Menü, das einen Agenten startet, führt Ihre fünf meistgenutzten direkt auf. Die übrigen stehen unter **Weitere Agenten**, bei einer langen Liste mit Suchfeld."
 	},
 	"codex-resume-line": {
 		"title": "Sehen, wann ein angehaltener Codex weitermacht",
