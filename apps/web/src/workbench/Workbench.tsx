@@ -87,6 +87,7 @@ import { WorkbenchDockedOwnView } from './components/workbench-docked-own-view/W
 import { useWorkbenchDockedOwnViewPanels } from './hooks/useWorkbenchDockedOwnViewPanels';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
+import { WorkbenchWindowPage } from './components/workbench-window-page/WorkbenchWindowPage';
 import { WorkbenchWindowStartPlace } from './components/workbench-window-start-place/WorkbenchWindowStartPlace';
 import { NameDialog } from './components/name-dialog/NameDialog';
 import { NewProjectDialog } from './components/new-project-dialog/NewProjectDialog';
@@ -194,6 +195,7 @@ import { captureDividerPointer } from './utils/captureDividerPointer';
 import { resolveWorkbenchFileBarFromTarget } from './utils/workbench-focus-dom';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWorkbenchProcessesPages } from './processes-page/useWorkbenchProcessesPages';
+import type { WorkspacePageKind } from './workspace-pages/findWorkspacePage';
 import { useWorkbenchUsagePages } from './usage-page/useWorkbenchUsagePages';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
 import { useWebPageNames } from './web-pages/useWebPageNames';
@@ -531,6 +533,14 @@ export function Workbench({
 	// keys, and no Workspace shows one empty Area. A docked Area maximized in this window covers the
 	// others and the File Bar's place until restored, or until the keys go to another docked Area.
 	const { activeLocation } = view.projectWorkspaceState;
+	// The page a window without a Workspace shows in its own place, until one opens.
+	const [windowPage, setWindowPage] = React.useState<WorkspacePageKind | null>(null);
+	if (windowPage !== null && activeLocation.kind === 'workspace') setWindowPage(null);
+	const emptyWindow = React.useRef<HTMLDivElement>(null);
+	const closeWindowPage = useMemoizedFn(() => {
+		emptyWindow.current?.focus({ focusVisible: false, preventScroll: true });
+		setWindowPage(null);
+	});
 	const shownWorkspace =
 		activeLocation.kind === 'workspace'
 			? findWorkbenchWorkspace(view.projectWorkspaceState, activeLocation.workspaceId)
@@ -1159,6 +1169,7 @@ export function Workbench({
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
 		scope: view.actionScope,
+		showInWindow: setWindowPage,
 		webContents: authority.webContents,
 		webPages: webPageHost?.pages ?? null,
 	});
@@ -1181,6 +1192,7 @@ export function Workbench({
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
 		scope: view.actionScope,
+		showInWindow: setWindowPage,
 		usage: authority.usage,
 	});
 	useWebPageOpening({
@@ -1542,7 +1554,6 @@ export function Workbench({
 		openSettings: view.settings,
 		openShortcuts: view.shortcuts,
 		openUsagePage: openShownUsagePage === undefined ? undefined : openUsagePageFromMenu,
-		pagesAvailable: activeLocation.kind === 'workspace',
 		processesPageShortcutLabel: shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage),
 		settingsLabel: view.settingsLabel,
 		settingsShortcutLabel: view.settingsShortcutLabel,
@@ -2319,6 +2330,8 @@ export function Workbench({
 						className={styles['emptyWindow']}
 						data-slot='workbench-empty-window'
 						onDoubleClick={context === null ? undefined : view.onEmptyContentDoubleClick}
+						ref={emptyWindow}
+						tabIndex={context === null ? -1 : undefined}
 					>
 						{view.emptyWorkspace === null ? null : (
 							<WorkbenchEmptyWorkspace
@@ -2331,8 +2344,17 @@ export function Workbench({
 								)}
 							/>
 						)}
-						{view.projectWorkspaceState.workspaces.length > 0 ? null : (
+						{view.projectWorkspaceState.workspaces.length > 0 || windowPage !== null ? null : (
 							<WorkbenchNoWorkspace startWork={view.startWork} />
+						)}
+						{windowPage === null ? null : (
+							<WorkbenchWindowPage
+								key={windowPage}
+								kind={windowPage}
+								processes={processesPages.host}
+								usage={usagePages.host}
+								onClose={closeWindowPage}
+							/>
 						)}
 					</div>
 				)}

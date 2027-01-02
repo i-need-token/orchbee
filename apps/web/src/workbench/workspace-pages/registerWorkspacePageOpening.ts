@@ -43,19 +43,19 @@ interface RegisterWorkspacePageOpeningOptions {
 	readonly page: WorkspacePage;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
+	/** Shows the page in the window itself, which has no Workspace to open it in. */
+	readonly showInWindow: (kind: WorkspacePageKind) => void;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
 const ENABLED: ActionAvailability = { kind: 'enabled' };
-const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
-/** The Workspace it would open in is gone. */
-const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
 /**
  * Opening a page a Workspace has one of: opening it again goes to where it is, and a new one comes up
  * large in the Workspace's floating window. The page then takes the keyboard, unless the person went on
- * to something else meanwhile.
+ * to something else meanwhile. What it shows belongs to no Workspace, so a window without one shows it
+ * too, in its own place.
  */
 export function registerWorkspacePageOpening({
 	beginTerminalHandover,
@@ -64,6 +64,7 @@ export function registerWorkspacePageOpening({
 	page: { id, kind, messages },
 	projectWorkspaceRuntime: runtime,
 	scope,
+	showInWindow,
 	typedRuntime,
 }: RegisterWorkspacePageOpeningOptions): ActionDisposable {
 	/** The Workspace the window shows; null while there is none. */
@@ -96,11 +97,15 @@ export function registerWorkspacePageOpening({
 				concurrencyKey: () => id,
 				mode: 'foreground',
 			},
-			getAvailability: () => (shownWorkspace() === null ? HIDDEN : ENABLED),
+			getAvailability: () => ENABLED,
 			handler: {
 				execute: async (context) => {
 					const workspaceId = shownWorkspace();
-					if (workspaceId === null) return SCOPE_CHANGED;
+					if (workspaceId === null) {
+						context.markCommitted();
+						showInWindow(kind);
+						return COMPLETED;
+					}
 					const origin = runtime.getSnapshot().activeLocation;
 					const handover = beginTerminalHandover();
 					const stays = (): boolean =>

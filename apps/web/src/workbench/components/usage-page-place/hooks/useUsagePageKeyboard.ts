@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import type { WorkbenchUsagePageHost } from '../../../../../../../../../types/workbench-usage-page';
+import type { WorkbenchUsagePageHost } from '../../../types/workbench-usage-page';
 
 interface UsagePageKeyboardOptions extends Pick<WorkbenchUsagePageHost, 'bindFocus'> {
 	readonly autoFocus: boolean;
@@ -9,7 +9,7 @@ interface UsagePageKeyboardOptions extends Pick<WorkbenchUsagePageHost, 'bindFoc
 }
 
 /**
- * Gives the page the keyboard while its Panel is to have it, and whenever the window asks for the page
+ * Gives the page the keyboard while what holds it is to have it, and whenever the window asks for the page
  * by its content. What holds the keyboard inside the page keeps it.
  */
 export function useUsagePageKeyboard(

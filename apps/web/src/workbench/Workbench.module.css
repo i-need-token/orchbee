@@ -531,4 +531,5 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 
 .emptyWindow {
 	height: 100%;
+	outline: none;
 }

@@ -26,6 +26,7 @@ import type {
 	WorkbenchUsage,
 } from '../types/workbench-usage';
 import type { UsagePageSource, WorkbenchUsagePageHost } from '../types/workbench-usage-page';
+import type { WorkspacePageKind } from '../workspace-pages/findWorkspacePage';
 import type { WorkspacePage } from '../workspace-pages/registerWorkspacePageOpening';
 import { useWorkspacePage, type WorkspacePageDoor } from '../workspace-pages/useWorkspacePage';
 
@@ -42,6 +43,8 @@ interface UseWorkbenchUsagePagesOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench's scope, where the page's command is registered and run. */
 	readonly scope: ActionScope;
+	/** Shows the page in the window itself while that shows no Workspace; the same function always. */
+	readonly showInWindow: (kind: WorkspacePageKind) => void;
 	/** What the Agents used on each machine; absent where the Session does not ask for it. */
 	readonly usage: WorkbenchUsage | undefined;
 }
@@ -70,6 +73,7 @@ export function useWorkbenchUsagePages({
 	projectWorkspaceRuntime,
 	reportActionOutcome,
 	scope,
+	showInWindow,
 	usage,
 }: UseWorkbenchUsagePagesOptions): WorkbenchUsagePages {
 	const intl = useOrchbeeIntl();
@@ -85,6 +89,7 @@ export function useWorkbenchUsagePages({
 		projectWorkspaceRuntime,
 		reportActionOutcome,
 		scope,
+		showInWindow,
 	});
 	const ask = useMemoizedFn(
 		(

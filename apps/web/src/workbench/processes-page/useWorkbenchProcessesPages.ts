@@ -37,7 +37,7 @@ import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
 import { createWebPageAddressOpening } from '../web-pages/createWebPageAddressOpening';
 import type { OpenTerminalPage } from '../web-pages/FloatingPageOpener';
-import { findWorkspacePage } from '../workspace-pages/findWorkspacePage';
+import { findWorkspacePage, type WorkspacePageKind } from '../workspace-pages/findWorkspacePage';
 import type { WorkspacePage } from '../workspace-pages/registerWorkspacePageOpening';
 import { useWorkspacePage, type WorkspacePageDoor } from '../workspace-pages/useWorkspacePage';
 import { registerProcessesPageTurn } from './registerProcessesPageTurn';
@@ -63,6 +63,8 @@ interface UseWorkbenchProcessesPagesOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench's scope, where the page's commands are registered and run. */
 	readonly scope: ActionScope;
+	/** Shows the page in the window itself while that shows no Workspace; the same function always. */
+	readonly showInWindow: (kind: WorkspacePageKind) => void;
 	/** The Session's commands on web pages; absent where it has none. */
 	readonly webContents: WorkbenchWebContents | undefined;
 	/** Desktop's pages; null where the window shows none. */
@@ -118,6 +120,7 @@ export function useWorkbenchProcessesPages({
 	projectWorkspaceRuntime,
 	reportActionOutcome,
 	scope,
+	showInWindow,
 	webContents,
 	webPages,
 }: UseWorkbenchProcessesPagesOptions): WorkbenchProcessesPages {
@@ -133,6 +136,7 @@ export function useWorkbenchProcessesPages({
 		projectWorkspaceRuntime,
 		reportActionOutcome,
 		scope,
+		showInWindow,
 	});
 	const [activity] = React.useState(() => new WorkbenchProcessesActivity());
 	React.useEffect(() => () => activity.dispose(), [activity]);

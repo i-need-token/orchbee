@@ -1,6 +1,8 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import { ProcessesPagePlace } from '../../../../../processes-page-place/ProcessesPagePlace';
+import { UsagePagePlace } from '../../../../../usage-page-place/UsagePagePlace';
 import { PanelConversationHeading } from '../../../../model/PanelConversationHeading';
 import {
 	firstPanel,
@@ -28,8 +30,6 @@ import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scr
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
 import { WorkbenchPanelPageCard } from './components/workbench-panel-page-card/WorkbenchPanelPageCard';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
-import { WorkbenchPanelProcesses } from './components/workbench-panel-processes/WorkbenchPanelProcesses';
-import { WorkbenchPanelUsage } from './components/workbench-panel-usage/WorkbenchPanelUsage';
 import { WorkbenchPanelWebPage } from './components/workbench-panel-web-page/WorkbenchPanelWebPage';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
 import { useMainViews } from './hooks/useMainViews';
@@ -285,17 +285,18 @@ export function WorkbenchPanel({
 					/>
 				) : null}
 				{shown.kind === 'processes' ? (
-					<WorkbenchPanelProcesses
+					<ProcessesPagePlace
 						autoFocus={contentAutoFocus}
-						content={shown}
+						contentId={shown.contentId}
 						host={view.processesPages}
 						shown={layer.mode === 'active'}
+						view={shown.view}
 					/>
 				) : null}
 				{shown.kind === 'usage' && view.usagePages !== null ? (
-					<WorkbenchPanelUsage
+					<UsagePagePlace
 						autoFocus={contentAutoFocus}
-						content={shown}
+						contentId={shown.contentId}
 						host={view.usagePages}
 						shown={layer.mode === 'active'}
 					/>

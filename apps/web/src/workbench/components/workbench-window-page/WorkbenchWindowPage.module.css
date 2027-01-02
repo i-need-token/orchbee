@@ -1,0 +1,75 @@
+/* The page fills the window's sheet, its title bar as a Panel's. */
+.root {
+	position: relative;
+	display: flex;
+	height: 100%;
+	min-width: 0;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.header {
+	box-sizing: border-box;
+	display: flex;
+	height: var(--ob-comp-workbench-panel-header-height);
+	flex: none;
+	align-items: center;
+	padding-inline-end: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-primary);
+	cursor: default;
+	user-select: none;
+}
+
+.titleGroup {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding-inline: var(--ob-comp-workbench-panel-title-inset) var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.kindIcon {
+	display: flex;
+	width: var(--ob-ref-size-icon-md);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+/* Text beside the icon sits on its center line (G19), as a Panel header's title does. */
+.title {
+	min-width: 0;
+	overflow: hidden;
+	padding-block: var(--ob-ref-space-1);
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
+.close {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.close:hover,
+.close:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+/* A finger gets a button as large as the header is high. */
+@media (pointer: coarse) {
+	.close {
+		width: var(--ob-comp-workbench-panel-header-height);
+		height: var(--ob-comp-workbench-panel-header-height);
+	}
+}
+
+.body {
+	position: relative;
+	min-height: 0;
+	flex: 1;
+}

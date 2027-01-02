@@ -13,7 +13,7 @@ import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorit
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
-import { findWorkspacePage } from './findWorkspacePage';
+import { findWorkspacePage, type WorkspacePageKind } from './findWorkspacePage';
 import {
 	registerWorkspacePageOpening,
 	type OpenWorkspacePage,
@@ -32,12 +32,14 @@ interface UseWorkspacePageOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench's scope, where the page's commands are registered and run. */
 	readonly scope: ActionScope;
+	/** Shows the page in the window itself while that shows no Workspace; the same function always. */
+	readonly showInWindow: (kind: WorkspacePageKind) => void;
 }
 
 export interface WorkspacePageDoor {
 	/**
-	 * Opens the page of the Workspace the window shows, or goes to it; absent where the Session has no
-	 * such page.
+	 * Opens the page of the Workspace the window shows, or goes to it, or shows it in a window without a
+	 * Workspace; absent where the Session has no such page.
 	 */
 	readonly openShown: ((source: ActionInvocationSource) => void) | undefined;
 }
@@ -59,6 +61,7 @@ export function useWorkspacePage<Kept>({
 	projectWorkspaceRuntime,
 	reportActionOutcome,
 	scope,
+	showInWindow,
 }: UseWorkspacePageOptions): WorkspacePageView<Kept> {
 	const [keeper] = React.useState(() => new WorkspacePageKeeper<Kept>());
 	const typedRuntime = React.useMemo(
@@ -79,6 +82,7 @@ export function useWorkspacePage<Kept>({
 			page,
 			projectWorkspaceRuntime,
 			scope,
+			showInWindow,
 			typedRuntime,
 		});
 		return () => registration.dispose();
@@ -90,6 +94,7 @@ export function useWorkspacePage<Kept>({
 		page,
 		projectWorkspaceRuntime,
 		scope,
+		showInWindow,
 		typedRuntime,
 	]);
 	React.useEffect(

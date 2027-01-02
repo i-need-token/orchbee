@@ -34,8 +34,6 @@ interface UseWorkbenchMoreMenuOptions {
 	readonly openShortcuts: (() => void) | undefined;
 	/** Opens the usage page; absent where the Session has none. */
 	readonly openUsagePage: OpenPage | undefined;
-	/** False while the window shows no Workspace to open a page in. */
-	readonly pagesAvailable: boolean;
 	readonly processesPageShortcutLabel: string | undefined;
 	readonly settingsLabel: string;
 	readonly settingsShortcutLabel: string | undefined;
@@ -59,7 +57,6 @@ export function useWorkbenchMoreMenu({
 	openSettings,
 	openShortcuts,
 	openUsagePage,
-	pagesAvailable,
 	processesPageShortcutLabel,
 	settingsLabel,
 	settingsShortcutLabel,
@@ -89,7 +86,6 @@ export function useWorkbenchMoreMenu({
 				: [
 						{
 							...command,
-							disabled: !pagesAvailable,
 							kind: 'command',
 							onSelect: ({ detail }) => afterMenu(() => open(detail === 0 ? 'keyboard' : 'button')),
 						},
@@ -195,7 +191,6 @@ export function useWorkbenchMoreMenu({
 		openSettings,
 		openShortcuts,
 		openUsagePage,
-		pagesAvailable,
 		processesPageShortcutLabel,
 		settingsLabel,
 		settingsShortcutLabel,
