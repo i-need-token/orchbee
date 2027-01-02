@@ -1,11 +1,9 @@
-import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { ActionExecutionContext } from '@orchbee/actions';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
 	activeTerminalContext,
 	createSnapshotRuntime,
-	fixtureContextId,
-	fixturePresentationId,
 	fixtureProjectId,
 	fixtureTabId,
 	fixtureWorkspaceId,
@@ -17,7 +15,6 @@ import {
 	snapshotWorkspace,
 	workbenchSnapshot,
 } from '../../__tests__/server-workbench-snapshot';
-import type { WorkbenchProjectCreationReceipt } from '../../workbench';
 import { WorkbenchRouteCoordinator } from '../WorkbenchRouteCoordinator';
 
 type WorkbenchRouteNavigation = ConstructorParameters<typeof WorkbenchRouteCoordinator>[1];
@@ -51,77 +48,18 @@ function createRuntime() {
 	return createSnapshotRuntime(routeSnapshot(1));
 }
 
-function createActionContext(signal = new AbortController().signal): ActionExecutionContext {
+function createActionContext(): ActionExecutionContext {
 	return {
 		executionId: 'route-action',
 		markCommitted: vi.fn<ActionExecutionContext['markCommitted']>(),
 		reportProgress: vi.fn<ActionExecutionContext['reportProgress']>(),
 		scope: { id: 'test', parent: null },
-		signal,
+		signal: new AbortController().signal,
 		source: 'button',
 	};
 }
 
 describe('WorkbenchRouteCoordinator', () => {
-	it('keeps created-Project activation pending until its exact delayed prepare is accepted', async () => {
-		const fixture = createProjectCreationRoute();
-		const settled = vi.fn<(result: ActionResult<void>) => void>();
-		const result = Promise.resolve(
-			fixture.coordinator.navigation.navigate(fixture.context, fixture.target, fixture.receipt),
-		);
-		void result.then(settled);
-		await Promise.resolve();
-		expect(fixture.context.markCommitted).toHaveBeenCalledOnce();
-		expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith(fixture.location, {
-			replace: false,
-		});
-		expect(settled).not.toHaveBeenCalled();
-		expect(fixture.coordinator.navigation.isActive?.(fixture.target)).toBe(false);
-		fixture.coordinator.prepare(fixture.location);
-		await expect(result).resolves.toEqual({ kind: 'completed' });
-		expect(fixture.coordinator.navigation.isActive?.(fixture.target)).toBe(true);
-		fixture.coordinator.dispose();
-	});
-
-	it.each(['retire', 'replace', 'dispose', 'timeout', 'remove-target'] as const)(
-		'releases created-Project acceptance on %s and never relabels a late prepare as its success',
-		async (change) => {
-			vi.useFakeTimers();
-			const fixture = createProjectCreationRoute();
-			try {
-				const result = Promise.resolve(
-					fixture.coordinator.navigation.navigate(fixture.context, fixture.target, fixture.receipt),
-				);
-				if (change === 'retire') fixture.lifetime.abort();
-				else if (change === 'replace')
-					fixture.coordinator.navigation.navigate(createActionContext(), {
-						kind: 'workspace',
-						workspaceId: WORKSPACE_1,
-					});
-				else if (change === 'dispose') fixture.coordinator.dispose();
-				else if (change === 'timeout') await vi.advanceTimersByTimeAsync(10_000);
-				else {
-					publishSnapshot(
-						fixture.runtime,
-						workbenchSnapshot(
-							2,
-							{ directories: [snapshotDirectory(1)], workspaces: [snapshotWorkspace(1)] },
-							[snapshotContext(1, [snapshotTab(1), snapshotTab(2)])],
-						),
-					);
-					fixture.coordinator.prepare(fixture.location);
-				}
-				await expect(result).resolves.toMatchObject({ kind: 'blocked' });
-				expect(vi.getTimerCount()).toBe(0);
-				if (change !== 'dispose') fixture.coordinator.prepare(fixture.location);
-				await expect(result).resolves.toMatchObject({ kind: 'blocked' });
-			} finally {
-				fixture.coordinator.dispose();
-				vi.useRealTimers();
-			}
-		},
-	);
-
 	it('reports only an accepted exact route, not the current model or a pending navigation request', () => {
 		const runtime = createRuntime();
 		const coordinator = new WorkbenchRouteCoordinator(runtime, vi.fn<WorkbenchRouteNavigation>());
@@ -236,37 +174,3 @@ describe('WorkbenchRouteCoordinator', () => {
 		coordinator.dispose();
 	});
 });
-
-/** Workspace 1 is displayed while Workspace 2 is the Project the Server just created. */
-function createProjectCreationRoute() {
-	const runtime = createRuntime();
-	const directory = runtime
-		.getSnapshot()
-		.workspaces.find((each) => each.id === WORKSPACE_2)?.directory;
-	if (directory === undefined || directory === null)
-		throw new Error('Expected the created Workspace and its Directory.');
-	const receipt: WorkbenchProjectCreationReceipt = {
-		directoryId: directory.id,
-		path: directory.path,
-		presentationId: fixturePresentationId(3),
-		projectId: fixtureProjectId(1),
-		terminalContextId: fixtureContextId(2),
-		workspaceId: WORKSPACE_2,
-	};
-	const navigate = vi.fn<WorkbenchRouteNavigation>();
-	const coordinator = new WorkbenchRouteCoordinator(runtime, navigate);
-	coordinator.prepare({ kind: 'workspace', tabId: TAB_1, workspaceId: WORKSPACE_1 });
-	const lifetime = new AbortController();
-	const context = createActionContext(lifetime.signal);
-	const target = { kind: 'workspace', workspaceId: WORKSPACE_2 } as const;
-	return {
-		context,
-		coordinator,
-		lifetime,
-		location: { ...target, tabId: TAB_3 },
-		navigate,
-		receipt,
-		runtime,
-		target,
-	};
-}

@@ -143,8 +143,8 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-slot="workbench-window-drag-region"');
 		expect(markup).toContain('aria-label="Hide Sidebar"');
 		expect(markup).toContain('aria-label="Workbench navigation"');
-		expect(markup).toContain('data-slot="workbench-rail-new-workspace"');
-		expect(markup).toContain('New workspace');
+		expect(markup).toContain('data-slot="workbench-rail-new"');
+		expect(markup).toContain('aria-label="New"');
 		expect(markup).toContain('data-slot="workbench-tab-bar"');
 		expect(markup).toContain('data-orientation="horizontal"');
 		expect(markup).toContain('data-slot="workbench-rail-search"');
@@ -170,7 +170,7 @@ describe('Workbench', () => {
 		const markup = renderWorkbench(() => null, 'zh-CN');
 
 		expect(markup).toContain('aria-label="工作区导航"');
-		expect(markup).toContain('新建工作区');
+		expect(markup).toContain('aria-label="新建"');
 		expect(markup).toContain('搜索');
 		expect(markup).toContain('设置');
 		expect(markup).toContain('aria-label="终端标签页"');

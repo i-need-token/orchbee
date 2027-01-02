@@ -27,7 +27,6 @@ import type {
 } from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
 import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
-import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
 import type { WorkbenchNavigationIcons } from './workbench-navigation-icons';
 import type { WorkbenchProcesses } from './workbench-processes';
 import type { WorkbenchUsage } from './workbench-usage';
@@ -180,6 +179,11 @@ export type WorkbenchAuthorityCreation =
 			readonly directoryId: string;
 			readonly projectId: string | null;
 	  };
+
+/** A new Workspace with its first terminal. */
+export interface WorkbenchAuthorityWorkspaceReceipt {
+	readonly workspaceId: string;
+}
 
 /** A new Project, which has no Workspace yet. */
 export interface WorkbenchAuthorityProjectReceipt {
@@ -772,7 +776,7 @@ export interface WorkbenchAuthority {
 	create(
 		context: WorkbenchAuthorityContext,
 		creation: WorkbenchAuthorityCreation,
-	): Promise<ActionResult<WorkbenchProjectCreationReceipt>>;
+	): Promise<ActionResult<WorkbenchAuthorityWorkspaceReceipt>>;
 	/** Makes a Project without any Workspace, after the Projects there are. */
 	createProject(
 		context: WorkbenchAuthorityContext,

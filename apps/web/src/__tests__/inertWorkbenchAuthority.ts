@@ -14,6 +14,7 @@ export function inertWorkbenchAuthority(
 		create: unexpected,
 		createChildTerminal: unexpected,
 		createPanelTerminal: unexpected,
+		createProject: unexpected,
 		createTab: unexpected,
 		duplicateTabs: unexpected,
 		minimumSplitPercent: 10,

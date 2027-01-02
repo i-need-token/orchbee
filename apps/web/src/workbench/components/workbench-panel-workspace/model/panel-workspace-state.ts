@@ -16,13 +16,11 @@ import type {
 export type {
 	PanelContent,
 	PanelFileContent,
-	PanelProcessesContent,
 	PanelLayoutNode,
 	PanelLeaf,
 	PanelSplit,
 	PanelSplitDirection,
 	PanelTerminalContent,
-	PanelUsageContent,
 	PanelWebContent,
 	PanelWebProfile,
 	ShownConversationName,

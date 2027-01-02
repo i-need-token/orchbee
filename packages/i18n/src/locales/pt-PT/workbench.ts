@@ -71,18 +71,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fechar os espaços de trabalho?} =1 {Fechar o espaço de trabalho?} other {Fechar # espaços de trabalho?}}',
 	'workbench.sidebar.items.newWorkspace': 'Novo espaço de trabalho',
-	'workbench.projects.newFolder.parent': 'Pasta-mãe',
-	'workbench.projects.newFolder.name': 'Nome da pasta',
-	'workbench.projects.newFolder.nameHint':
-		'Introduza um único nome novo, sem caminho e sem pontos ou espaços no fim.',
-	'workbench.projects.newFolder.creating': 'A criar a pasta…',
-	'workbench.projects.newFolder.opening': 'A abrir o projeto…',
-	'workbench.projects.newFolder.unknown':
-		'Não é certo que tenha terminado. Verifique e tente novamente.',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'Já existe um item com este nome. Introduza um nome diferente.',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'Utilize um nome de pasta único e válido com no máximo 255 bytes, sem separadores de caminho nem nomes de dispositivo reservados.',
 	'workbench.actions.categories.navigation': 'Navegação',
 	'workbench.actions.categories.panels': 'Painéis',
 	'workbench.actions.categories.projects': 'Projetos',
@@ -244,7 +232,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.projects.actions.expand': 'Expandir projeto',
 	'workbench.projects.actions.manage': 'Gerir projeto…',
 	'workbench.projects.actions.new': 'Novo projeto…',
-	'workbench.projects.actions.newFolder': 'Nova pasta…',
 	'workbench.projects.actions.options': 'Opções do projeto',
 	'workbench.projects.actions.remove': 'Desagrupar',
 	'workbench.projects.actions.reorder': 'Reordenar projeto',
@@ -262,10 +249,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		'Não foi possível abrir o seletor de pastas do sistema.',
 	'workbench.projects.folderAcquisition.failure.dismiss': 'OK',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'A pasta selecionada já não está disponível.',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'O Orchbee não consegue ler nem abrir a pasta selecionada.',
 	'workbench.projects.folderAcquisition.failure.title': 'Não foi possível adicionar a pasta',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'Não foi possível verificar a pasta selecionada.',

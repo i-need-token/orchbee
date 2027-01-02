@@ -49,13 +49,14 @@ const DESKTOP_WINDOW_PARTS = [
 	'workbench-panel-file',
 	'workbench-panel-header',
 	'workbench-panel-page',
-	'workbench-panel-processes',
+	'workbench-processes-page-place',
 	'workbench-search-surface',
 	'workbench-session-switcher-position',
 	'workbench-sidebar',
 	'workbench-tab-bar',
 	'workbench-tab-list',
 	'workbench-terminal-viewport',
+	'workbench-usage-page-place',
 ] as const;
 
 export const DesktopWindowPartSchema = z.enum(DESKTOP_WINDOW_PARTS);

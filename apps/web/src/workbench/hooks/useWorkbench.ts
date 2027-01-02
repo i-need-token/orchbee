@@ -2448,20 +2448,11 @@ export function useWorkbench({
 				workbenchMessages.projectFolderAcquisitionDismiss,
 			),
 			folderAcquisitionFailureMessages: {
-				'already-exists': intl.formatMessage(
-					workbenchMessages.projectFolderAcquisitionAlreadyExists,
-				),
-				'invalid-name': intl.formatMessage(workbenchMessages.projectFolderAcquisitionInvalidName),
-				'stale-parent': intl.formatMessage(workbenchMessages.projectFolderAcquisitionStaleParent),
 				busy: intl.formatMessage(workbenchMessages.projectFolderAcquisitionBusy),
 				'control-unavailable': intl.formatMessage(
 					workbenchMessages.projectFolderAcquisitionControlUnavailable,
 				),
 				'dialog-failed': intl.formatMessage(workbenchMessages.projectFolderAcquisitionDialogFailed),
-				'not-found': intl.formatMessage(workbenchMessages.projectFolderAcquisitionNotFound),
-				'permission-denied': intl.formatMessage(
-					workbenchMessages.projectFolderAcquisitionPermissionDenied,
-				),
 				'validation-failed': intl.formatMessage(
 					workbenchMessages.projectFolderAcquisitionValidationFailed,
 				),
@@ -2483,15 +2474,6 @@ export function useWorkbench({
 					workbenchMessages.workspaceSetupDirectoryRefusedNotADirectory,
 				),
 			},
-			newFolderCreating: intl.formatMessage(workbenchMessages.projectNewFolderCreating),
-			newFolderDescription: intl.formatMessage(workbenchMessages.projectNewFolderDescription),
-			newFolderName: intl.formatMessage(workbenchMessages.projectNewFolderName),
-			newFolderNameHint: intl.formatMessage(workbenchMessages.projectNewFolderNameHint),
-			newFolderOpening: intl.formatMessage(workbenchMessages.projectNewFolderOpening),
-			newFolderParent: intl.formatMessage(workbenchMessages.projectNewFolderParent),
-			newFolderRetained: intl.formatMessage(workbenchMessages.projectNewFolderRetained),
-			newFolderTitle: intl.formatMessage(workbenchMessages.projectNewFolderTitle),
-			newFolderUnknown: intl.formatMessage(workbenchMessages.projectNewFolderUnknown),
 			projectCreateDescription: intl.formatMessage(workbenchMessages.projectCreateDescription),
 			projectCreatePath: intl.formatMessage(workbenchMessages.projectCreatePath),
 			projectCreatePathDescription: intl.formatMessage(
@@ -2501,7 +2483,6 @@ export function useWorkbench({
 				workbenchMessages.projectCreatePathPlaceholder,
 			),
 			projectCreateTitle: intl.formatMessage(workbenchMessages.projectCreateTitle),
-			selectFolder: intl.formatMessage(workbenchMessages.workspaceOpenFolder),
 		},
 		newProjectDialog,
 		projectCreation,

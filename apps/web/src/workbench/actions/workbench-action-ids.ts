@@ -26,7 +26,6 @@ import {
 import type { WorkbenchAgentConfirmationAnswer } from '../types/workbench-agent-confirmations';
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchPanelTerminal } from '../types/workbench-focused-panel';
-import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import type {
 	WorkbenchBranchOpening,
 	WorkbenchLeftWorktrees,
@@ -332,10 +331,6 @@ export interface WorkbenchWorktreeResumeInput {
 
 export interface WorkbenchWorkspaceInput {
 	readonly workspaceId: string;
-}
-
-interface WorkbenchWorkspaceActivationInput extends WorkbenchWorkspaceInput {
-	readonly creationReceipt?: WorkbenchProjectCreationReceipt | undefined;
 }
 
 /** Nothing for a default Workspace, a Project for a default one in it, or a recorded directory. */
@@ -770,7 +765,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.closeContentTargetConfirmed]: ActionSignature<WorkbenchContentTargetInput>;
 	readonly [WORKBENCH_ACTION_IDS.chooseAgentConfirmation]: ActionSignature<WorkbenchAgentConfirmationChooseInput>;
 	readonly [WORKBENCH_ACTION_IDS.navigateAgent]: ActionSignature<WorkbenchAgentNavigateInput>;
-	readonly [WORKBENCH_ACTION_IDS.activateWorkspace]: ActionSignature<WorkbenchWorkspaceActivationInput>;
+	readonly [WORKBENCH_ACTION_IDS.activateWorkspace]: ActionSignature<WorkbenchWorkspaceInput>;
 	readonly [WORKBENCH_ACTION_IDS.createProject]: ActionSignature<
 		WorkbenchProjectCreateInput,
 		WorkbenchAuthorityProjectReceipt
@@ -2024,37 +2019,6 @@ export const workbenchSidebarScopeInput: ActionInputValidation<WorkbenchSidebarS
 			: { success: false, code: 'expected-workbench-sidebar-scope-input' };
 	},
 };
-
-const workspaceActivationSchema = z
-	.object({
-		workspaceId: z.string(),
-		creationReceipt: z
-			.strictObject({
-				directoryId: z.string().min(1),
-				path: z.string().min(1),
-				presentationId: z.string().min(1),
-				projectId: z.string().min(1).nullable(),
-				terminalContextId: z.string().min(1),
-				workspaceId: z.string().min(1),
-			})
-			.optional(),
-	})
-	.refine(
-		(input) =>
-			input.creationReceipt === undefined ||
-			input.creationReceipt.workspaceId === input.workspaceId,
-	);
-
-export const workbenchWorkspaceActivationInput: ActionInputValidation<WorkbenchWorkspaceActivationInput> =
-	{
-		name: 'WorkbenchWorkspaceActivationInput',
-		parse: (input) => {
-			const result = workspaceActivationSchema.safeParse(input);
-			return result.success
-				? { data: result.data, success: true }
-				: { code: 'expected-workbench-workspace-activation-input', success: false };
-		},
-	};
 
 export const workbenchProjectCreateInput: ActionInputValidation<WorkbenchProjectCreateInput> = {
 	name: 'WorkbenchProjectCreateInput',

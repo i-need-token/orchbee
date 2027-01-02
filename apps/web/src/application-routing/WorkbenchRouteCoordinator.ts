@@ -1,10 +1,8 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
-import {
-	matchesWorkbenchProjectCreation,
-	type WorkbenchNavigationPort,
-	type WorkbenchNavigationTarget,
-	type WorkbenchProjectCreationReceipt,
-	type WorkbenchProjectWorkspaceRuntime,
+import type {
+	WorkbenchNavigationPort,
+	WorkbenchNavigationTarget,
+	WorkbenchProjectWorkspaceRuntime,
 } from '../workbench';
 
 import {
@@ -28,14 +26,6 @@ type WorkbenchRouteNavigation = (
 	location: WorkbenchRouteLocation,
 	options: { readonly replace: boolean },
 ) => void;
-
-const PROJECT_CREATION_ROUTE_ACCEPTANCE_TIMEOUT_MS = 10_000;
-
-interface PendingProjectCreationRoute {
-	readonly location: WorkbenchRouteLocation;
-	readonly receipt: WorkbenchProjectCreationReceipt;
-	settle(result: ActionResult<void>): void;
-}
 
 function readWorkbenchRouteSnapshot(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -63,7 +53,6 @@ export class WorkbenchRouteCoordinator {
 	#disposed = false;
 	#displayedLocation: WorkbenchRouteLocation | undefined;
 	readonly #navigate: WorkbenchRouteNavigation;
-	#pendingProjectCreation: PendingProjectCreationRoute | undefined;
 	#pendingSelection:
 		| {
 				readonly input: WorkbenchTabSelectionInput;
@@ -86,7 +75,7 @@ export class WorkbenchRouteCoordinator {
 				displayed.workspaceId === target.workspaceId
 			);
 		},
-		navigate: (context, target, receipt) => this.#navigateFromAction(context, target, receipt),
+		navigate: (context, target) => this.#navigateFromAction(context, target),
 		selectTab: (context, input) => this.#navigateTabFromAction(context, input),
 	};
 
@@ -101,7 +90,6 @@ export class WorkbenchRouteCoordinator {
 
 	public dispose(): void {
 		this.#disposed = true;
-		this.#rejectPendingProjectCreation('route-acceptance-retired');
 		this.#unsubscribe();
 		this.#displayedLocation = undefined;
 		this.#pendingSelection = undefined;
@@ -113,21 +101,14 @@ export class WorkbenchRouteCoordinator {
 		if (resolution.kind === 'ready') {
 			this.#applyRoute(resolution.location);
 		} else if (resolution.kind === 'unavailable') {
-			this.#rejectPendingProjectCreation('route-target-unavailable');
 			this.#displayedLocation = undefined;
 			this.#pendingSelection = undefined;
 			this.#requestedLocation = undefined;
-		} else if (
-			this.#pendingProjectCreation !== undefined &&
-			!workbenchRouteLocationsEqual(this.#pendingProjectCreation.location, resolution.location)
-		) {
-			this.#rejectPendingProjectCreation('route-acceptance-replaced');
 		}
 		return resolution;
 	}
 
 	#applyRoute(location: WorkbenchRouteLocation): void {
-		const pending = this.#pendingProjectCreation;
 		this.#applying = true;
 		try {
 			const activeLocation = this.#runtime.getSnapshot().activeLocation;
@@ -156,15 +137,6 @@ export class WorkbenchRouteCoordinator {
 			this.#requestedLocation = undefined;
 		} finally {
 			this.#applying = false;
-		}
-		if (pending !== undefined) {
-			if (!workbenchRouteLocationsEqual(pending.location, location)) {
-				pending.settle({ code: 'route-acceptance-replaced', kind: 'blocked' });
-			} else if (this.#matchesProjectCreation(pending.receipt)) {
-				pending.settle({ kind: 'completed' });
-			} else {
-				pending.settle({ code: 'project-creation-target-replaced', kind: 'blocked' });
-			}
 		}
 	}
 
@@ -246,72 +218,10 @@ export class WorkbenchRouteCoordinator {
 	#navigateFromAction(
 		context: ActionExecutionContext,
 		target: WorkbenchNavigationTarget,
-		creationReceipt?: WorkbenchProjectCreationReceipt,
-	): ActionResult<void> | Promise<ActionResult<void>> {
+	): ActionResult<void> {
 		if (context.signal.aborted) return { kind: 'cancelled' };
-		this.#rejectPendingProjectCreation('route-acceptance-replaced');
-		if (creationReceipt !== undefined)
-			return this.#navigateCreatedProject(context, target, creationReceipt);
 		const result = this.#navigateTo(target, context.markCommitted);
 		return navigationActionResult(result);
-	}
-
-	#matchesProjectCreation(receipt: WorkbenchProjectCreationReceipt): boolean {
-		return matchesWorkbenchProjectCreation(this.#runtime, receipt);
-	}
-
-	#rejectPendingProjectCreation(code: string): void {
-		this.#pendingProjectCreation?.settle({ code, kind: 'blocked' });
-	}
-
-	#navigateCreatedProject(
-		context: ActionExecutionContext,
-		target: WorkbenchNavigationTarget,
-		receipt: WorkbenchProjectCreationReceipt,
-	): ActionResult<void> | Promise<ActionResult<void>> {
-		if (this.#disposed) return { code: 'route-acceptance-retired', kind: 'blocked' };
-		if (target.workspaceId !== receipt.workspaceId || !this.#matchesProjectCreation(receipt))
-			return { code: 'project-creation-target-replaced', kind: 'blocked' };
-		const location = this.#locationForTarget(target);
-		if (location === null) return { code: 'route-target-unavailable', kind: 'blocked' };
-		if (
-			this.navigation.isActive?.(target) === true &&
-			this.#displayedLocation !== undefined &&
-			workbenchRouteLocationsEqual(this.#displayedLocation, location)
-		)
-			return { kind: 'unchanged' };
-		return new Promise<ActionResult<void>>((resolve) => {
-			const retire = () => pending.settle({ code: 'route-acceptance-retired', kind: 'blocked' });
-			const timeout = setTimeout(
-				() => pending.settle({ code: 'route-acceptance-timeout', kind: 'blocked' }),
-				PROJECT_CREATION_ROUTE_ACCEPTANCE_TIMEOUT_MS,
-			);
-			const pending: PendingProjectCreationRoute = {
-				location,
-				receipt,
-				settle: (result) => {
-					if (this.#pendingProjectCreation !== pending) return;
-					this.#pendingProjectCreation = undefined;
-					clearTimeout(timeout);
-					context.signal.removeEventListener('abort', retire);
-					resolve(result);
-				},
-			};
-			this.#pendingProjectCreation = pending;
-			context.signal.addEventListener('abort', retire);
-			if (context.signal.aborted) {
-				retire();
-				return;
-			}
-			try {
-				// History dispatch commits navigation, but only prepare accepts its exact route.
-				context.markCommitted();
-				if (this.#pendingProjectCreation !== pending || context.signal.aborted) return;
-				this.#requestNavigation(location, false);
-			} catch {
-				pending.settle({ code: 'route-target-unavailable', kind: 'blocked' });
-			}
-		});
 	}
 
 	#navigateTabFromAction(
@@ -319,7 +229,6 @@ export class WorkbenchRouteCoordinator {
 		input: WorkbenchTabSelectionInput,
 	): ActionResult<void> {
 		if (context.signal.aborted) return { kind: 'cancelled' };
-		this.#rejectPendingProjectCreation('route-acceptance-replaced');
 		const result = this.#navigateToTab(input, context.markCommitted);
 		return navigationActionResult(result);
 	}
@@ -385,11 +294,6 @@ export class WorkbenchRouteCoordinator {
 	}
 
 	#requestNavigation(location: WorkbenchRouteLocation, replace: boolean): void {
-		if (
-			this.#pendingProjectCreation !== undefined &&
-			!workbenchRouteLocationsEqual(this.#pendingProjectCreation.location, location)
-		)
-			this.#rejectPendingProjectCreation('route-acceptance-replaced');
 		if (
 			this.#requestedLocation !== undefined &&
 			workbenchRouteLocationsEqual(this.#requestedLocation, location)

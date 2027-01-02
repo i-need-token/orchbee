@@ -811,13 +811,13 @@ describe('createServerWorkbenchAuthority', () => {
 			},
 		],
 		[
-			'opens a new Project from a chosen path, naming a root by the fallback',
-			{ path: 'D:\\', projectName: 'Named', type: 'project-created' },
+			'opens a Workspace from a chosen path in no Project, naming a root by the fallback',
+			{ path: 'D:\\', projectId: null, type: 'workspace-created-at-path' },
 			null,
 			{
 				label: 'Workspace',
 				options: expect.objectContaining({ cwd: 'D:\\' }),
-				placement: { kind: 'new-project', label: 'Named' },
+				placement: { kind: 'ungrouped' },
 			},
 		],
 	])('%s', async (_name, creation, focused, expected) => {
@@ -830,7 +830,7 @@ describe('createServerWorkbenchAuthority', () => {
 		]);
 	});
 
-	it('reports the Workspace the Server committed and the directory it was decided from', async () => {
+	it('reports the Workspace the Server committed', async () => {
 		const { authority } = harness(LAUNCHED);
 
 		await expect(
@@ -842,14 +842,7 @@ describe('createServerWorkbenchAuthority', () => {
 			}),
 		).resolves.toEqual({
 			kind: 'completed',
-			value: {
-				directoryId: DIRECTORY,
-				path: 'C:\\Users\\person',
-				presentationId: PRESENTATION,
-				projectId: null,
-				terminalContextId: SECOND_CONTEXT,
-				workspaceId: SECOND_WORKSPACE,
-			},
+			value: { workspaceId: SECOND_WORKSPACE },
 		});
 	});
 
@@ -889,8 +882,8 @@ describe('createServerWorkbenchAuthority', () => {
 		await expect(
 			authority.create(executionContext().context, {
 				path: 'relative\\path',
-				projectName: 'path',
-				type: 'project-created',
+				projectId: null,
+				type: 'workspace-created-at-path',
 			}),
 		).resolves.toEqual({ code: 'not-submitted', kind: 'blocked' });
 

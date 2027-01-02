@@ -70,18 +70,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {¿Cerrar espacios de trabajo?} =1 {¿Cerrar espacio de trabajo?} other {¿Cerrar # espacios de trabajo?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nuevo espacio de trabajo',
-	'workbench.projects.newFolder.parent': 'Carpeta principal',
-	'workbench.projects.newFolder.name': 'Nombre de la carpeta',
-	'workbench.projects.newFolder.nameHint':
-		'Escribe un único nombre nuevo, sin ruta ni puntos o espacios al final.',
-	'workbench.projects.newFolder.creating': 'Creando la carpeta…',
-	'workbench.projects.newFolder.opening': 'Abriendo el proyecto…',
-	'workbench.projects.newFolder.unknown':
-		'No se sabe si ha terminado. Compruébalo y vuelve a intentarlo.',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'Ya existe un elemento con este nombre. Escribe otro nombre.',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'Usa un nombre de carpeta único y válido de 255 bytes como máximo, sin separadores de ruta ni nombres de dispositivo reservados.',
 	'workbench.actions.categories.navigation': 'Navegación',
 	'workbench.actions.categories.panels': 'Paneles',
 	'workbench.actions.categories.projects': 'Proyectos',
@@ -243,7 +231,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.actions.expand': 'Expandir proyecto',
 	'workbench.projects.actions.manage': 'Administrar proyecto…',
 	'workbench.projects.actions.new': 'Nuevo proyecto…',
-	'workbench.projects.actions.newFolder': 'Nueva carpeta…',
 	'workbench.projects.actions.options': 'Opciones del proyecto',
 	'workbench.projects.actions.remove': 'Desagrupar',
 	'workbench.projects.actions.reorder': 'Reordenar proyecto',
@@ -261,10 +248,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		'No se pudo abrir el selector de carpetas del sistema.',
 	'workbench.projects.folderAcquisition.failure.dismiss': 'Aceptar',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'La carpeta seleccionada ya no está disponible.',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee no puede leer ni acceder a la carpeta seleccionada.',
 	'workbench.projects.folderAcquisition.failure.title': 'No se pudo añadir la carpeta',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'No se pudo comprobar la carpeta seleccionada.',

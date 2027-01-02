@@ -71,24 +71,6 @@ export const enUSWorkbenchMessages = {
 
 	'workbench.projects.new.name': 'Name',
 	'workbench.projects.new.title': 'New Project',
-	'workbench.projects.newFolder.title': 'New Project',
-	'workbench.projects.newFolder.description':
-		'Makes a folder in the one you chose, and a terminal opens in it.',
-	'workbench.projects.newFolder.parent': 'Parent folder',
-	'workbench.projects.newFolder.name': 'Folder name',
-	'workbench.projects.newFolder.nameHint':
-		'Enter one new name, without a path or trailing dots or spaces.',
-	'workbench.projects.newFolder.creating': 'Creating folder…',
-	'workbench.projects.newFolder.opening': 'Opening Project…',
-	'workbench.projects.newFolder.retained':
-		'The folder was created and has been kept. Project opening was not confirmed. If the Project is not in the sidebar, use Open Folder to open the existing folder.',
-	'workbench.projects.newFolder.unknown': 'Not sure it finished. Check, then try again.',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'An item with this name already exists. Enter a different name.',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'Use a legal single folder name of at most 255 bytes, without path separators or reserved device names.',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'The parent selection is no longer available. Close this dialog and choose New Project again.',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panels',
 	'workbench.actions.categories.projects': 'Projects',
@@ -247,7 +229,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.actions.expand': 'Expand project',
 	'workbench.projects.actions.manage': 'Manage Project…',
 	'workbench.projects.actions.new': 'New Project…',
-	'workbench.projects.actions.newFolder': 'New Folder…',
 	'workbench.projects.actions.options': 'Project options',
 	'workbench.projects.actions.remove': 'Ungroup',
 	'workbench.projects.actions.reorder': 'Reorder Project',
@@ -268,10 +249,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		"Couldn't open the system folder picker.",
 	'workbench.projects.folderAcquisition.failure.dismiss': 'OK',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'The selected folder is no longer available.',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee cannot read or enter the selected folder.',
 	'workbench.projects.folderAcquisition.failure.title': "Couldn't Add the Folder",
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		"Couldn't check the selected folder.",

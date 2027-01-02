@@ -7,7 +7,7 @@ import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchAgentNavigateInput,
-	workbenchWorkspaceActivationInput,
+	workbenchWorkspaceInput,
 } from '../../../../actions/workbench-action-ids';
 import type {
 	WorkbenchWorkspaceAgentOverviewView,
@@ -58,7 +58,7 @@ function placeActions(): {
 			getDiscoveryAvailability: () => ({ kind: 'enabled' }),
 			handler: { execute: () => ({ kind: 'completed' }) },
 			id: WORKBENCH_ACTION_IDS.activateWorkspace,
-			input: workbenchWorkspaceActivationInput,
+			input: workbenchWorkspaceInput,
 			title: workbenchMessages.workspaceActivate,
 		}),
 	);

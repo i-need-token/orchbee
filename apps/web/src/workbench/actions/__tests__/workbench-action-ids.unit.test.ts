@@ -185,12 +185,12 @@ describe('workbench action contracts', () => {
 		}
 	});
 
-	it('trims a non-empty Folder path for Project creation', () => {
-		expect(workbenchProjectCreateInput.parse({ path: '  /workspace/orchbee  ' })).toEqual({
-			data: { path: '/workspace/orchbee' },
+	it('takes the name of a new Project as typed and refuses a blank one', () => {
+		expect(workbenchProjectCreateInput.parse({ name: ' Orchbee' })).toEqual({
+			data: { name: ' Orchbee' },
 			success: true,
 		});
-		expect(workbenchProjectCreateInput.parse({ path: '   ' })).toEqual({
+		expect(workbenchProjectCreateInput.parse({ name: '   ' })).toEqual({
 			code: 'expected-workbench-project-create-input',
 			success: false,
 		});

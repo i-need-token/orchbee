@@ -130,15 +130,12 @@ export type {
 } from './desktop-window-update-contract';
 
 export {
-	DesktopNewProjectFolderNameSchema,
 	DesktopProjectFolderAcquisitionMainEventSchema,
 	DesktopProjectFolderAcquisitionRendererCommandSchema,
 	DesktopProjectFolderAcquisitionRequestIdSchema,
-	DesktopProjectFolderPathSchema,
 } from './desktop-project-folder-acquisition-contract';
 export type {
 	DesktopProjectFolderAcquisitionFailureCode,
-	DesktopProjectFolderAcquisitionRendererCommand,
 	DesktopProjectFolderAcquisitionRequestId,
 	DesktopProjectFolderAcquisitionResult,
 } from './desktop-project-folder-acquisition-contract';

@@ -304,7 +304,7 @@ describe('useWorkbenchActions', () => {
 								projectId: 'missing-project',
 							},
 							[WORKBENCH_ACTION_IDS.createProject]: {
-								path: '/workspace/orchbee',
+								name: 'orchbee',
 							},
 							[WORKBENCH_ACTION_IDS.deleteWorkspace]: {
 								projectId: 'missing-project',
@@ -353,8 +353,9 @@ describe('useWorkbenchActions', () => {
 					(actionId) =>
 						actionId !== WORKBENCH_ACTION_IDS.navigateAgent &&
 						actionId !== WORKBENCH_ACTION_IDS.closeWorkspaceConfirmed &&
-						// The Project creation workflow registers its own entry.
+						// The two that ask first, for a name and for a folder, register with their questions.
 						actionId !== WORKBENCH_ACTION_IDS.newProject &&
+						actionId !== WORKBENCH_ACTION_IDS.openFolder &&
 						// The Session switcher registers its own, where the window reads this computer's Sessions.
 						actionId !== WORKBENCH_ACTION_IDS.switchSession &&
 						// Only the Panel close's own question runs this, after the authority has asked.

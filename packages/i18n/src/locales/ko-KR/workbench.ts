@@ -70,18 +70,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {작업 영역을 닫을까요?} =1 {작업 영역을 닫을까요?} other {작업 영역 #개를 닫을까요?}}',
 	'workbench.sidebar.items.newWorkspace': '새 작업 영역',
-	'workbench.projects.newFolder.parent': '상위 폴더',
-	'workbench.projects.newFolder.name': '폴더 이름',
-	'workbench.projects.newFolder.nameHint':
-		'경로나 끝의 마침표 또는 공백 없이 새 이름 하나를 입력하세요.',
-	'workbench.projects.newFolder.creating': '폴더를 만드는 중…',
-	'workbench.projects.newFolder.opening': '프로젝트를 여는 중…',
-	'workbench.projects.newFolder.unknown':
-		'완료되었는지 확실하지 않습니다. 확인한 후 다시 시도하세요.',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'이 이름의 항목이 이미 있습니다. 다른 이름을 입력하세요.',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'경로 구분 기호나 예약된 장치 이름이 없는 최대 255바이트의 올바른 단일 폴더 이름을 사용하세요.',
 	'workbench.actions.categories.navigation': '탐색',
 	'workbench.actions.categories.panels': '패널',
 	'workbench.actions.categories.projects': '프로젝트',
@@ -238,7 +226,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.actions.expand': '프로젝트 확장',
 	'workbench.projects.actions.manage': '프로젝트 관리…',
 	'workbench.projects.actions.new': '새 프로젝트…',
-	'workbench.projects.actions.newFolder': '새 폴더…',
 	'workbench.projects.actions.options': '프로젝트 옵션',
 	'workbench.projects.actions.remove': '그룹 해제',
 	'workbench.projects.actions.reorder': '프로젝트 순서 변경',
@@ -256,10 +243,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		'시스템 폴더 선택기를 열 수 없습니다.',
 	'workbench.projects.folderAcquisition.failure.dismiss': '확인',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'선택한 폴더를 더 이상 사용할 수 없습니다.',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee가 선택한 폴더를 읽거나 열 수 없습니다.',
 	'workbench.projects.folderAcquisition.failure.title': '폴더를 추가할 수 없음',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'선택한 폴더를 확인할 수 없습니다.',

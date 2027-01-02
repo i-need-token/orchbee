@@ -36,10 +36,6 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import type { WorkbenchAgentSnapshot } from '../types/workbench-agent-observation';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
-import type {
-	WorkbenchNewProjectFolderCapability,
-	WorkbenchProjectCreationReceipt,
-} from '../types/workbench-project-folder-acquisition';
 import type { WorkbenchTerminalSurfaceProps } from '../types/workbench-terminal-surface';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
 import { inertWorkbenchAuthority } from '../../__tests__/inertWorkbenchAuthority';
@@ -123,27 +119,6 @@ function emptySnapshot(): WorkbenchSnapshot {
 	return workbenchSnapshot(1, { workspaces: [] }, []);
 }
 
-/** What the authority reports once the runtime holds the Workspace it created. */
-function receiptFor(
-	runtime: WorkbenchProjectWorkspaceRuntime,
-	sequence: number,
-): WorkbenchProjectCreationReceipt {
-	const workspace = runtime
-		.getSnapshot()
-		.workspaces.find((candidate) => candidate.id === fixtureWorkspaceId(sequence));
-	if (workspace?.directory === undefined || workspace.directory === null) {
-		throw new Error('Expected the published Workspace and its Directory.');
-	}
-	return {
-		directoryId: workspace.directory.id,
-		path: '/workspace/orchbee',
-		presentationId: fixturePresentationId(sequence),
-		projectId: workspace.projectId,
-		terminalContextId: workspace.terminalContextId,
-		workspaceId: workspace.id,
-	};
-}
-
 /** Publishes `snapshot`, then reports Workspace `sequence` created, as the Server does. */
 function publishingCreate(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -152,7 +127,7 @@ function publishingCreate(
 ) {
 	return vi.fn<WorkbenchAuthority['create']>(async () => {
 		publishSnapshot(runtime, snapshot);
-		return { kind: 'completed', value: receiptFor(runtime, sequence) };
+		return { kind: 'completed', value: { workspaceId: fixtureWorkspaceId(sequence) } };
 	});
 }
 
@@ -219,14 +194,13 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/** Starts a Project as Search offers it: New Project…, then where its folder comes from. */
-async function startNewProject(action: string, folder: string): Promise<void> {
+/** Runs the command of that name from Search. */
+async function chooseInSearch(command: string): Promise<void> {
 	const search = document.querySelector<HTMLElement>('[data-slot="workbench-rail-search"]');
 	if (search === null) throw new Error('Expected Search on the rail.');
 	fireEvent.click(search);
-	fireEvent.change(await screen.findByRole('combobox'), { target: { value: action } });
-	fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${action}`, 'u') }));
-	fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${folder}`, 'u') }));
+	fireEvent.change(await screen.findByRole('combobox'), { target: { value: command } });
+	fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${command}`, 'u') }));
 }
 
 function expectActionableMenuItemsToHaveIcons(menu: HTMLElement): void {
@@ -442,13 +416,13 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			projectWorkspaceRuntime: runtime,
 			shortcutPlatform: 'standard',
 		});
-		const newWorkspace = screen.getByRole('button', { name: /^New workspace/ });
+		const startWork = screen.getByRole('button', { name: 'New' });
 		// The list has no heading; only a group with Workspaces shows its own.
 		expect(screen.getByRole('list', { name: 'Workspaces' })).toBeTruthy();
 		expect(screen.queryByRole('heading', { name: /Workspaces/u })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Collapse Workspaces' })).toBeNull();
-		fireEvent.click(newWorkspace);
-		fireEvent.click(await screen.findByRole('menuitem', { name: /^New Terminal/u }));
+		fireEvent.click(startWork);
+		fireEvent.click(await screen.findByRole('menuitem', { name: /^New Workspace/u }));
 		await waitFor(() => expect(runtime.getSnapshot().workspaces).toHaveLength(1));
 		fireEvent.click(screen.getByRole('button', { name: 'Collapse Workspaces' }));
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Workspace' })).toBeNull());
@@ -1129,8 +1103,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			create: 'Create',
 			description: 'A terminal opens in this folder.',
 			locale: 'en-US' as const,
-			newFolder: 'New Folder…',
-			newProject: 'New Project…',
 			pathDescription: 'Enter an absolute path. The browser cannot verify that it exists.',
 			pathLabel: 'Folder path',
 			pathPlaceholder: '/path/to/project',
@@ -1143,8 +1115,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			create: '创建',
 			description: '终端会在这个文件夹里打开。',
 			locale: 'zh-CN' as const,
-			newFolder: '新建文件夹…',
-			newProject: '新建项目…',
 			pathDescription: '请输入绝对路径。浏览器无法验证该路径是否存在。',
 			pathLabel: '文件夹路径',
 			pathPlaceholder: '/path/to/project',
@@ -1152,15 +1122,13 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			title: '打开文件夹',
 		},
 	])(
-		'creates a Project from a manually entered Folder path in $locale',
+		'opens a Workspace in a folder path entered by hand in $locale',
 		async ({
 			cancel,
 			close,
 			create,
 			description,
 			locale,
-			newFolder,
-			newProject,
 			pathDescription,
 			pathLabel,
 			pathPlaceholder,
@@ -1175,17 +1143,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 				projectWorkspaceRuntime,
 			});
 
-			// Without the host's new-folder capability, New Project offers only an existing Folder.
-			const search = document.querySelector<HTMLElement>('[data-slot="workbench-rail-search"]');
-			if (search === null) throw new Error('Expected Search on the rail.');
-			fireEvent.click(search);
-			fireEvent.change(await screen.findByRole('combobox'), { target: { value: newProject } });
-			fireEvent.click(
-				await screen.findByRole('option', { name: new RegExp(`^${newProject}`, 'u') }),
-			);
-			await screen.findByRole('option', { name: new RegExp(`^${selectFolder}`, 'u') });
-			expect(screen.queryByRole('option', { name: new RegExp(`^${newFolder}`, 'u') })).toBeNull();
-			fireEvent.click(screen.getByRole('option', { name: new RegExp(`^${selectFolder}`, 'u') }));
+			await chooseInSearch(selectFolder);
 			let dialog = await screen.findByRole('dialog');
 			expect(dialog.className).toContain('sm:max-w-(--ob-ref-size-dialog)');
 			expect(dialog.className).not.toContain('ring-foreground/10');
@@ -1211,7 +1169,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 			expect(projectWorkspaceRuntime.getSnapshot().projects).toEqual([]);
 
-			await startNewProject(newProject, selectFolder);
+			await chooseInSearch(selectFolder);
 			dialog = await screen.findByRole('dialog');
 			fireEvent.change(within(dialog).getByLabelText(pathLabel), {
 				target: { value: ' /workspace/orchbee/ ' },
@@ -1228,98 +1186,14 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			);
 			expect(authorityCreate).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
 				path: '/workspace/orchbee/',
-				projectName: 'orchbee',
-				type: 'project-created',
+				projectId: null,
+				type: 'workspace-created-at-path',
 			});
 			expect(screen.queryByRole('dialog')).toBeNull();
 		},
 	);
 
-	it.each([
-		{
-			locale: 'en-US',
-			newProject: 'New Project…',
-			newFolder: 'New Folder…',
-			name: 'Folder name',
-			cancel: 'Cancel',
-			create: 'Create',
-		},
-		{
-			locale: 'zh-CN',
-			newProject: '新建项目…',
-			newFolder: '新建文件夹…',
-			name: '文件夹名称',
-			cancel: '取消',
-			create: '创建',
-		},
-	] as const)(
-		'creates a new Folder only after explicit submission and starts its exact Primary terminal in $locale',
-		async ({ locale, newProject, newFolder, name, cancel, create }) => {
-			const runtime = createSnapshotRuntime(emptySnapshot());
-			const authorityCreate = publishingCreate(runtime, orchbeeSnapshot(2), 1);
-			const capability: WorkbenchNewProjectFolderCapability = {
-				acknowledge: vi.fn<WorkbenchNewProjectFolderCapability['acknowledge']>(),
-				confirmProject: vi.fn<WorkbenchNewProjectFolderCapability['confirmProject']>(
-					async () => true,
-				),
-				releaseParent: vi.fn<WorkbenchNewProjectFolderCapability['releaseParent']>(),
-				signal: new AbortController().signal,
-				selectParent: vi.fn<WorkbenchNewProjectFolderCapability['selectParent']>(async () => ({
-					kind: 'parent-selected',
-					parent: { path: '/workspace', selectionId: 'parent:1' },
-				})),
-				create: vi
-					.fn<WorkbenchNewProjectFolderCapability['create']>()
-					.mockResolvedValueOnce({ code: 'already-exists', kind: 'failed' })
-					.mockResolvedValue({
-						kind: 'created',
-						path: '/workspace/orchbee',
-						requestId: 'create:2',
-					}),
-			};
-			renderWorkbench({
-				authority: inertWorkbenchAuthority({ create: authorityCreate }),
-				locale,
-				projectFolderAcquisition: {
-					newFolder: capability,
-					selectExistingFolder: async () => ({ kind: 'cancelled' }),
-				},
-				projectWorkspaceRuntime: runtime,
-				shortcutPlatform: 'standard',
-			});
-			const open = async () => {
-				await startNewProject(newProject, newFolder);
-				return screen.findByRole('dialog');
-			};
-			let dialog = await open();
-			expect(within(dialog).getByText('/workspace')).toBeDefined();
-			fireEvent.click(within(dialog).getByRole('button', { name: cancel }));
-			expect(capability.create).not.toHaveBeenCalled();
-			expect(runtime.getSnapshot().projects).toEqual([]);
-			dialog = await open();
-			fireEvent.change(within(dialog).getByLabelText(name), { target: { value: 'taken' } });
-			fireEvent.click(within(dialog).getByRole('button', { name: create }));
-			await waitFor(() => expect(within(dialog).getByRole('alert')).toBeDefined());
-			expect(runtime.getSnapshot().projects).toEqual([]);
-			expect(capability.selectParent).toHaveBeenCalledTimes(2);
-			fireEvent.change(within(dialog).getByLabelText(name), { target: { value: 'orchbee' } });
-			fireEvent.click(within(dialog).getByRole('button', { name: create }));
-			await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-			expect(capability.create).toHaveBeenCalledTimes(2);
-			expect(capability.acknowledge).toHaveBeenCalledExactlyOnceWith('create:2');
-			expect(authorityCreate).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-				path: '/workspace/orchbee',
-				projectName: 'orchbee',
-				type: 'project-created',
-			});
-			expect(runtime.getSnapshot().activeLocation).toEqual({
-				kind: 'workspace',
-				workspaceId: fixtureWorkspaceId(1),
-			});
-		},
-	);
-
-	it("creates a Project in the Folder the person picks from the Sidebar's own menu", async () => {
+	it('opens the folder the person picks, chosen in Search while nothing is open', async () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(emptySnapshot());
 		const create = publishingCreate(projectWorkspaceRuntime, orchbeeSnapshot(2), 1);
 		const selectExistingFolder = vi
@@ -1331,15 +1205,12 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			projectWorkspaceRuntime,
 		});
 
-		const rail = document.querySelector<HTMLElement>('[data-slot="workbench-rail"]');
-		if (rail === null) throw new Error('Expected the rail.');
-		fireEvent.contextMenu(rail, { clientX: 20, clientY: 300 });
-		fireEvent.click(await screen.findByRole('menuitem', { name: /^Open Folder…/u }));
+		await chooseInSearch('Open Folder…');
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
 				path: '/workspace/orchbee',
-				projectName: 'orchbee',
-				type: 'project-created',
+				projectId: null,
+				type: 'workspace-created-at-path',
 			}),
 		);
 		expect(screen.queryByRole('dialog')).toBeNull();
@@ -1352,17 +1223,17 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			locale: 'zh-CN',
 			projectFolderAcquisition: {
 				selectExistingFolder: async () => ({
-					code: 'permission-denied',
+					code: 'validation-failed',
 					kind: 'failed',
 				}),
 			},
 			projectWorkspaceRuntime,
 		});
 
-		await startNewProject('新建项目…', '打开文件夹…');
+		await chooseInSearch('打开文件夹…');
 		const failure = await screen.findByRole('alertdialog');
 		expect(within(failure).getByText('没能添加文件夹')).toBeDefined();
-		expect(within(failure).getByText('Orchbee 无法读取或进入所选文件夹。')).toBeDefined();
+		expect(within(failure).getByText('没能检查所选文件夹。')).toBeDefined();
 		expect(projectWorkspaceRuntime.getSnapshot().projects).toEqual([]);
 	});
 
@@ -1424,9 +1295,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 
 		fireEvent.click(screen.getByRole('button', { name: 'Project options: orchbee' }));
 		const projectMenu = await screen.findByRole('menu');
-		fireEvent.click(
-			within(projectMenu).getByRole('menuitem', { name: /^Another Workspace in the Same Folder/u }),
-		);
+		fireEvent.click(within(projectMenu).getByRole('menuitem', { name: /^New Workspace/u }));
 
 		await waitFor(() =>
 			expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
@@ -1477,7 +1346,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expectActionableMenuItemsToHaveIcons(workspaceMenu);
 		const workspaceMenuPresentation = getActionableMenuPresentation(workspaceMenu);
 		expect(workspaceMenuPresentation).toEqual([
-			{ icon: 'add', label: 'Another Workspace in the Same Folder⇧⌘N' },
+			{ icon: 'add', label: 'New Workspace⇧⌘N' },
 			{ icon: 'folder', label: 'Move to Project' },
 			{ icon: 'edit', label: 'Rename' },
 			{ icon: 'close', label: 'Close' },
@@ -1555,7 +1424,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expectActionableMenuItemsToHaveIcons(projectContextMenu);
 		const projectContextMenuPresentation = getActionableMenuPresentation(projectContextMenu);
 		expect(projectContextMenuPresentation.map(({ label }) => label)).toEqual([
-			'Another Workspace in the Same Folder⇧⌘N',
+			'New Workspace⇧⌘N',
 			'Open Folder…',
 			'Rename',
 			'Ungroup',

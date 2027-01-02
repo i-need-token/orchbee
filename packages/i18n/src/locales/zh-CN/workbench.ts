@@ -69,22 +69,6 @@ export const zhCNWorkbenchMessages = {
 
 	'workbench.projects.new.name': '名称',
 	'workbench.projects.new.title': '新建项目',
-	'workbench.projects.newFolder.title': '新建项目',
-	'workbench.projects.newFolder.description': '在刚才选的文件夹里新建一个，终端会在里面打开。',
-	'workbench.projects.newFolder.parent': '父目录',
-	'workbench.projects.newFolder.name': '文件夹名称',
-	'workbench.projects.newFolder.nameHint': '请输入单一新名称，不含路径、末尾点或空格。',
-	'workbench.projects.newFolder.creating': '正在创建文件夹…',
-	'workbench.projects.newFolder.opening': '正在打开项目…',
-	'workbench.projects.newFolder.retained':
-		'文件夹已创建并保留，但尚未确认项目打开成功。如果边栏中没有该项目，请通过“打开文件夹”打开该现有文件夹。',
-	'workbench.projects.newFolder.unknown': '不确定是否完成，请先看一下再重试。',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'同名文件或文件夹已存在，请输入其他名称。',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'请使用最多 255 字节的合法单一文件夹名称，不含路径分隔符或保留的设备名称。',
-	'workbench.projects.folderAcquisition.failure.staleParent':
-		'父目录选择已失效。请关闭此对话框并重新选择“新建项目”。',
 	'workbench.actions.categories.navigation': '导航',
 	'workbench.actions.categories.panels': '面板',
 	'workbench.actions.categories.projects': '项目',
@@ -233,7 +217,6 @@ export const zhCNWorkbenchMessages = {
 	'workbench.projects.actions.expand': '展开项目',
 	'workbench.projects.actions.manage': '管理项目…',
 	'workbench.projects.actions.new': '新建项目…',
-	'workbench.projects.actions.newFolder': '新建文件夹…',
 	'workbench.projects.actions.options': '项目选项',
 	'workbench.projects.actions.remove': '取消分组',
 	'workbench.projects.actions.reorder': '排序项目',
@@ -251,9 +234,6 @@ export const zhCNWorkbenchMessages = {
 		'桌面端文件夹选择功能已断开。请等待窗口重新连接后再试。',
 	'workbench.projects.folderAcquisition.failure.dialogFailed': '没能打开系统文件夹选择器。',
 	'workbench.projects.folderAcquisition.failure.dismiss': '确定',
-	'workbench.projects.folderAcquisition.failure.notFound': '所选文件夹已不存在或不可用。',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee 无法读取或进入所选文件夹。',
 	'workbench.projects.folderAcquisition.failure.title': '没能添加文件夹',
 	'workbench.projects.folderAcquisition.failure.validationFailed': '没能检查所选文件夹。',
 	'workbench.resource.actions.cancel': '取消',

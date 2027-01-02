@@ -7,7 +7,6 @@ export { useWorkbenchConfiguredCommandKeys } from './hooks/useWorkbenchConfigure
 export { useWorkbenchSettingsFileDoor } from './hooks/useWorkbenchSettingsFileDoor';
 
 export { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
-export { matchesWorkbenchProjectCreation } from './model/matchesWorkbenchProjectCreation';
 export { findActiveTerminalFocusTarget } from './utils/workbench-terminal-focus-target';
 export { focusActiveWebPage } from './utils/workbench-focused-panel-content';
 export { resolveActiveTerminalPresentationId } from './utils/resolveActiveTerminalPresentationId';
@@ -98,13 +97,7 @@ export { WorkbenchTerminalBellEffectCoordinator } from './model/WorkbenchTermina
 export type { WorkbenchTerminalBellEffect } from './model/WorkbenchTerminalBellEffectCoordinator';
 export type {
 	WorkbenchProjectFolderAcquisition,
-	WorkbenchProjectFolderAcquisitionFailureCode,
 	WorkbenchProjectFolderAcquisitionResult,
-	WorkbenchProjectCreationReceipt,
-	WorkbenchNewProjectFolderCapability,
-	WorkbenchNewProjectFolderParent,
-	WorkbenchNewProjectFolderParentResult,
-	WorkbenchNewProjectFolderResult,
 } from './types/workbench-project-folder-acquisition';
 export type {
 	WorkbenchFocusedPanel,
@@ -153,6 +146,7 @@ export type {
 	WorkbenchAuthorityTabDuplication,
 	WorkbenchAuthorityTabDuplicationReport,
 	WorkbenchAuthorityTabReceipt,
+	WorkbenchAuthorityWorkspaceReceipt,
 	WorkbenchBusyTerminals,
 	WorkbenchHeldRestoreOutcome,
 	WorkbenchHeldRestores,

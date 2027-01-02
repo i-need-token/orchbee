@@ -75,8 +75,7 @@ not implement parallel mutations for those invocation paths.
   too narrow to leave the labels room to tell rows apart shows them alone.
 - The Git Graph's menus, whose rows may end in why they cannot run, are as wide as their rows need
   and never narrower than `--ob-ref-size-menu`.
-- A row whose label loses its point when it is cut, as New Branch with Its Own Files (Worktree)…
-  does, widens its menu the same way.
+- A row whose label loses its point when it is cut widens its menu the same way.
 - A submenu of things a person named, such as branches, whose rows end in where each is, uses
   `--ob-ref-size-menu-wide`. What tells such a row from its neighbors comes first in that ending, as
   the ending may be cut too.
@@ -132,9 +131,8 @@ first, down to two fifths of the row, then the trailing slot, each cut with an e
 row's accessible name keeps both whole. What tells rows apart, such as where an Area sits, stands in
 the trailing slot, so a name gives way before it. A phrase that says why a row is unavailable, such as
 that the Agent is still at work, is too long for that slot: it stands under the label, whole, in the
-small label type. So does what a click leads to, in a menu that opens where nothing shows it yet, as
-in a window without any Workspace; then every row of the menu says it. Elsewhere the label alone has
-to say what a row does.
+small label type. What a click leads to has no such line: the label alone has to say it, and one that
+needs an explanation is the wrong label.
 
 Use separators to express meaningful groups, including separation of destructive commands when
 their consequence requires it. Do not add lines around individual menu items.

@@ -70,18 +70,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Arbeitsbereiche schließen?} =1 {Arbeitsbereich schließen?} other {# Arbeitsbereiche schließen?}}',
 	'workbench.sidebar.items.newWorkspace': 'Neuer Arbeitsbereich',
-	'workbench.projects.newFolder.parent': 'Übergeordneter Ordner',
-	'workbench.projects.newFolder.name': 'Ordnername',
-	'workbench.projects.newFolder.nameHint':
-		'Geben Sie einen einzelnen neuen Namen ein, ohne Pfad und ohne Punkte oder Leerzeichen am Ende.',
-	'workbench.projects.newFolder.creating': 'Ordner wird erstellt…',
-	'workbench.projects.newFolder.opening': 'Projekt wird geöffnet…',
-	'workbench.projects.newFolder.unknown':
-		'Nicht sicher, ob der Vorgang abgeschlossen wurde. Prüfen Sie es und versuchen Sie es dann erneut.',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'Ein Element mit diesem Namen ist bereits vorhanden. Geben Sie einen anderen Namen ein.',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'Verwenden Sie einen gültigen einzelnen Ordnernamen mit höchstens 255 Byte, ohne Pfadtrennzeichen und ohne reservierte Gerätenamen.',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panels',
 	'workbench.actions.categories.projects': 'Projekte',
@@ -243,7 +231,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.actions.expand': 'Projekt erweitern',
 	'workbench.projects.actions.manage': 'Projekt verwalten…',
 	'workbench.projects.actions.new': 'Neues Projekt…',
-	'workbench.projects.actions.newFolder': 'Neuer Ordner…',
 	'workbench.projects.actions.options': 'Projektoptionen',
 	'workbench.projects.actions.remove': 'Gruppierung aufheben',
 	'workbench.projects.actions.reorder': 'Projekt neu anordnen',
@@ -262,10 +249,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		'Die Ordnerauswahl des Systems konnte nicht geöffnet werden.',
 	'workbench.projects.folderAcquisition.failure.dismiss': 'OK',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'Der ausgewählte Ordner ist nicht mehr verfügbar.',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee kann den ausgewählten Ordner nicht lesen oder öffnen.',
 	'workbench.projects.folderAcquisition.failure.title':
 		'Der Ordner konnte nicht hinzugefügt werden',
 	'workbench.projects.folderAcquisition.failure.validationFailed':

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	createSnapshotRuntime,
 	fixtureDirectoryId,
-	fixturePresentationId,
 	fixtureProjectId,
 	fixtureWorkspaceId,
 	publishSnapshot,
@@ -19,7 +18,6 @@ import {
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import type { WorkbenchTerminalHandover } from '../../types/workbench-focus-routing';
-import type { WorkbenchProjectCreationReceipt } from '../../types/workbench-project-folder-acquisition';
 import { registerWorkbenchProjectWorkspaceActions } from '../registerWorkbenchProjectWorkspaceActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../workbench-action-ids';
 
@@ -76,15 +74,6 @@ function createHarness(
 	};
 }
 
-const receiptFor = (workspaceId: string): WorkbenchProjectCreationReceipt => ({
-	directoryId: 'directory-1',
-	path: '/workspace/orchbee',
-	presentationId: 'presentation-1',
-	projectId: null,
-	terminalContextId: 'terminal-context-1',
-	workspaceId,
-});
-
 /** Primary and Feature Workspaces in Project 1. */
 const TWO_WORKSPACES = projectSnapshot(1, [
 	[1, 1],
@@ -101,51 +90,6 @@ function enterFeatureWorkspace(
 }
 
 describe('registerWorkbenchProjectWorkspaceActions', () => {
-	it('rejects a creation receipt whose first presentation was replaced', async () => {
-		const { execute, projectWorkspaceRuntime } = createHarness(
-			undefined,
-			undefined,
-			undefined,
-			TWO_WORKSPACES,
-		);
-		const workspace = projectWorkspaceRuntime.getSnapshot().workspaces[0];
-		const directory = workspace?.directory;
-		if (workspace === undefined || directory === undefined || directory === null) {
-			throw new Error('Expected a Workspace in a Folder.');
-		}
-		const receipt: WorkbenchProjectCreationReceipt = {
-			directoryId: directory.id,
-			path: directory.path,
-			presentationId: fixturePresentationId(1),
-			projectId: workspace.projectId,
-			terminalContextId: workspace.terminalContextId,
-			workspaceId: workspace.id,
-		};
-		enterFeatureWorkspace(projectWorkspaceRuntime);
-
-		await expect(
-			execute(WORKBENCH_ACTION_IDS.activateWorkspace, {
-				creationReceipt: { ...receipt, presentationId: 'replacement' },
-				workspaceId: receipt.workspaceId,
-			}),
-		).resolves.toMatchObject({ kind: 'blocked' });
-		expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
-			kind: 'workspace',
-			workspaceId: FEATURE_WORKSPACE_ID,
-		});
-
-		await expect(
-			execute(WORKBENCH_ACTION_IDS.activateWorkspace, {
-				creationReceipt: receipt,
-				workspaceId: receipt.workspaceId,
-			}),
-		).resolves.toEqual({ kind: 'completed' });
-		expect(projectWorkspaceRuntime.getSnapshot().activeLocation).toEqual({
-			kind: 'workspace',
-			workspaceId: receipt.workspaceId,
-		});
-	});
-
 	it('asks the authority to move Workspaces within and across Projects and leaves the read model to its publication', async () => {
 		const change = vi.fn<WorkbenchAuthority['change']>(() =>
 			Promise.resolve({ kind: 'completed' }),
@@ -218,25 +162,23 @@ describe('registerWorkbenchProjectWorkspaceActions', () => {
 		expect(change).not.toHaveBeenCalled();
 	});
 
-	it('creates one Project from an entered Folder path', async () => {
-		const create = vi.fn<WorkbenchAuthority['create']>(() =>
-			Promise.resolve({ kind: 'cancelled' }),
+	it('makes a Project by name alone, without any Workspace', async () => {
+		const createProject = vi.fn<WorkbenchAuthority['createProject']>(() =>
+			Promise.resolve({ kind: 'completed', value: { projectId: 'project-new' } }),
 		);
-		const { execute } = createHarness({ create });
+		const { execute } = createHarness({ createProject });
 
-		await expect(execute(WORKBENCH_ACTION_IDS.createProject, { path: '   ' })).resolves.toEqual({
+		await expect(execute(WORKBENCH_ACTION_IDS.createProject, { name: '   ' })).resolves.toEqual({
 			code: 'invalid-action-input',
 			details: { validationCode: 'expected-workbench-project-create-input' },
 			kind: 'blocked',
 		});
-		expect(create).not.toHaveBeenCalled();
+		expect(createProject).not.toHaveBeenCalled();
 
-		await execute(WORKBENCH_ACTION_IDS.createProject, { path: '/workspace/orchbee/' });
-		expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-			path: '/workspace/orchbee/',
-			projectName: 'orchbee',
-			type: 'project-created',
-		});
+		await expect(execute(WORKBENCH_ACTION_IDS.createProject, { name: 'orchbee' })).resolves.toEqual(
+			{ kind: 'completed', value: { projectId: 'project-new' } },
+		);
+		expect(createProject).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'orchbee');
 	});
 
 	it('asks the authority for a shared change and leaves the read model to its publication', async () => {
@@ -272,7 +214,7 @@ describe('registerWorkbenchProjectWorkspaceActions', () => {
 			const { execute, projectWorkspaceRuntime } = createHarness(
 				{
 					create: () =>
-						Promise.resolve({ kind: 'completed', value: receiptFor(PRIMARY_WORKSPACE_ID) }),
+						Promise.resolve({ kind: 'completed', value: { workspaceId: PRIMARY_WORKSPACE_ID } }),
 				},
 				{ complete, held: () => true },
 				undefined,
@@ -306,7 +248,7 @@ describe('registerWorkbenchProjectWorkspaceActions', () => {
 					publishSnapshot(projectWorkspaceRuntime, projectSnapshot(2));
 					return Promise.resolve({
 						kind: 'completed',
-						value: receiptFor(PRIMARY_WORKSPACE_ID),
+						value: { workspaceId: PRIMARY_WORKSPACE_ID },
 					});
 				},
 			},
@@ -325,7 +267,7 @@ describe('registerWorkbenchProjectWorkspaceActions', () => {
 		const { execute, projectWorkspaceRuntime } = createHarness(
 			{
 				create: () =>
-					Promise.resolve({ kind: 'completed', value: receiptFor(PRIMARY_WORKSPACE_ID) }),
+					Promise.resolve({ kind: 'completed', value: { workspaceId: PRIMARY_WORKSPACE_ID } }),
 			},
 			{ complete, held: () => false },
 			undefined,
@@ -352,7 +294,7 @@ describe('registerWorkbenchProjectWorkspaceActions', () => {
 				create: () =>
 					new Promise((resolve) => {
 						pending.finish = () =>
-							resolve({ kind: 'completed', value: receiptFor(PRIMARY_WORKSPACE_ID) });
+							resolve({ kind: 'completed', value: { workspaceId: PRIMARY_WORKSPACE_ID } });
 					}),
 			},
 			{ complete, held: () => true },

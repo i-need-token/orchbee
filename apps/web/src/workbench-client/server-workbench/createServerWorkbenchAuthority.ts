@@ -15,13 +15,13 @@ import type {
 	WorkbenchAuthorityProjectReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchAuthorityTabReceipt,
+	WorkbenchAuthorityWorkspaceReceipt,
 	WorkbenchConfiguredCommands,
 	WorkbenchAreaChangeReceipt,
 	WorkbenchFileContentOpened,
 	WorkbenchFocusedPanel,
 	WorkbenchNavigationIcons,
 	WorkbenchProcesses,
-	WorkbenchProjectCreationReceipt,
 	WorkbenchUsage,
 } from '../../workbench';
 import type {
@@ -586,12 +586,10 @@ export function createServerWorkbenchAuthority({
 							machineHome,
 						)
 					: { directory: defaultDirectory, machine: null };
-			let directory = '';
 			let machine: string | null = null;
 			const submission = await session.submit((snapshot) => {
 				const plan = launchPlan(creation, snapshot, defaultPlace);
 				if (plan === null) return null;
-				directory = plan.directory;
 				({ machine } = plan);
 				return handOverServerWorkbenchAction(
 					context,
@@ -605,22 +603,12 @@ export function createServerWorkbenchAuthority({
 					}),
 				);
 			});
-			const result = serverWorkbenchResult<WorkbenchProjectCreationReceipt>(
+			const result = serverWorkbenchResult<WorkbenchAuthorityWorkspaceReceipt>(
 				context,
 				submission,
 				(outcome) =>
 					outcome.kind === 'workspace-launch-pending' || outcome.kind === 'workspace-launched'
-						? {
-								kind: 'completed',
-								value: {
-									directoryId: outcome.directoryId,
-									path: directory,
-									presentationId: outcome.presentationId,
-									projectId: outcome.projectId,
-									terminalContextId: outcome.terminalContextId,
-									workspaceId: outcome.workspaceId,
-								},
-							}
+						? { kind: 'completed', value: { workspaceId: outcome.workspaceId } }
 						: { kind: 'completed' },
 			);
 			return namingServerRefusedMachine(result, machine);

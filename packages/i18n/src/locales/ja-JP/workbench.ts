@@ -69,18 +69,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {ワークスペースを閉じますか?} =1 {ワークスペースを閉じますか?} other {#個のワークスペースを閉じますか?}}',
 	'workbench.sidebar.items.newWorkspace': '新しいワークスペース',
-	'workbench.projects.newFolder.parent': '親フォルダー',
-	'workbench.projects.newFolder.name': 'フォルダー名',
-	'workbench.projects.newFolder.nameHint':
-		'新しい名前を1つ入力してください。パス、末尾のドットやスペースは使用できません。',
-	'workbench.projects.newFolder.creating': 'フォルダーを作成しています…',
-	'workbench.projects.newFolder.opening': 'プロジェクトを開いています…',
-	'workbench.projects.newFolder.unknown':
-		'完了したかどうかわかりません。確認してから、もう一度お試しください。',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'この名前の項目は既に存在します。別の名前を入力してください。',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'255バイト以内の有効なフォルダー名を1つ使用してください。パス区切り文字や予約済みのデバイス名は使用できません。',
 	'workbench.actions.categories.navigation': 'ナビゲーション',
 	'workbench.actions.categories.panels': 'パネル',
 	'workbench.actions.categories.projects': 'プロジェクト',
@@ -239,7 +227,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.actions.expand': 'プロジェクトを展開',
 	'workbench.projects.actions.manage': 'プロジェクトの管理…',
 	'workbench.projects.actions.new': '新しいプロジェクト…',
-	'workbench.projects.actions.newFolder': '新しいフォルダー…',
 	'workbench.projects.actions.options': 'プロジェクトのオプション',
 	'workbench.projects.actions.remove': 'グループ解除',
 	'workbench.projects.actions.reorder': 'プロジェクトの並べ替え',
@@ -257,10 +244,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		'システムのフォルダー選択ダイアログを開けませんでした。',
 	'workbench.projects.folderAcquisition.failure.dismiss': 'OK',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'選択したフォルダーは使用できなくなりました。',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbeeは選択したフォルダーを読み取ることも、開くこともできません。',
 	'workbench.projects.folderAcquisition.failure.title': 'フォルダーを追加できませんでした',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'選択したフォルダーを確認できませんでした。',

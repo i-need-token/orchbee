@@ -71,7 +71,7 @@ Prefer a specific action verb over a generic confirmation label. A form inside a
 
 **Stop** (停止) ends a service or a port forward and keeps its terminal; **End Process** (结束进程) ends exactly the process it names. Neither is Close or Kill.
 
-Use **Close Workspace** for closing one Workspace and its terminals, **Ungroup** for removing only a Project while retaining its Workspaces, and **Close All Workspaces** for the separate explicit group-wide close. A row that starts work says what becomes of the person's files, such as **New Branch with Its Own Files (Worktree)…** or **Another Workspace in the Same Folder**, and never only **New Workspace** or **New Worktree**, which ask for a choice between two nouns before a person knows either. Default names use an available localized base name with numeric suffixes; explicit user names stay unchanged.
+Use **Close Workspace** for closing one Workspace and its terminals, **Ungroup** for removing only a Project while retaining its Workspaces, and **Close All Workspaces** for the separate explicit group-wide close. The rows that start work are **New Workspace**, **New Project…**, **New Branch (Worktree)…**, **Open Existing Branch** and **Open Folder…**, each understood from its name alone, without an explanation under it. Work on its own files is a new **branch**, a word every Git user knows, with the worktree only in brackets, and never **New Worktree** beside **New Workspace**. Default names use an available localized base name with numeric suffixes; explicit user names stay unchanged.
 
 ## Names shared with the TUI
 

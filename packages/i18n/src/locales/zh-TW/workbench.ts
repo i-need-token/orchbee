@@ -66,15 +66,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {要關閉工作區嗎？} =1 {要關閉工作區嗎？} other {要關閉 # 個工作區嗎？}}',
 	'workbench.sidebar.items.newWorkspace': '新增工作區',
-	'workbench.projects.newFolder.parent': '上層資料夾',
-	'workbench.projects.newFolder.name': '資料夾名稱',
-	'workbench.projects.newFolder.nameHint': '請輸入一個新名稱，不含路徑，結尾也不能是句點或空格。',
-	'workbench.projects.newFolder.creating': '正在建立資料夾…',
-	'workbench.projects.newFolder.opening': '正在開啟專案…',
-	'workbench.projects.newFolder.unknown': '不確定是否已完成，請先檢查再重試。',
-	'workbench.projects.folderAcquisition.failure.alreadyExists': '已有同名的項目。請輸入其他名稱。',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'請使用合法的單一資料夾名稱，最多 255 個位元組，不含路徑分隔符號或保留的裝置名稱。',
 	'workbench.actions.categories.navigation': '導覽',
 	'workbench.actions.categories.panels': '面板',
 	'workbench.actions.categories.projects': '專案',
@@ -222,7 +213,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.projects.actions.expand': '展開專案',
 	'workbench.projects.actions.manage': '管理專案…',
 	'workbench.projects.actions.new': '新增專案…',
-	'workbench.projects.actions.newFolder': '新增資料夾…',
 	'workbench.projects.actions.options': '專案選項',
 	'workbench.projects.actions.remove': '取消群組',
 	'workbench.projects.actions.reorder': '重新排序專案',
@@ -238,9 +228,6 @@ export const zhTWWorkbenchMessages = {
 		'Desktop 的資料夾選取功能已無法使用。請在視窗重新連線後再試一次。',
 	'workbench.projects.folderAcquisition.failure.dialogFailed': '無法開啟系統的資料夾選擇器。',
 	'workbench.projects.folderAcquisition.failure.dismiss': '確定',
-	'workbench.projects.folderAcquisition.failure.notFound': '選取的資料夾已無法使用。',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee 無法讀取或進入選取的資料夾。',
 	'workbench.projects.folderAcquisition.failure.title': '無法新增資料夾',
 	'workbench.projects.folderAcquisition.failure.validationFailed': '無法檢查選取的資料夾。',
 	'workbench.resource.actions.cancel': '取消',

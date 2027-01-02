@@ -70,18 +70,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fermer les espaces de travail ?} =1 {Fermer l’espace de travail ?} other {Fermer # espaces de travail ?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nouvel espace de travail',
-	'workbench.projects.newFolder.parent': 'Dossier parent',
-	'workbench.projects.newFolder.name': 'Nom du dossier',
-	'workbench.projects.newFolder.nameHint':
-		'Saisissez un seul nouveau nom, sans chemin, ni points ou espaces à la fin.',
-	'workbench.projects.newFolder.creating': 'Création du dossier…',
-	'workbench.projects.newFolder.opening': 'Ouverture du projet…',
-	'workbench.projects.newFolder.unknown':
-		'Impossible de savoir si l’opération a abouti. Vérifiez, puis réessayez.',
-	'workbench.projects.folderAcquisition.failure.alreadyExists':
-		'Un élément portant ce nom existe déjà. Saisissez un autre nom.',
-	'workbench.projects.folderAcquisition.failure.invalidName':
-		'Utilisez un nom de dossier unique et valide de 255 octets au maximum, sans séparateur de chemin ni nom de périphérique réservé.',
 	'workbench.actions.categories.navigation': 'Navigation',
 	'workbench.actions.categories.panels': 'Panneaux',
 	'workbench.actions.categories.projects': 'Projets',
@@ -243,7 +231,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.actions.expand': 'Développer le projet',
 	'workbench.projects.actions.manage': 'Gérer le projet…',
 	'workbench.projects.actions.new': 'Nouveau projet…',
-	'workbench.projects.actions.newFolder': 'Nouveau dossier…',
 	'workbench.projects.actions.options': 'Options du projet',
 	'workbench.projects.actions.remove': 'Dissocier',
 	'workbench.projects.actions.reorder': 'Réorganiser le projet',
@@ -262,10 +249,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.folderAcquisition.failure.dialogFailed':
 		'Impossible d’ouvrir le sélecteur de dossier du système.',
 	'workbench.projects.folderAcquisition.failure.dismiss': 'OK',
-	'workbench.projects.folderAcquisition.failure.notFound':
-		'Le dossier sélectionné n’est plus disponible.',
-	'workbench.projects.folderAcquisition.failure.permissionDenied':
-		'Orchbee ne peut ni lire le dossier sélectionné ni y accéder.',
 	'workbench.projects.folderAcquisition.failure.title': 'Impossible d’ajouter le dossier',
 	'workbench.projects.folderAcquisition.failure.validationFailed':
 		'Impossible de vérifier le dossier sélectionné.',

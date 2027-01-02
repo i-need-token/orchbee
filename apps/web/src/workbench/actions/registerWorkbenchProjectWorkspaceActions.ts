@@ -11,18 +11,17 @@ import { workbenchMessages } from '@orchbee/i18n';
 
 import { sameSidebarScope, type ProjectWorkspaceEvent } from '../../project-workspace';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
-import { matchesWorkbenchProjectCreation } from '../model/matchesWorkbenchProjectCreation';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type {
 	WorkbenchAuthority,
 	WorkbenchAuthorityClosure,
 	WorkbenchAuthorityCreation,
 	WorkbenchAuthorityNavigationChange,
+	WorkbenchAuthorityWorkspaceReceipt,
 } from '../types/workbench-authority';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
-import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
 import {
 	newWorkspaceSource,
 	projectWorkSource,
@@ -42,7 +41,6 @@ import {
 	type WorkbenchWorkspaceInput,
 	workbenchWorkspaceCreateInput,
 	workbenchWorkspaceInput,
-	workbenchWorkspaceActivationInput,
 	workbenchWorkspaceReorderInput,
 	workbenchWorkspaceUpdateInput,
 	workbenchWorkspaceProjectInput,
@@ -93,7 +91,9 @@ const DESTINATION_MISSING = {
 } as const;
 const CANCELLED = { kind: 'cancelled' } as const;
 
-function withoutReceipt(result: ActionResult<WorkbenchProjectCreationReceipt>): ActionResult<void> {
+function withoutReceipt(
+	result: ActionResult<WorkbenchAuthorityWorkspaceReceipt>,
+): ActionResult<void> {
 	return result.kind === 'completed' || result.kind === 'unchanged'
 		? { kind: result.kind }
 		: result;
@@ -151,7 +151,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 	const createAndEnter = async (
 		context: ActionExecutionContext,
 		creation: WorkbenchAuthorityCreation,
-	): Promise<ActionResult<WorkbenchProjectCreationReceipt>> => {
+	): Promise<ActionResult<WorkbenchAuthorityWorkspaceReceipt>> => {
 		const origin = projectWorkspaceRuntime.getSnapshot().activeLocation;
 		const handover = beginTerminalHandover?.();
 		let entered: ActionResult<unknown> | null = null;
@@ -410,44 +410,20 @@ export function registerWorkbenchProjectWorkspaceActions({
 				getAvailability: (_context, input) => {
 					const activeLocation = projectWorkspaceRuntime.getSnapshot().activeLocation;
 					if (workspaceFor(input) === undefined) return WORKSPACE_MISSING;
-					return input.creationReceipt !== undefined &&
-						!matchesWorkbenchProjectCreation(projectWorkspaceRuntime, input.creationReceipt)
-						? { kind: 'disabled' }
-						: {
-								checked:
-									activeLocation.kind === 'workspace' &&
-									activeLocation.workspaceId === input.workspaceId,
-								kind: 'enabled',
-							};
+					return {
+						checked:
+							activeLocation.kind === 'workspace' &&
+							activeLocation.workspaceId === input.workspaceId,
+						kind: 'enabled',
+					};
 				},
 				// Search binds it to each Workspace it lists.
 				getDiscoveryAvailability: () => ({ kind: 'enabled' }),
 				handler: {
-					execute: (context, input) => {
-						if (
-							input.creationReceipt !== undefined &&
-							!matchesWorkbenchProjectCreation(projectWorkspaceRuntime, input.creationReceipt)
-						)
-							return { code: 'project-creation-target-replaced', kind: 'blocked' };
-						if (navigation === undefined)
-							return resultFor(
-								transitionWithCommit(context, projectWorkspaceRuntime, {
-									type: 'workspace-activated',
-									workspaceId: input.workspaceId,
-								}),
-							);
-						const target = {
-							kind: 'workspace' as const,
-
-							workspaceId: input.workspaceId,
-						};
-						return input.creationReceipt === undefined
-							? navigation.navigate(context, target)
-							: navigation.navigate(context, target, input.creationReceipt);
-					},
+					execute: (context, input) => enterWorkspace(context, input.workspaceId),
 				},
 				id: WORKBENCH_ACTION_IDS.activateWorkspace,
-				input: workbenchWorkspaceActivationInput,
+				input: workbenchWorkspaceInput,
 				title: workbenchMessages.workspaceActivate,
 			}),
 		),

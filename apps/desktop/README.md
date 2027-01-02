@@ -869,18 +869,13 @@ Desktop is the only composition that injects the Workbench existing-Folder acqui
 One correlated renderer request asks Main to open
 `dialog.showOpenDialog(..., { properties: ['openDirectory'] })` for the owning window. Main accepts
 at most one active request for that renderer, requires exactly one selected path, normalizes it to an
-absolute path, and checks that it still names a readable, traversable directory. Validation follows
-a symbolic link while preserving the user's selected path spelling. The renderer cannot submit a
-path for validation or request directory contents.
+absolute path, and preserves the spelling the person selected; whether the folder can hold a
+Workspace is the Server's decision. The renderer cannot submit a path for validation or request
+directory contents.
 
-A selected result enters the Workbench Project-create or Project-directory-add Action. Cancellation
-and bounded dialog, type, existence, permission, or validation failures change no Project state.
-Retiring the document or closing its connection revokes delivery, so a late native completion cannot
-reach the replacement page. `New Folder…` uses a native-selected parent token and a single name,
-then atomically creates one absent directory only after explicit Create. A new Project still comes
-from the Server's Workspace launch; when a document ends before its new folder's Project is
-confirmed, Main reports the kept folder in a message box over the window. The maintained behavior,
-evidence, limits, and rollback contract live in
+A selected result enters the Workbench's Open Folder. Cancellation and dialog or validation failures
+change nothing. Retiring the document or closing its connection revokes delivery, so a late native
+completion cannot reach the replacement page. The maintained contract lives in
 [`docs/project-folder-acquisition.md`](docs/project-folder-acquisition.md).
 
 ## Development

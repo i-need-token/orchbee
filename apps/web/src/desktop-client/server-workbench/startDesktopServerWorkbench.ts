@@ -22,7 +22,6 @@ import { TooltipProvider } from '@orchbee/ui/components';
 import { WorkbenchWorkspaceIdSchema } from '@orchbee/workbench-client-protocol';
 import {
 	loadWorkbenchFileBarHost,
-	matchesWorkbenchProjectCreation,
 	resolveActiveTerminalPresentationId,
 	WORKBENCH_SHORTCUTS,
 	WorkbenchStarHintModel,
@@ -502,14 +501,6 @@ async function run(
 	let stopBackgroundStatus: (() => void) | undefined;
 	const projectFolderAcquisition = new DesktopProjectFolderAcquisitionClient(
 		projectFolderPort,
-		undefined,
-		// The Server settles a creation only once its publication carries it, so a Project this
-		// window shows is already every Client's.
-		(receipt) =>
-			Promise.resolve(
-				runtime !== undefined &&
-					matchesWorkbenchProjectCreation(runtime.projectWorkspaceRuntime, receipt),
-			),
 		() => {
 			const location = runtime?.projectWorkspaceRuntime.getSnapshot().activeLocation;
 			return location?.kind === 'workspace'

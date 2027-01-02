@@ -2,26 +2,26 @@
 
 ## Authority and scope
 
-This reference owns Desktop selection of one existing local Folder, or explicit creation of one new
-child Folder, for Workbench Project creation or existing-Folder addition. Workbench owns the user intent and organization/resource mutation, `apps/web` owns the
-Electron renderer adapter, `@orchbee/desktop-client-protocol` owns the records on the dedicated
-renderer capability port, and Desktop Main owns the native dialog, the form check of a chosen path and bounded child creation.
+This reference owns Desktop selection of one existing local Folder for the Workbench's Open Folder….
+Workbench owns the user intent and what becomes of the folder, `apps/web` owns the Electron renderer
+adapter, `@orchbee/desktop-client-protocol` owns the records on the dedicated renderer capability
+port, and Desktop Main owns the native dialog and the form check of a chosen path.
 
 Git discovery or mutation, persistent availability monitoring, remote Folder access, and generic
 renderer filesystem access are excluded.
 
 ## Existing-Folder selection contract
 
-| Field           | Contract                                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Problem         | A person selecting `Select Folder…` in the Electron Workbench must choose an existing local Folder through the operating-system dialog instead of entering an unverified path.                         |
-| Intent          | Acquire one Folder for either a new Project or one existing Workspace resource namespace.                                                                                                              |
-| Untrusted input | Renderer commands, request IDs, native dialog results, returned paths, asynchronous completion order, and messages received after either endpoint retires.                                             |
-| Success         | Main returns one validated, absolute, host-normalized path; Workbench invokes the existing Project-create or Folder-add Action for the still-current target.                                           |
-| Cancellation    | Native cancellation returns `cancelled`, closes the pending interaction, restores focus through the native dialog lifecycle, and invokes no Workbench Action.                                          |
-| Failure         | Busy, dialog, validation, or control failure invokes no Workbench Action and projects one localized dismissible failure.                                                                               |
-| No-op           | A repeated UI request while one request is pending, a stale or unknown completion, completion after disposal, and a selected Folder already present in the target resource namespace commit no change. |
-| Side effects    | Main opens one window-modal native dialog and checks only the form of the chosen path. Selection never creates, changes, or removes filesystem content.                                                |
+| Field           | Contract                                                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Problem         | A person choosing `Open Folder…` in the Electron Workbench must choose an existing local Folder through the operating-system dialog instead of entering an unverified path. |
+| Intent          | Acquire the one Folder that a Workspace opens in.                                                                                                                           |
+| Untrusted input | Renderer commands, request IDs, native dialog results, returned paths, asynchronous completion order, and messages received after either endpoint retires.                  |
+| Success         | Main returns one validated, absolute, host-normalized path; Workbench [goes to the Workspace that stands there or makes one](../../web/docs/project-workspace.md#a-folder). |
+| Cancellation    | Native cancellation returns `cancelled`, closes the pending interaction, restores focus through the native dialog lifecycle, and invokes no Workbench Action.               |
+| Failure         | Busy, dialog, validation, or control failure invokes no Workbench Action and projects one localized dismissible failure.                                                    |
+| No-op           | A repeated UI request while one request is pending, a stale or unknown completion, and completion after disposal commit no change.                                          |
+| Side effects    | Main opens one window-modal native dialog and checks only the form of the chosen path. It never creates, changes, or removes filesystem content.                            |
 
 ## Selection data and ownership
 
@@ -34,10 +34,10 @@ renderer filesystem access are excluded.
 | Project organization and Workspace Directories | The Server, through Workbench Actions                                            |
 | Renderer-document capability lifetime          | `DesktopServerClientApplication`, together with the document's Server connection |
 
-The Workbench workflow has `idle`, `selecting`, `failed`, and terminal `disposed` phases. A
-selection only creates a Project, so `selecting` holds no target. The Electron renderer client
-separately owns the correlated request identity. The protocol result is
-exactly one of `selected(Path)`, `cancelled`, or `failed(FailureCode)`.
+The Workbench workflow has `idle`, `selecting`, `failed`, and terminal `disposed` phases, and
+remembers beside them the Project that asked. The Electron renderer client separately owns the
+correlated request identity. The protocol result is exactly one of `selected(Path)`, `cancelled`, or
+`failed(FailureCode)`.
 
 ## Selection path policy
 
@@ -74,58 +74,7 @@ already-open operating-system dialog, but it revokes delivery and Workbench muta
 - Only a Desktop window's renderer receives the native Folder-acquisition port.
 - One renderer document and one broker own at most one pending Folder request.
 - A Workbench Action is invoked only for the matching live request's validated `selected` result.
-- Cancellation, failure, duplicate target membership, disposal, and stale completion invoke no
-  Project mutation.
+- Cancellation, failure, disposal, and stale completion invoke no Workbench Action.
 - Main checks the form of a selected path before publishing it; Workbench never receives a generic filesystem
   primitive.
 - No request is replayed after an ambiguous client or broker transport failure.
-
-## New Folder transaction
-
-The `New Folder…` entry first selects a local parent through the same native single-directory selector. Main
-retains that normalized path behind a renderer-lifetime selection token. Selection and cancellation
-are read-only. The Workbench Dialog shows the parent and collects exactly one child name; only
-explicit **Create** authorizes the filesystem effect. Existing selection and Add Folder keep their
-behavior above.
-
-| State or boundary       | Contract                                                                                                                                                                                                                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draft                   | Parent selection token plus name; Cancel/Escape discards the draft without a filesystem or Project mutation.                                                                                                                                                                             |
-| Creating                | One exact request and monotonically increasing attempt; disable edits, dismissal and repeated submission. Retirement cancels preparation before mkdir; an already issued mkdir must settle.                                                                                              |
-| Filesystem commit       | Successful non-recursive `mkdir` creates one absent directory. Main consumes the parent token and retains the exact request/path receipt until acknowledgement or Main-lifetime fallback reporting.                                                                                      |
-| Known no effect         | Invalid name, parent validation failure, or rejected atomic mkdir leaves the parent selected. A corrected name can be explicitly submitted with a new attempt; an old attempt is never replayed.                                                                                         |
-| Created but unavailable | Form validation after successful mkdir failed. Preserve and display the created path; do not create a Project, delete the Folder or retry mkdir.                                                                                                                                         |
-| Opening                 | Retain the actual Project-create `ActionExecution` and await its result. The Action settles only once the Server's publication carries the Project, so exact receipt validation reads the current publication with no flush.                                                             |
-| Opened                  | The exact Workspace/Directory/path/context/first-presentation receipt is still canonical and current; the existing Workspace activation Action accepts that exact destination. First-shell provisioning or failure remains terminal-lifecycle-owned.                                     |
-| Created but not opened  | Action, publication, exact-target or activation failure retains the Folder and any already committed Project facts. Display the path and offer the existing Select Folder recovery.                                                                                                      |
-| Outcome unknown         | Transport retirement after submission cannot prove whether mkdir committed. Display parent/name, preserve content, and allow only Select Folder recovery; never replay creation.                                                                                                         |
-| Retirement              | Cancel uncommitted queued Actions and fence every continuation. Main retains any unacknowledged created-path receipt and reports it through a localized native message while Main survives. There is no process-exit guarantee, persistent recovery, automatic rollback or quit barrier. |
-
-Names contain 1–255 UTF-16 code units and at most 255 UTF-8 bytes. Reject whitespace-only names,
-`.`/`..`, separators, absolute/drive/UNC forms, control characters, `<>:"|?*`, trailing dots or Unicode whitespace,
-Win32 device aliases (including aliases with extensions and superscript COM/LPT digits), unpaired Unicode surrogates, and ADS.
-Do not silently trim or rewrite names. Main checks the name and the selected parent's form before
-`mkdir(path, { recursive: false })`; the normalized child's dirname must equal the selected parent. A parent that has vanished or is not a directory fails that atomic `mkdir`.
-Keep the selected symlink spelling without `realpath`
-relocation. Atomic no-overwrite creation reports `EEXIST` as a visible conflict, including files and
-symlinks. The atomic `mkdir` is the only filesystem check of the parent; it gives no protection against another process
-replacing an ancestor before that call.
-
-While route preparation is pending, keep the opening UI pending. The existing activation Action waits for exact route acceptance; retirement, replacement, rejection or its bounded deadline produce recovery. After acceptance the workflow checks canonical and current receipt again before ACK.
-
-Only one unacknowledged created receipt may exist per broker. The same broker remains retained in Main memory across channel retirement until exact ACK, completed native reporting, or Main exit. A failed native report keeps that in-memory receipt; no delivery guarantee extends past Main exit. Later requests cannot overwrite it;
-an acknowledgement must identify its exact creation request. Acknowledge only after accepted exact
-publication and activation or after presenting the recovery outcome. Recovery displays the exact created path to its initiating user; paths never enter diagnostics. Releasing the owning draft or workflow asks Main to report any unacknowledged receipt. The receipt contains no
-provisioning authority and never causes automatic deletion, Project replay or navigation.
-
-The Project-create Action returns its captured transition receipt, not a later active Workspace.
-The Server's Workspace launch creates the Project, its Primary Workspace,
-terminal context, Tab and first presentation in the selected Folder, and the receipt names what that
-launch created. Receipt validation checks that the Workspace still records the receipt's Directory,
-path, and terminal context and that the context still holds the first presentation; the Server
-publishes no launch directory for a presentation, so none is compared. A renderer document that
-ends after the Server accepted the launch but before its publication arrived leaves a Project that
-Main still reports as unconfirmed; the report therefore points to Select Folder only when the
-Project is missing from the sidebar.
-
-Project membership in creation receipts is informational. Moving or dissolving a group cannot invalidate an exact Workspace receipt, and a closed or replaced exact Workspace cannot be reactivated by a late result.

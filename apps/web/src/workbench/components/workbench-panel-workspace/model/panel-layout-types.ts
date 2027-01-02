@@ -114,7 +114,7 @@ export interface PanelWebContent {
 }
 
 /** The page of what runs in the Session's terminals, which has a category for ports and processes. */
-export interface PanelProcessesContent {
+interface PanelProcessesContent {
 	readonly contentId: string;
 	readonly kind: 'processes';
 	/** The page's name, in the person's language. */
@@ -123,7 +123,7 @@ export interface PanelProcessesContent {
 }
 
 /** The page of what the Agents used on every machine. */
-export interface PanelUsageContent {
+interface PanelUsageContent {
 	readonly contentId: string;
 	readonly kind: 'usage';
 	/** The page's name, in the person's language. */
