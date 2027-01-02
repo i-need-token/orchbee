@@ -81,7 +81,7 @@ pub(in crate::workbench_client::ui) fn submitted(ui: &mut WorkbenchClientUi, nam
     let token = ui.worktrees.launcher.token().unwrap();
     let origin = ui.state.as_ref().unwrap().worktree_origin().unwrap();
     match ui.worktrees.launcher.confirm(token, request(90), &origin) {
-        Some(Confirmed::Start(plan)) => plan,
+        Some(Confirmed::Start(plan)) => *plan,
         _ => panic!("the form starts an operation"),
     }
 }
@@ -644,7 +644,7 @@ fn removal_confirmation_shows_full_target_scope_and_retained_branch_without_auto
                 let (mut launcher, origin, _) =
                     crate::workbench_state::worktree_launch::test_support::removal::fixture();
                 let (_, workspace, _) = launcher.removal_facts_wanted().unwrap();
-                assert!(launcher.settle_removal_facts(&workspace, None, None, true));
+                assert!(launcher.settle_removal_facts(workspace.as_ref(), None, None, true));
                 let mut ui = ready();
                 ui.worktrees.launcher = launcher;
                 let token = ui.worktrees.launcher.token().unwrap();
@@ -897,7 +897,7 @@ fn a_failed_removal_whose_workspace_closed_never_blocks_the_launcher() {
     );
 
     // After the Workspace closed elsewhere, Close and W both discard the stale receipt.
-    let target = plan.removal.as_ref().unwrap().workspace_id.clone();
+    let target = plan.removal.as_ref().unwrap().workspace_id.clone().unwrap();
     for hidden in [false, true] {
         let (launcher, ..) = failed_removal(removal::failure(1, true));
         let mut ui = ready();

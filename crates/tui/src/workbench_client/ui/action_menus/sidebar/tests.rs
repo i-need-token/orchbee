@@ -205,6 +205,7 @@ fn what_git_says_adds_the_branch_rows_and_requires_a_fresh_draw_without_navigati
         assert!(menu.candidate_hidden, "an answer does not choose a row");
         let expected: Vec<_> = START_ACTIONS
             .iter()
+            .filter(|action| **action != MenuAction::NewProject)
             .chain(PROJECT_ACTIONS)
             .cloned()
             .collect();

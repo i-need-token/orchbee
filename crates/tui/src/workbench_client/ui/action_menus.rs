@@ -429,16 +429,16 @@ fn action_availability(
         return ActionAvailability::Disabled(MenuUnavailable::WorkspaceRequired);
     }
     // A row that the keys do not have needs the same host effect as the one it stands beside: about
-    // branches as Open Existing Branch ▸, another Workspace as the one in the same folder, and the
-    // Agent rows and the submenus of them as Start Agent….
+    // branches as Open Existing Branch ▸, a Workspace in one of its Project's folders as New
+    // Workspace, and the Agent rows and the submenus of them as Start Agent….
     let effect = match action {
         MenuAction::OpenBranch(_)
         | MenuAction::BranchesNote(_)
         | MenuAction::AddRepository
         | MenuAction::RemoveWorktree => MenuAction::OpenWorktree.client_action(),
-        MenuAction::WorkspaceFolders
-        | MenuAction::WorkspaceInFolder(_)
-        | MenuAction::WorkspaceAtHome => MenuAction::QuickWorkspace.client_action(),
+        MenuAction::WorkspaceFolders | MenuAction::WorkspaceInFolder(_) => {
+            MenuAction::QuickWorkspace.client_action()
+        }
         MenuAction::StartAgentInTab(_)
         | MenuAction::StartAgentInChild(_)
         | MenuAction::MoreAgents
@@ -779,9 +779,9 @@ fn key_row_availability(
 fn setup_row(target: &Target, action: &MenuAction) -> bool {
     matches!(
         action,
-        MenuAction::WorkspaceAtDirectory
+        MenuAction::NewProject
+            | MenuAction::WorkspaceAtDirectory
             | MenuAction::WorkspaceInFolder(_)
-            | MenuAction::WorkspaceAtHome
             | MenuAction::WorkspaceProjects
             | MenuAction::CreateWorkspaceProject
             | MenuAction::LeaveWorkspaceProject
@@ -1488,6 +1488,15 @@ impl WorkbenchClientUi {
         actions.retain(|action| {
             !matches!(action, MenuAction::QuotaResume { resume } if resumable != Some(*resume))
         });
+        if self.left_worktrees_line().is_none() {
+            // The rows exist only while the status line offers the same.
+            actions.retain(|action| {
+                !matches!(
+                    action,
+                    MenuAction::ReopenLeftWorktrees | MenuAction::DeleteLeftWorktrees
+                )
+            });
+        }
         for action in &mut actions {
             if let MenuAction::SidebarRowEnd { part, shown } = action {
                 *shown = self.sidebar_row_end.shows(*part);
@@ -1708,14 +1717,8 @@ impl WorkbenchClientUi {
         {
             sidebar::discover(&mut self.menus, &entry, work, state, self.clock.now());
         }
-        actions = sidebar::Work::of(
-            &entry,
-            work.as_ref(),
-            state,
-            self.menus.discovery(),
-            self.home_folder().is_some(),
-        )
-        .rows(&entry, actions);
+        actions = sidebar::Work::of(&entry, work.as_ref(), state, self.menus.discovery())
+            .rows(&entry, actions);
         actions.retain(|action| {
             !action_availability(
                 self.capabilities,
@@ -1793,6 +1796,11 @@ impl WorkbenchClientUi {
         } else {
             Vec::new()
         };
+        // Without any Workspace the menu and the keys both start from nowhere else, and the keys
+        // join no Project.
+        let starts_here = state.and_then(WorkbenchClientState::active_workspace) == work.as_ref()
+            && (work.is_some()
+                || !matches!(entry, MenuTarget::Project(_) | MenuTarget::Create(Some(_))));
         let intent = Intent::open(
             self.capabilities,
             entry,
@@ -1801,10 +1809,6 @@ impl WorkbenchClientUi {
             pointer_released,
             project_choices,
         );
-        // A submenu of a list that starts no work leaves what its parent knows in place.
-        let starts_here = state
-            .and_then(WorkbenchClientState::active_workspace)
-            .is_some_and(|active| work.as_ref() == Some(active));
         let intent = intent.with_work(work);
         let intent = match machine_choices {
             Some(choices) => intent.with_machines(choices),
@@ -3411,8 +3415,7 @@ impl WorkbenchClientUi {
                 action @ (MenuAction::QuickWorkspace
                 | MenuAction::WorkspaceAtDirectory
                 | MenuAction::WorkspaceInFolder(_)),
-            )
-            | (_, action @ MenuAction::WorkspaceAtHome) => {
+            ) => {
                 let request = Box::new(self.workspace_request(intent, &action)?);
                 if action == MenuAction::WorkspaceAtDirectory {
                     crate::workbench_client::InputAction::workspace_at_directory(request)

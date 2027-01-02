@@ -12,7 +12,7 @@ use crate::terminal_text::{PathText, native_path, native_path_in, sanitize_termi
 use crate::tui_hit_map::{HitMapBuilder, HitTarget, ModalControl};
 use crate::tui_theme::Role;
 use crate::workbench_state::worktree_launch::{
-    WorktreeNotice, WorktreeStage, WorktreeTarget, WorktreeToken, WorktreeView,
+    Removal, WorktreeNotice, WorktreeStage, WorktreeTarget, WorktreeToken, WorktreeView,
 };
 use orchbee_workbench_protocol::{WorktreeBranchOutcome, WorktreeOperationFailure};
 use std::borrow::Cow;
@@ -123,7 +123,10 @@ fn render_task(
     if let Some(notice) = view.stated_notice() {
         rows.extend(notice_rows(locale, view, notice));
     }
-    if let Some(progress) = view.removal_progress() {
+    if let Some(progress) = view
+        .removal_progress()
+        .filter(|_| removal.is_some_and(Removal::closes))
+    {
         rows.push(DialogRow::Prose(if view.held_close().is_some() {
             locale.worktree_remove_held_close().into()
         } else {
@@ -153,7 +156,10 @@ fn render_task(
         // The running operation's primary stays in place, disabled.
         WorktreeStage::Waiting => {
             let label = match removal {
-                Some(_) => locale.worktree_remove_submit(WorktreeStage::Remove),
+                Some(removal) if removal.closes() => {
+                    locale.worktree_remove_submit(WorktreeStage::Remove)
+                }
+                Some(_) => locale.worktree_delete_submit(false),
                 None => locale.worktree_submit_label(view.submits()),
             };
             actions.push((
@@ -237,12 +243,13 @@ fn notice_rows<'a>(
     notice: WorktreeNotice,
 ) -> Vec<DialogRow<'a>> {
     let removal = view.removal();
+    let closes = removal.is_some_and(Removal::closes);
     let mut role = notice_role(notice);
     let text: PathText = match notice {
         WorktreeNotice::Removed => match (view.kept_folder(), view.removed_branch()) {
             (Some(folder), _) => {
                 role = Role::StatusWarning;
-                locale.worktree_folder_kept(folder)
+                locale.worktree_folder_kept(closes, folder)
             }
             (None, branch) => {
                 // A branch the removal could not delete as asked is the part that did not go as
@@ -256,7 +263,8 @@ fn notice_rows<'a>(
                     branch.map(|(branch, outcome)| (sanitize_terminal_text(branch), outcome));
                 locale
                     .worktree_removed(
-                        removal.is_some_and(|removal| removal.worktrees.len() > 1),
+                        closes,
+                        removal.is_some_and(Removal::several),
                         branch
                             .as_ref()
                             .map(|(branch, outcome)| (branch.as_ref(), *outcome)),
@@ -268,9 +276,10 @@ fn notice_rows<'a>(
             Some(WorktreeOperationFailure::LaunchRequestTooLarge {}) => {
                 locale.launch_request_too_large().into()
             }
-            Some(reason) if removal.is_some() => {
-                locale.worktree_remove_failure(reason).as_ref().into()
-            }
+            Some(reason) if removal.is_some() => locale
+                .worktree_remove_failure(reason, closes)
+                .as_ref()
+                .into(),
             Some(reason) => locale
                 .worktree_refused(reason, view.attempt())
                 .unwrap_or_else(|| locale.worktree_notice(notice).into()),

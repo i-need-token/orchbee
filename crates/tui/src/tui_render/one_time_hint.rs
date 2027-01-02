@@ -12,10 +12,13 @@ use ratatui::layout::Position;
 const fn line(hint: OneTimeHint, locale: Locale) -> ActionLine<'static> {
     ActionLine {
         words: locale.one_time_hint(hint),
-        action: Some((
-            locale.one_time_hint_action(hint),
-            GlobalChromeAction::OpenHintPage(hint),
-        )),
+        actions: [
+            Some((
+                locale.one_time_hint_action(hint),
+                GlobalChromeAction::OpenHintPage(hint),
+            )),
+            None,
+        ],
         close: Some(GlobalChromeAction::CloseHint),
     }
 }

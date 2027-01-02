@@ -32,7 +32,7 @@ pub struct DrawReceipt {
     rename: Option<ModalPresentation<super::RenameDraftToken>>,
     setup: Option<ModalPresentation<super::SetupToken>>,
     worktree: Option<ModalPresentation<super::WorktreeToken>>,
-    /// Whether the New Worktree form the frame showed had no room for its box.
+    /// Whether the New Branch form the frame showed had no room for its box.
     worktree_box_cut: bool,
     panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
     /// Whether the close question the frame showed had its box.
@@ -60,6 +60,8 @@ pub struct DrawReceipt {
     usage: Vec<crate::usage_page::Drawn>,
     /// Whether a one-time hint could have shown on the frame.
     hint_room: bool,
+    /// Whether the frame showed the line about what a closed Workspace left.
+    left_worktrees: bool,
 }
 
 impl DrawReceipt {
@@ -188,6 +190,7 @@ impl DrawReceipt {
             processes: Vec::new(),
             usage: Vec::new(),
             hint_room: false,
+            left_worktrees: false,
         }
     }
     pub(crate) const fn with_hint_room(mut self, room: bool) -> Self {
@@ -196,6 +199,10 @@ impl DrawReceipt {
     }
     pub(crate) const fn hint_room(&self) -> bool {
         self.hint_room
+    }
+    pub(crate) const fn with_left_worktrees(mut self, shown: bool) -> Self {
+        self.left_worktrees = shown;
+        self
     }
     pub(crate) const fn with_rename(
         mut self,
@@ -1064,6 +1071,7 @@ impl WorkbenchClientUi {
         self.after_end_question_draw(receipt.end_question);
         self.after_processes_draw(receipt.processes);
         self.after_usage_draw(receipt.usage);
+        self.after_left_worktrees_draw(receipt.left_worktrees);
         if let Some(draw) = receipt.attention {
             self.after_attention_draw(draw);
         }

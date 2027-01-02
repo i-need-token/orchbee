@@ -1501,12 +1501,14 @@ fn projects_precede_recents_and_create_has_no_overflow_slot() {
     let mut view = ungrouped_view("Empty group");
     let tree = view.machines.sidebar_navigation_rows();
     assert!(matches!(tree[0], SidebarRow::Project { .. }));
-    assert!(matches!(tree[1], SidebarRow::Recents { .. }));
-    assert!(matches!(tree[2], SidebarRow::Context { .. }));
+    assert!(matches!(tree[1], SidebarRow::FirstWorkspace { .. }));
+    assert!(matches!(tree[2], SidebarRow::Recents { .. }));
     assert!(matches!(tree[3], SidebarRow::Context { .. }));
-    let workspace = tree[2].target();
+    assert!(matches!(tree[4], SidebarRow::Context { .. }));
+    let workspace = tree[3].target();
     let project = tree[0].target();
-    let recents = tree[1].target();
+    let first = tree[1].target();
+    let recents = tree[2].target();
     assert_eq!(
         view.machines.sidebar_parent(&workspace),
         Some(recents.clone())
@@ -1532,8 +1534,9 @@ fn projects_precede_recents_and_create_has_no_overflow_slot() {
                 })
             })
             .unwrap();
-        // Project, group gap, Recents heading, then the first Workspace outside any Project.
-        assert_eq!(first_workspace, project_start + 3);
+        // Project, the row for its first Workspace, group gap, Recents heading, then the first
+        // Workspace outside any Project.
+        assert_eq!(first_workspace, project_start + 4);
         assert_eq!(
             buffer[(0, project_start)].symbol(),
             Theme::terminal_native().glyphs.navigation_marker
@@ -1548,15 +1551,19 @@ fn projects_precede_recents_and_create_has_no_overflow_slot() {
             "{heading:?}"
         );
         for x in 0..40 {
-            assert_eq!(buffer[(x, project_start + 1)].symbol(), " ");
-            for y in [project_start + 1, first_workspace - 1] {
+            assert!(matches!(
+                hits.hit_target_at(x, project_start + 1),
+                Some(HitTarget::MachineGroupRow { target, .. }) if target == &first
+            ));
+            assert_eq!(buffer[(x, project_start + 2)].symbol(), " ");
+            for y in [project_start + 2, first_workspace - 1] {
                 assert_eq!(
                     buffer[(x, y)].bg,
                     Theme::terminal_native().color(Role::SurfaceChrome)
                 );
             }
             assert!(matches!(
-                hits.hit_target_at(x, project_start + 1),
+                hits.hit_target_at(x, project_start + 2),
                 Some(HitTarget::MachineWorkspaceSurface(_))
             ));
             // The Recents heading folds like a Project but offers no menu or Create.
@@ -1584,6 +1591,18 @@ fn projects_precede_recents_and_create_has_no_overflow_slot() {
             |x| hits.hit_target_at(x, y) == Some(&HitTarget::CreateMenu(Some(project.clone())))
         )));
     }
+    let SidebarTarget::Project { project_id, .. } = &project else {
+        unreachable!();
+    };
+    assert!(view.machines.focus_sidebar_target(&first));
+    assert_eq!(
+        view.machines
+            .sidebar_key(crate::client_view::KeyEvent::press(
+                crate::client_view::KeyCode::Enter,
+                crate::client_view::Modifiers::NONE,
+            )),
+        crate::machine_picker::SidebarIntent::FirstWorkspace(project_id.clone())
+    );
 }
 
 #[test]

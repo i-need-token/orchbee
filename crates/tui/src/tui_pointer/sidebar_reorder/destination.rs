@@ -19,6 +19,7 @@ impl Item {
                 ClientContextLocation::NoWorkspace => return None,
             },
             SidebarTarget::Recents { .. }
+            | SidebarTarget::FirstWorkspace { .. }
             | SidebarTarget::Agent { .. }
             | SidebarTarget::MainTerminal { .. } => return None,
         })

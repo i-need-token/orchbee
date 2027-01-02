@@ -1,9 +1,10 @@
-//! The questions of a removal: before the Workspace closes with its worktrees, one part for each of
-//! several, and before a stopped removal goes on or is no longer tracked.
+//! The questions of a removal: before the Workspace closes with its worktrees, or what a closed one
+//! left is deleted, one part for each of several, and before a stopped removal goes on or is no
+//! longer tracked.
 use super::super::controls::ActionKind;
 use super::super::modal::{
     ChoiceBox, Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, MARKER, ModalAction,
-    dialog_layout, paint_dialog, paint_list_position,
+    OVERLAY_TITLE_RESERVE, dialog_layout, paint_dialog, paint_list_position,
 };
 use super::super::{Frame, Locale, Rect, Theme, display_width, truncate_display};
 use super::{key_label, path_row, worktree_target};
@@ -37,15 +38,26 @@ pub(super) fn render(
         .as_ref()
         .filter(|asking| asking.parts.len() > 1)
         .map(|asking| (asking, Parts::of(locale, asking)));
-    let title = match stage {
+    let title = |cells: usize| match stage {
         WorktreeStage::AbandonRemove => locale.worktree_remove_abandon_title().to_owned(),
-        _ => locale.worktree_remove_title(removal.worktrees.len()),
+        _ if removal.closes() => locale.worktree_remove_title(removal.worktrees.len()),
+        _ => locale.worktree_delete_title(
+            &sanitize_terminal_text(&removal.label),
+            cells,
+            theme.glyphs.ellipsis,
+        ),
     };
     let escape = key_label(theme, KeyCode::Esc);
     let enter = key_label(theme, KeyCode::Enter);
-    let actions = actions(locale, stage, asking.as_ref(), (&escape, &enter));
+    let actions = actions(
+        locale,
+        stage,
+        removal.closes(),
+        asking.as_ref(),
+        (&escape, &enter),
+    );
     let class = DialogClass::Narrow;
-    let dialog = |listed: usize| {
+    let dialog = |title, listed: usize| {
         let mut rows = match &asking {
             _ if stage == WorktreeStage::AbandonRemove => vec![DialogRow::Prose(
                 locale.worktree_remove_abandon_notice().into(),
@@ -74,25 +86,30 @@ pub(super) fn render(
             ));
         }
         let dialog = Dialog {
-            title: &title,
+            title,
             class,
             rows,
             footer: DialogFooter::Actions(&actions),
         };
         (dialog, list)
     };
-    // The width the parts wrap at does not depend on how many lines that gives.
-    let width = {
-        let (dialog, list) = dialog(1);
+    // The widths that the title is cut to and the parts wrap at do not depend on how many lines
+    // that gives.
+    let whole = title(usize::MAX);
+    let (title, width) = {
+        let (dialog, list) = dialog(&whole, 1);
         let layout = dialog_layout(frame.area(), &dialog, theme)?;
-        list.and_then(|list| layout.row(list))
-            .map_or(0, |list| list.width)
+        (
+            title(usize::from(layout.area.width).saturating_sub(OVERLAY_TITLE_RESERVE)),
+            list.and_then(|list| layout.row(list))
+                .map_or(0, |list| list.width),
+        )
     };
     let drawn = parts
         .as_ref()
         .map(|(asking, parts)| (*asking, parts.wrapped(width)));
     let listed = drawn.as_ref().map_or(0, |(_, drawn)| drawn.lines.len());
-    let (dialog, list) = dialog(listed);
+    let (dialog, list) = dialog(&title, listed);
     let layout = dialog_layout(frame.area(), &dialog, theme)?;
     let list = list.and_then(|list| layout.row(list));
     let clipped = list.is_some_and(|list| usize::from(list.height) < listed);
@@ -127,15 +144,17 @@ pub(super) fn render(
 fn actions<'a>(
     locale: Locale,
     stage: WorktreeStage,
+    closes: bool,
     asking: Option<&RemovalDecision<'_>>,
     (escape, enter): (&'a str, &'a str),
 ) -> [ModalAction<'a>; 2] {
     let focus = asking.map_or(ConfirmationControl::Confirm, |asking| asking.focus);
     let confirms = focus == ConfirmationControl::Confirm;
-    let label = if asking.is_some_and(|asking| asking.refused) {
-        locale.worktree_remove_anyway()
-    } else {
-        locale.worktree_remove_submit(stage)
+    let again = asking.is_some_and(|asking| asking.refused);
+    let label = match (closes, again) {
+        (true, true) => locale.worktree_remove_anyway(),
+        (true, false) => locale.worktree_remove_submit(stage),
+        (false, again) => locale.worktree_delete_submit(again),
     };
     let primary = ModalAction::new(label, ActionKind::Primary, true).focused(confirms);
     // Stop Tracking forgets only this Client's receipt, so it is not destructive.
@@ -209,7 +228,7 @@ fn resume_rows<'a>(
     removal: &Removal,
 ) -> Vec<DialogRow<'a>> {
     let mut rows = vec![scope(locale, removal)];
-    if removal.worktrees.len() > 1 {
+    if removal.several() {
         let names: Vec<_> = removal
             .worktrees
             .iter()
@@ -228,11 +247,13 @@ fn resume_rows<'a>(
 }
 
 fn scope<'a>(locale: Locale, removal: &Removal) -> DialogRow<'a> {
-    DialogRow::Prose(
+    DialogRow::Prose(if removal.closes() {
         locale
-            .worktree_remove_scope(removal.terminals, removal.worktrees.len() > 1)
-            .into(),
-    )
+            .worktree_remove_scope(removal.terminals, removal.several())
+            .into()
+    } else {
+        locale.worktree_delete_scope(removal.several()).into()
+    })
 }
 
 fn keeps<'a>(locale: Locale, branch: Option<&str>) -> DialogRow<'a> {

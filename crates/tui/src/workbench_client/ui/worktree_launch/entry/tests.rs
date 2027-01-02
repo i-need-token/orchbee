@@ -141,7 +141,7 @@ fn completed_create_entry_accepts_one_fresh_open_beside_another_workspace_after_
     // Consume the real refresh, old Viewer cleanup and exact membership install.
     let mailbox = ui.mailbox.as_ref().unwrap().clone();
     let source_lease = source_refresh(&mut ui);
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     let target = ui.worktrees.entry.as_ref().unwrap().member.clone();
     let wait = publish_snapshot(&ui, &source_lease, snapshot.clone());
     assert!(ui.tick());
@@ -243,7 +243,7 @@ fn completed_create_entry_accepts_one_fresh_open_beside_another_workspace_after_
 fn worktree_entry_waits_for_inflight_publication_refresh_then_enters_exact_context() {
     let (mut ui, plan, snapshot) = case();
     assert!(ui.state.as_mut().unwrap().start_pending_refresh(77));
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     assert_eq!(ui.worktrees.launcher.notice(), WorktreeNotice::EntryPending);
     assert!(!ui.drive_worktree_entry());
     assert!(ui.worktrees.entry.is_some());
@@ -265,7 +265,7 @@ fn worktree_entry_waits_for_inflight_publication_refresh_then_enters_exact_conte
 #[test]
 fn a_retained_entry_owner_prevents_success_replacement_from_both_routes() {
     let (mut ui, created, snapshot) = case();
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     assert!(ui.worktrees.entry.is_some());
     let state = ui.state.as_mut().unwrap();
     assert!(state.start_pending_refresh(77));
@@ -335,7 +335,7 @@ fn a_settled_opened_result_states_its_notice_for_the_transient_lifetime_only() {
 #[test]
 fn worktree_entry_requests_missing_membership_once_and_waits_without_reissuing() {
     let (mut ui, _, snapshot) = case();
-    ui.begin_worktree_entry(Some(snapshot));
+    ui.begin_worktree_entry(Some(&snapshot));
     assert!(ui.drive_worktree_entry());
     assert!(matches!(
         ui.worktrees.entry.as_ref().unwrap().stage,
@@ -355,7 +355,7 @@ fn worktree_entry_requests_missing_membership_once_and_waits_without_reissuing()
 fn worktree_entry_rechecks_source_after_waiting_and_never_selects_a_changed_origin() {
     let (mut ui, _, snapshot) = case();
     assert!(ui.state.as_mut().unwrap().start_pending_refresh(77));
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     ui.observe_geometry(orchbee_client_server_protocol::Geometry::new(100, 24, 8, 16).unwrap());
     let state = ui.state.as_mut().unwrap();
     let prepared = state.prepare_refresh(77, WorkbenchSnapshotOutcome::Available { snapshot });
@@ -372,7 +372,7 @@ fn worktree_entry_rechecks_source_after_waiting_and_never_selects_a_changed_orig
 fn worktree_entry_small_draw_during_refresh_cancels_focus_and_keeps_canonical_receipt() {
     let (mut ui, _, snapshot) = case();
     assert!(ui.state.as_mut().unwrap().start_pending_refresh(77));
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     ui.after_worktree_draw(Some(
         crate::workbench_client::ui::ModalPresentation::NotPresented,
     ));
@@ -493,7 +493,7 @@ fn worktree_entry_real_refresh_reply_admits_context_once_before_source_lease_ack
     let (mut ui, _, snapshot) = case();
     let mailbox = ui.mailbox.as_ref().unwrap().clone();
     let source = source_refresh(&mut ui);
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     let target = ui.worktrees.entry.as_ref().unwrap().member.clone();
     let wait = publish_snapshot(&ui, &source, snapshot.clone());
     assert!(ui.tick());
@@ -559,7 +559,7 @@ fn worktree_entry_rejects_replaced_target_in_accepted_source_refresh_without_foc
         let location = ui.state.as_ref().unwrap().cache().location().clone();
         let desired = ui.state.as_ref().unwrap().desired().cloned();
         let source = source_refresh(&mut ui);
-        ui.begin_worktree_entry(Some(snapshot.clone()));
+        ui.begin_worktree_entry(Some(&snapshot));
         replace_target(&mut snapshot, change);
         let wait = publish_snapshot(&ui, &source, snapshot);
         assert!(ui.tick());
@@ -585,7 +585,7 @@ fn worktree_entry_fences_target_replacement_in_context_snapshot_before_cleanup()
         let location = ui.state.as_ref().unwrap().cache().location().clone();
         let desired = ui.state.as_ref().unwrap().desired().cloned();
         let source = source_refresh(&mut ui);
-        ui.begin_worktree_entry(Some(snapshot.clone()));
+        ui.begin_worktree_entry(Some(&snapshot));
         let wait = publish_snapshot(&ui, &source, snapshot.clone());
         assert!(ui.tick());
         mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -638,7 +638,7 @@ fn worktree_entry_reordered_target_selects_frozen_member_through_actual_cleanup_
     let (mut ui, _, mut snapshot) = case();
     let mailbox = ui.mailbox.as_ref().unwrap().clone();
     let source = source_refresh(&mut ui);
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     let target = ui.worktrees.entry.as_ref().unwrap().member.clone();
     let binding = ui.worktrees.entry.as_ref().unwrap().binding.clone();
     insert_new_first_tab(&mut snapshot);
@@ -694,7 +694,7 @@ fn worktree_entry_fence_leaves_a_foreign_context_generation_untouched() {
     let (mut ui, _, snapshot) = case();
     let mailbox = ui.mailbox.as_ref().unwrap().clone();
     let source = source_refresh(&mut ui);
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     let wait = publish_snapshot(&ui, &source, snapshot.clone());
     assert!(ui.tick());
     mailbox.take_deposited_reply(&wait).unwrap().unwrap();
@@ -720,7 +720,7 @@ fn worktree_entry_failed_context_admission_keeps_result_visible_and_does_not_own
     let mailbox = ui.mailbox.as_ref().unwrap().clone();
     let location = ui.state.as_ref().unwrap().cache().location().clone();
     let source = source_refresh(&mut ui);
-    ui.begin_worktree_entry(Some(snapshot.clone()));
+    ui.begin_worktree_entry(Some(&snapshot));
     let wait = publish_snapshot(&ui, &source, snapshot);
     let event = mailbox.take_event_before(&ui.clock).unwrap().unwrap();
     assert!(ui.apply_event(&mailbox, event));

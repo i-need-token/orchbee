@@ -28,7 +28,7 @@ enum EntryStage {
 mod membership;
 
 impl WorkbenchClientUi {
-    pub(super) fn begin_worktree_entry(&mut self, snapshot: Option<Snapshot>) {
+    pub(super) fn begin_worktree_entry(&mut self, snapshot: Option<&Snapshot>) {
         let Some(op) = self.worktrees.launcher.operation() else {
             return;
         };
@@ -41,7 +41,7 @@ impl WorkbenchClientUi {
                 .entry_notice(WorktreeNotice::EntryFailed);
             return;
         };
-        let Some(entry) = entry(op, &snapshot, self.clock.now()) else {
+        let Some(entry) = entry(op, snapshot, self.clock.now()) else {
             self.worktrees
                 .launcher
                 .entry_notice(WorktreeNotice::EntryFailed);
@@ -173,6 +173,7 @@ impl WorkbenchClientUi {
                     None
                 };
                 self.worktrees.launcher.entry_started();
+                self.workspace_entered = true;
                 entry.stage = EntryStage::Context(generation);
             }
             EntryStage::Context(_) => {

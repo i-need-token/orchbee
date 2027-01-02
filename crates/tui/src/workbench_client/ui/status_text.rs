@@ -93,7 +93,10 @@ impl WorkbenchClientView<'_> {
             }
             if notice == crate::localization::WorktreeNotice::Failed
                 && let Some(worktree) = view.worktree()
-                && !matches!(worktree.subject(), WorktreeSubject::Removed { .. })
+                && !matches!(
+                    worktree.subject(),
+                    WorktreeSubject::Removed { .. } | WorktreeSubject::Deleted { .. }
+                )
                 && let Some(refused) = view
                     .worktree_failure()
                     .and_then(|failure| locale.worktree_refused(failure, worktree.attempt()))

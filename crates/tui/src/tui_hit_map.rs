@@ -189,6 +189,10 @@ pub enum HitTarget {
     SessionsButton,
     /// Start on the stopped Session's page.
     SessionStartButton,
+    /// New Workspace in a window without one.
+    NewWorkspaceButton,
+    /// New Project… in a window without a Workspace.
+    NewProjectButton,
     /// The box or a button of the question painted for a change of machine.
     MachineMove {
         token: u64,
@@ -269,6 +273,8 @@ pub enum HitTarget {
     HintCloseButton,
     /// A control of the line about a usage limit.
     QuotaResumeButton(orchbee_workbench_protocol::QuotaResumeChoice),
+    /// A control of the line about what a closed Workspace left.
+    LeftWorktreesButton(crate::localization::LeftWorktreesAnswer),
     /// The eye beside one part of an Agent's card.
     SidebarRowEndButton(crate::client_actions::RowEndPart),
     TabListButton,
@@ -341,6 +347,7 @@ pub enum HitTarget {
     OverlaySurface,
     /// One painted Agent notification card, which opens the Agent it announced.
     NotificationCard(crate::client_view::notifications::CardToken),
+    /// A heading, or the row that stands in the place of an empty Project's Workspaces.
     MachineGroupRow {
         target: crate::machine_picker::SidebarTarget,
         window: crate::machine_picker::SidebarWindow,
@@ -469,6 +476,8 @@ pub enum GlobalChromeAction {
     CloseHint,
     /// A person's word about the usage limit that the focused terminal's Agent stopped at.
     QuotaResume(orchbee_workbench_protocol::QuotaResumeChoice),
+    /// What becomes of the worktrees that the Workspace closed last left on disk.
+    LeftWorktrees(crate::localization::LeftWorktreesAnswer),
     /// The eye beside one part of an Agent's card: shows the part at the end of every Agent's row, or
     /// hides it there, as its menu row does.
     SidebarRowEnd(crate::client_actions::RowEndPart),
@@ -476,6 +485,10 @@ pub enum GlobalChromeAction {
     Sessions,
     /// The stopped Session's Start, as `Enter` on its page.
     StartSession,
+    /// New Workspace in a window without one, as its key makes one.
+    NewWorkspace,
+    /// New Project… in a window without a Workspace, as the action menu's row opens it.
+    NewProject,
     /// The Mobile bar's current Tab and Tabs button.
     OpenTabList,
     /// The Tab list's way back.

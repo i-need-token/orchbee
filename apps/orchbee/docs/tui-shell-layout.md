@@ -100,8 +100,8 @@ geometry agree without the caller knowing the tier. Hosts at least as wide as th
 plus that minimum (90 columns) are wide and show the sidebar by default; narrower hosts open it only
 as an explicitly requested overlay, or below 60 columns as the list screen.
 
-When directory input is supported, the sidebar fixes two action rows at the top: `New workspace` and
-`Search` as filled blocks, or `[ New workspace ]` and `[ Search ]` in monochrome and
+When directory input is supported, the sidebar fixes two action rows at the top: `New Workspace` and
+`Search` as filled blocks, or `[ New Workspace ]` and `[ Search ]` in monochrome and
 NO_COLOR (`新建工作区` and `搜索` in Chinese). The first row starts at the sidebar's
 top edge and ends with the [sidebar toggle](#sidebar-toggle-and-help), as the Settings row ends
 with Help. The action extent is
@@ -116,11 +116,14 @@ each Workspace, with independent lists expanded by default. Configuration still 
 
 Fallback chrome without projected navigation rows never invents a legacy Workspace row. When
 `sidebar_navigation_rows` is empty and no Workspace creation preview exists, the sidebar
-omits Session, terminal-status, Business, Projects and Workspaces placeholders. New workspace,
+omits Session, terminal-status, Business, Projects and Workspaces placeholders. New Workspace,
 Search and Settings keep their complete existing targets and footer geometry. A creation preview
 retains its pending row.
-The no-Workspace main content stays blank, without a Terminal title, onboarding statement or repeated
-creation hint. Fixed actions and effective keyboard routes remain available. Global actions retain
+The no-Workspace main content holds the two ways to start and nothing else: New Workspace with its
+key and New Project…, as [actions](../../../docs/tui/components.md#action-controls) in its first
+rows, where a terminal's text would begin. They have no Terminal title, heading or explanation, the
+status line repeats neither, and a host without directory input has none. Fixed actions and effective
+keyboard routes remain available. Global actions retain
 `Ctrl+b Space` at every presentable tier, with no permanent Actions button. An empty canonical Workspace
 keeps its localized directory and Tab creation guidance. The first workbench row remains available
 to authored guidance or terminal content; no PTY geometry is reserved.
@@ -190,7 +193,9 @@ the end. The lines its uncommitted changes add (`+N`) and remove (`−N` or ASCI
 `status-success` and `status-error`. Their signs distinguish them in Monochrome. The nonzero counts
 are right-aligned in that order at the end of their configured line, and the other text on that line
 truncates first. The location is the Workspace's Git branch, even where it repeats the Workspace name,
-or without one its folder's name. A location never shows a whole
+or without one its folder's name. Where the folder holds worktrees of several repositories, the
+location names these, joined by `·`: after the branch they share where that is not the Workspace's
+name, or each as `repository: branch` where their branches differ. The counts are then their sums. A location never shows a whole
 directory: the folder reads as its last name, such as `Desktop`, a local home folder itself as `~`,
 and only a drive or file-system root keeps its own spelling. The folder is the first
 terminal's current directory, otherwise the Workspace's own directory; see
@@ -252,7 +257,9 @@ shows while the Agent works or waits and after it finished or failed, from its s
 this computer's clock, and the screen says it again at least every 20 seconds.
 Project and Recents groups reserve at least one blank row
 after preceding items; configured gaps can widen it. A Project's first Workspace sits directly
-under its heading. The default Workspace gap is zero rows. These external separators retain the chrome
+under its heading. An unfolded Project without a Workspace has one row there, `New Workspace`, in
+muted text after the create glyph; it makes the Project's first one, as
+[creation](#quick-creation-controls) sets out. The default Workspace gap is zero rows. These external separators retain the chrome
 background and an inert list-surface target; hover, press, current and navigation surfaces never
 include them. Only the gap between Agent siblings stays inside the following Agent row so its trunk continues.
 Current Workspace entries retain their exact targets and neutral full-width `surface-current`
@@ -628,19 +635,20 @@ The top strip reserves three cells for `+` after the last visible Tab,
 including an empty canonical Workspace. The current Tab and create control share the strip;
 Presentation selectors belong to pane title lines, or to the strip's end for a bare pane. Controls
 disappear with the strip below Compact.
-The fixed New workspace row immediately creates a Workspace through the existing quick action;
+The fixed New Workspace row opens the menu of the rows that [start work](native-action-menus.md);
 an eligible current-site Project row has a create action beside its row menu whenever the painted
 width admits a separate control. Current-site rows belong to the attached Client's Session, which
 the Client's own topology identifies even while no Workspace is open, so a Project left empty keeps
-its menu and create action. Disclosure, content, create and menu cells are disjoint. Compact
+its menu and create action and has the row that makes its first Workspace. Disclosure, content, create and menu cells are disjoint. Compact
 glyphs are locale-neutral; full action labels and unavailable reasons use
 the existing English and Chinese catalogs.
 
-| Entry             | Existing action and authority                                                                                                                                                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tab-strip `+`     | `DrawnTabCreate` freezes the Session, snapshot revision and context. An unmodified left press arms a local pointer gesture; matching release inside the same still-exposed rectangle asks `WorkbenchClientUi` to revalidate that proof, then hands `ClientAction::CreateTab` to the ordinary dispatcher and membership admission. No effect occurs on press. |
-| New workspace row | An unmodified left press arms the exact painted action; a matching release inside the still-exposed extent delegates `ClientAction::RequestQuickWorkspace` to the existing creation owner. It submits one independent Workspace and first shell without opening a form. No effect occurs on press.                                                           |
-| Project-row `+`   | Opens the same creation subset over the exact painted Project, with targeted quick Workspace first. Existing capability checks and disabled reasons remain; no child Workspace is selected implicitly.                                                                                                                                                       |
+| Entry               | Existing action and authority                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tab-strip `+`       | `DrawnTabCreate` freezes the Session, snapshot revision and context. An unmodified left press arms a local pointer gesture; matching release inside the same still-exposed rectangle asks `WorkbenchClientUi` to revalidate that proof, then hands `ClientAction::CreateTab` to the ordinary dispatcher and membership admission. No effect occurs on press. |
+| New Workspace row   | An unmodified left press arms the exact painted action; a matching release inside the still-exposed extent opens the menu of the rows that start work, whose source is the current Workspace. No effect occurs on press.                                                                                                                                     |
+| Project-row `+`     | Opens the same menu for the exact painted Project, in which every row of it starts. Existing capability checks remain; no child Workspace is selected implicitly.                                                                                                                                                                                            |
+| Empty Project's row | A matching release, or Enter in sidebar navigation, makes the exact Project's first Workspace at once in this computer's home folder, and the keyboard goes to its terminal. The row has no menu, close or reorder of its own, Left goes to the heading, and it is absent while that Workspace is being made and from Search.                                |
 
 Right-clicking the Tab-strip `+` lists the saved launch profiles and the Agents that start in a new
 Tab, unless a single profile is all it would hold. The profile menu
@@ -716,7 +724,7 @@ The fixed Search row opens [Search](native-action-menus.md#search) on All over t
 its query taking the keys. Closing Search gives the keys back to what had them, while a row it
 takes leaves the sidebar first, as a chosen sidebar row does.
 Within explicit sidebar keyboard ownership, `Shift+N` invokes the same
-New workspace action and `/` opens the same Search, which gives the keys back to the sidebar
+New Workspace action and `/` opens the same Search, which gives the keys back to the sidebar
 unless it takes a row; the action menu's search lists these bindings as sidebar key rows. The fixed
 actions show those local key labels only while that owner is active, and derive them from
 `SIDEBAR_BINDINGS` rather than embedded copy. If the complete key label does not fit, it is omitted.
@@ -793,7 +801,7 @@ Labels, status text, theme, keyboard focus, pointer presentation and scroll posi
 that source. Ordinary row and disclosure presses arm an exact source, semantic part, target and
 painted window; release rebuilds the live source once and invokes an existing Picker transition only
 when they still match. Fixed actions arm that same source plus the action-specific effect scope;
-New workspace and Browse include the current Machine and Context, while Search and Settings require
+New Workspace and Browse include the current Machine and Context, while Search and Settings require
 no selection scope. Their release likewise rebuilds once and requires the exact source and scope.
 A stale release is fenced without an effect. Hover and press never change the current Context, row
 focus or selection. Menu, Create, right-click and wheel retain their specialized gesture owners.
@@ -866,7 +874,7 @@ the sidebar's visibility and the action menu without knowing the prefix. Both in
 actions through global chrome, so no binding, action identity or surface is new:
 
 - The hide toggle `[«]` ends the visible sidebar's first fixed-action row, after
-  `[ New workspace ]`, at the list's last column before the right padding cell, or the
+  `[ New Workspace ]`, at the list's last column before the right padding cell, or the
   [Session switcher control](#session-switcher-control)'s row before it where the TUI offers one.
   It invokes `ToggleBusinessSidebar` (`Ctrl+b b`), which closes a docked sidebar or an overlay
   alike.
@@ -889,8 +897,8 @@ next show, and neither persists across Client restarts. An admitted sidebar is a
 columns, so both controls fit beside their actions at every presentable width in both locales; at
 the default 30 columns the first row's English shortcut hint gives way to the toggle. Each control
 keeps two blank cells after the action it follows: in a narrower painted region, the toggle drops
-once the first row cannot keep them after New workspace, and Help once the Settings row cannot
-keep them after Settings. Neither overlaps New workspace, Search, Settings or row text. Minimal and TooSmall paint neither toggle; the keyboard toggle remains. A touch-spaced
+once the first row cannot keep them after New Workspace, and Help once the Settings row cannot
+keep them after Settings. Neither overlaps New Workspace, Search, Settings or row text. Minimal and TooSmall paint neither toggle; the keyboard toggle remains. A touch-spaced
 [list screen](#mobile-sidebar-list) paints both at touch size. The GUI does not present these
 controls yet.
 
@@ -955,7 +963,7 @@ ellipsis; a press opens the switcher as `Ctrl+b s` does, and it shows pressed wh
 open.
 
 - The visible sidebar's first row holds the control, keeping two blank cells before the hide
-  toggle at the row's end; New workspace and Search start on the row after.
+  toggle at the row's end; New Workspace and Search start on the row after.
 - With the sidebar hidden at Full or Compact, the control follows the show toggle on the Tab strip,
   at most 24 cells wide, and a blank cell, a rule and a blank cell set it off from the Tabs. It
   gives way once fewer than 16 cells would remain for the Tabs.
@@ -1003,14 +1011,14 @@ cell, and line B the window's last:
 
 | Lines    | Content                                                                                                             | Pointer target                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 0–2      | Line 1: `[ New workspace ]`, its shortcut hint ending two cells before `[ « ]` at R-5..R-1                          | New workspace from the left edge to R-7; toggle R-6..R                            |
+| 0–2      | Line 1: `[ New Workspace ]`, its shortcut hint ending two cells before `[ « ]` at R-5..R-1                          | New Workspace from the left edge to R-7; toggle R-6..R                            |
 | 3–4      | Line 3: `[ Search ]`, its shortcut hint ending at R-1                                                               | both lines, left edge to R                                                        |
 | 5        | blank                                                                                                               | none                                                                              |
 | 6 to B-3 | the list; each entry is its text and one touch line below it                                                        | the entry's own columns over its text and touch line                              |
 | B-2, B-1 | Line B-2: `[ Settings ]`, any [Update](#update-control) and [marker](#environment-marker), then `[ ? ]` at R-5..R-1 | Settings from the left edge to R-7, or to its brackets before Update; Help R-6..R |
 
 Where the TUI offers the [Session switcher](#session-switcher-control), its control and `[ « ]`
-take line 1 as New workspace would, and New workspace, Search and the list each start two lines
+take line 1 as New Workspace would, and New Workspace, Search and the list each start two lines
 lower. A group after the first keeps one inert blank line before it, and touch spacing replaces the
 configured item gaps. On overflow the scrollbar runs down column R beside lines 6 to B-3. Hover
 and press fill a fixed

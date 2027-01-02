@@ -1,6 +1,7 @@
 //! A lane origin whose Session never answers, as a native origin without a promoted connection
 //! is: its requests and streams cannot open, and a copy query or Worktree lane takes its first job
-//! and stays connecting. Only what the Agents used can be given an answer.
+//! and stays connecting. Only what the Agents used and the repositories in a folder can be given an
+//! answer.
 
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun};
@@ -22,8 +23,9 @@ use crate::workbench_client::worktree_port::{self, WorktreeLane};
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, WorkbenchPort};
 use orchbee_connection_handshake::{CapabilityName, CapabilitySet};
 use orchbee_workbench_protocol::{
-    SessionId, StreamMode, UsageOutcome, UsageRequest, UsageResult, WorkbenchRequest,
-    WorkbenchRequestId,
+    RepositoriesOutcome, RepositoriesRequest, RepositoriesResult, SessionId, StreamMode,
+    SurveyedRepository, UsageOutcome, UsageRequest, UsageResult, WorkbenchRequest,
+    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision,
 };
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -33,6 +35,8 @@ use std::time::Instant;
 
 /// What the Session's machines say of what the Agents used; nothing while the answer is on its way.
 type UsageAnswers = Rc<dyn Fn(&UsageRequest) -> Option<UsageOutcome>>;
+/// The repositories that the Session finds where it is asked to look.
+type RepositoryAnswers = Box<dyn Fn(&RepositoriesRequest) -> Vec<SurveyedRepository>>;
 
 pub(in crate::workbench_client::ui) struct NoServer {
     local: bool,
@@ -40,6 +44,7 @@ pub(in crate::workbench_client::ui) struct NoServer {
     requests: Cell<u128>,
     worktree: RefCell<Option<Box<dyn WorktreeLane>>>,
     usage: Option<UsageAnswers>,
+    repositories: Option<RepositoryAnswers>,
 }
 
 impl NoServer {
@@ -51,6 +56,7 @@ impl NoServer {
             requests: Cell::new(0),
             worktree: RefCell::new(None),
             usage: None,
+            repositories: None,
         }
     }
 
@@ -84,6 +90,26 @@ impl NoServer {
             ..self
         }
     }
+
+    /// The origin whose Session finds the repositories that `answers` names, each time at once.
+    pub(in crate::workbench_client::ui) fn with_repositories(
+        self,
+        answers: impl Fn(&RepositoriesRequest) -> Vec<SurveyedRepository> + 'static,
+    ) -> Self {
+        Self {
+            repositories: Some(Box::new(answers)),
+            ..self
+        }
+    }
+}
+
+/// A reply that arrived with its request.
+struct Answered(WorkbenchResponse);
+
+impl PendingReply for Answered {
+    fn poll(&self) -> Option<Result<WorkbenchResponse, bool>> {
+        Some(Ok(self.0.clone()))
+    }
 }
 
 fn not_connected<T>() -> io::Result<T> {
@@ -104,10 +130,25 @@ impl WorkbenchPort for NoServer {
     }
     fn request(
         &self,
-        _request: &WorkbenchRequest,
+        request: &WorkbenchRequest,
         _deadline: Instant,
     ) -> io::Result<Box<dyn PendingReply>> {
-        not_connected()
+        let (WorkbenchRequest::Repositories(asked), Some(answers)) = (request, &self.repositories)
+        else {
+            return not_connected();
+        };
+        Ok(Box::new(Answered(WorkbenchResponse::Repositories(
+            RepositoriesResult {
+                protocol_version: asked.protocol_version,
+                request_id: asked.request_id.clone(),
+                session_id: asked.session_id.clone(),
+                outcome: RepositoriesOutcome::Found {
+                    workbench_revision: WorkbenchRevision::new(1),
+                    group_name: None,
+                    repositories: answers(asked),
+                },
+            },
+        ))))
     }
     fn subscribe(
         &self,

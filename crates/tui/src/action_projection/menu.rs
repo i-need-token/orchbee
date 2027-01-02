@@ -64,11 +64,8 @@ const WORKTREE: &[Words] = &[alias::WORKTREE];
 const BRANCH: &[Words] = &[alias::WORKTREE, alias::BRANCH, alias::NEW_WORKSPACE];
 const NEW_WORKSPACE: &[Words] = &[alias::NEW_WORKSPACE];
 const OPEN_FOLDER: &[Words] = &[alias::NEW_WORKSPACE, alias::DIRECTORY];
-/// Another Workspace where one stands already, in every menu that starts work.
-const SAME_FOLDER: Words = words(
-    "Another Workspace in the Same Folder",
-    "同一个文件夹再开一个",
-);
+const WORKSPACE_TITLE: Words = words("New Workspace", "新建工作区");
+const PROJECT_TITLE: Words = words("New Project…", "新建项目…");
 const PROJECT: &[Words] = &[alias::PROJECT];
 const TAB: &[Words] = &[alias::TAB];
 const PANE: &[Words] = &[alias::PANE];
@@ -527,7 +524,7 @@ impl MenuAction {
                 declared(words("Close Tab…", "关闭标签页…"), operation::CLOSE_TABS).destructive()
             }
             Self::QuickWorkspace | Self::WorkspaceFolders => {
-                declared(SAME_FOLDER, operation::QUICK_WORKSPACE)
+                declared(WORKSPACE_TITLE, operation::QUICK_WORKSPACE)
             }
             Self::WorkspaceAtDirectory => declared(
                 words("Open Folder…", "打开文件夹…"),
@@ -537,13 +534,10 @@ impl MenuAction {
                     OPEN_FOLDER,
                 ),
             ),
-            Self::WorkspaceAtHome => declared(
-                words("New Workspace in Your Home Folder", "在主文件夹开一个"),
-                built_in(
-                    "orchbee.native.workspace.create-at-home",
-                    C::Workspace,
-                    NEW_WORKSPACE,
-                ),
+            // Shares the GUI's identity: the same empty Project by the name the person gives it.
+            Self::NewProject => declared(
+                PROJECT_TITLE,
+                built_in("workbench.project.new", C::Project, PROJECT),
             ),
             Self::RenameWorkspace => declared(
                 words("Rename Workspace", "重命名工作区"),
@@ -598,7 +592,7 @@ impl MenuAction {
                 built_in("orchbee.native.machines.settings.open", C::Navigation, NONE),
             ),
             Self::CreateWorkspaceProject => declared(
-                words("New Project…", "新建项目…"),
+                PROJECT_TITLE,
                 built_in("workbench.workspace.create-project", C::Workspace, PROJECT),
             ),
             Self::LeaveWorkspaceProject => declared(
@@ -625,6 +619,18 @@ impl MenuAction {
                 built_in("orchbee.native.worktree.remove", C::Workspace, WORKTREE),
             )
             .destructive(),
+            Self::ReopenLeftWorktrees => declared(
+                words("Reopen Closed Workspace", "重新打开刚关闭的工作区"),
+                operation::QUICK_WORKSPACE,
+            ),
+            Self::DeleteLeftWorktrees => declared(
+                words(
+                    "Delete the Closed Workspace's Files…",
+                    "删除刚关闭的工作区的文件…",
+                ),
+                built_in("workbench.worktree.delete-left", C::Workspace, WORKTREE),
+            )
+            .destructive(),
             Self::DeleteWorkspace => declared(
                 words("Close Workspace…", "关闭工作区…"),
                 operation::CLOSE_WORKSPACE,
@@ -643,14 +649,11 @@ impl MenuAction {
                 operation::CLOSE_WORKSPACE,
             ),
             Self::NewWorkspace => declared(
-                SAME_FOLDER,
+                WORKSPACE_TITLE,
                 built_in("workbench.workspace.create", C::Workspace, NEW_WORKSPACE),
             ),
             Self::NewWorktree => declared(
-                words(
-                    "New Branch with Its Own Files (Worktree)…",
-                    "新分支，单独一份文件（worktree）…",
-                ),
+                words("New Branch (Worktree)…", "新建分支（worktree）…"),
                 built_in("orchbee.native.worktree.create", C::Workspace, BRANCH),
             ),
             Self::OpenWorktree | Self::OpenBranch(_) | Self::BranchesNote(_) => declared(

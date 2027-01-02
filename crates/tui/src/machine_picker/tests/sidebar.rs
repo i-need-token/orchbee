@@ -36,6 +36,7 @@ fn owner(picker: &Picker) -> SidebarTarget {
             SidebarRow::Context { .. } => Some(row.target()),
             SidebarRow::Project { .. }
             | SidebarRow::Recents { .. }
+            | SidebarRow::FirstWorkspace { .. }
             | SidebarRow::Agent { .. }
             | SidebarRow::MainTerminal { .. } => None,
         })

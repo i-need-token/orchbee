@@ -96,7 +96,7 @@ probe settles, so text it printed for the query does not stay on screen.
 ## Admission and unsupported outcomes
 
 Unsupported optional actions are absent from menus and shortcut discovery. The sidebar omits
-New workspace without directory input. Without a launch adapter, Start Agent is absent from menus
+New Workspace without directory input. Without a launch adapter, Start Agent is absent from menus
 and the status line; its binding opens the picker only to show the
 localized unsupported explanation. Copy-mode navigation
 and search remain usable without a clipboard; the copy button and copy hint are absent. The UI

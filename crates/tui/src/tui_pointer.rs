@@ -2365,9 +2365,12 @@ impl PointerState {
                 | HitTarget::HintPageButton(_)
                 | HitTarget::HintCloseButton
                 | HitTarget::QuotaResumeButton(_)
+                | HitTarget::LeftWorktreesButton(_)
                 | HitTarget::SidebarRowEndButton(_)
                 | HitTarget::SessionsButton
                 | HitTarget::SessionStartButton
+                | HitTarget::NewWorkspaceButton
+                | HitTarget::NewProjectButton
                 | HitTarget::TabListButton
                 | HitTarget::TabListCloseButton
                 | HitTarget::ActionMenuRow { .. }

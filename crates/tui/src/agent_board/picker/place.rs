@@ -18,7 +18,7 @@ pub(crate) struct Places {
     idle: Option<WorkbenchPanelId>,
     /// Whether a Panel is focused, so a split has a Panel to split.
     focused: bool,
-    /// Whether the current Project can create a worktree now, by the New Worktree form's own rule.
+    /// Whether the current Project can create a worktree now, by the New Branch form's own rule.
     worktree: bool,
     /// Whether the Session can type a start line at a confirmed prompt. Without it this Panel is
     /// still offered, but unavailable.

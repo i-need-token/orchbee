@@ -97,7 +97,7 @@ Tab, and a new Tab when none is available. `Tab` moves to the next offered place
 `Shift+Tab` to the previous one, wrapping, in the order this Panel, new Tab, split right, split
 down, new Worktree; a click on the place row acts like `Tab`. This Panel is offered only while the
 focused Panel is idle, the two splits only while a Panel is focused, and new Worktree only while the
-[New Worktree form](native-worktrees.md) could open a fresh create for the focused Workspace, under
+[New Branch form](native-worktrees.md) could open a fresh create for the focused Workspace, under
 the refusals `Ctrl+b Shift+W` meets; the offer is fixed when the picker opens. A Session whose
 handshake answer lacks `prompt-gated-input` cannot type at a confirmed prompt, so this Panel is then
 offered but unavailable: the automatic place is a new Tab, and while this Panel is shown the place
@@ -123,9 +123,10 @@ Workspace with the provider's catalog id: the Server launches the Tab's shell wi
 first command, so nothing is typed, the Panel shows the Agent's own first screen, and the shell
 stays when the Agent exits. A split goes through the split keys' own action on the focused Panel
 with the same catalog id, so their admission, refusals and notices apply unchanged; a refusal
-leaves the picker closed. New Worktree opens the New Worktree form over the picker with the branch
-`agent/<provider id>` prefilled; nothing starts before the form's own `Enter`, and `Esc` returns to
-the picker with its query, cursor and place. The submitted create carries the same catalog id and
+leaves the picker closed. New Worktree opens the New Branch form over the picker, whose name left
+empty takes the proposed branch `agent/<provider id>`; a branch that is checked out already is
+refused there, because the Agent starts in a Workspace made for it. Nothing starts before the form's own `Enter`, and `Esc`
+returns to the picker with its query, cursor and place. The submitted create carries the same catalog id and
 closes the picker; the Server launches the new Workspace's first shell with the Agent as its first
 command. A failed create shows the form's own failure, and a reused Workspace starts nothing. The
 Client asks once, never polls and runs no workflow for a new Panel: the Server

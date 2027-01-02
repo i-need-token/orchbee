@@ -1,9 +1,10 @@
 use super::*;
 use crate::confirmation_control::ConfirmationControl;
 use crate::workbench_state::worktree_launch::test_support::removal::{failure, fixture, several};
+use crate::workbench_state::worktree_launch::test_support::{cat_repository, origin};
 use orchbee_workbench_protocol::{
-    WorktreeBranchDeletion, WorktreeCommit, WorktreeRemovalBranch, WorktreeSetRemoval,
-    WorktreeUncommittedFiles,
+    WorktreeBranchDeletion, WorktreeCommit, WorktreeGitError, WorktreeGitStage,
+    WorktreeRemovalBranch, WorktreeSetRemoval, WorktreeUncommittedFiles,
 };
 
 fn removed(attempt: u32, target: &str) -> WorkbenchWorktreeOutcome {
@@ -235,7 +236,7 @@ fn unknown_physical_or_transport_failure_never_offers_resume() {
 fn abandon_and_stale_discard_release_only_settled_retained_receipts() {
     let (mut launcher, origin, _) = fixture();
     let plan = confirm(&mut launcher, &origin).unwrap();
-    let target = plan.removal.as_ref().unwrap().workspace_id.clone();
+    let target = plan.removal.as_ref().unwrap().workspace_id.clone().unwrap();
     let present = origin.cache.canonical_snapshot().clone();
     let mut absent = present.clone();
     absent
@@ -310,7 +311,7 @@ fn a_removal_forces_or_deletes_its_branch_only_as_far_as_its_decision_showed() {
         (*force, deleted, plan)
     };
     let settle = |launcher: &mut Launcher, facts| {
-        assert!(launcher.settle_removal_facts(&workspace, None, facts, true));
+        assert!(launcher.settle_removal_facts(Some(&workspace), None, facts, true));
     };
 
     // A Session that says nothing keeps the old decision: no override and the branch stays.
@@ -377,14 +378,17 @@ fn a_folder_of_worktrees_closes_with_one_answer_for_each() {
     let (mut launcher, origin, around) = several();
     for (worktree, merged) in [(&api, true), (&web, false)] {
         let (_, asked, checkout) = launcher.removal_facts_wanted().unwrap();
-        assert_eq!((&asked, checkout.as_ref()), (&workspace, Some(worktree)));
+        assert_eq!(
+            (asked.as_ref(), checkout.as_ref()),
+            (Some(&workspace), Some(worktree))
+        );
         assert!(launcher.reading_removal_facts());
         assert!(
             launcher.removal_facts_wanted().is_none(),
             "one read at a time"
         );
         let facts = Some((CLEAN, Some(feature(merged))));
-        assert!(launcher.settle_removal_facts(&workspace, Some(worktree), facts, true));
+        assert!(launcher.settle_removal_facts(Some(&workspace), Some(worktree), facts, true));
     }
     let plan = confirm(&mut launcher, &origin).unwrap();
     assert_admitted(&plan);
@@ -431,6 +435,85 @@ fn a_folder_of_worktrees_closes_with_one_answer_for_each() {
             .collect()
     };
     assert_eq!(names(&launcher), [web.as_str()]);
+}
+
+/// What a closed Workspace left goes by its folder, as no Workspace names it any more: the only
+/// worktree by that folder alone, several by it and their own. Each keeps the answer to its part of
+/// the question, and changes that Git refuses to delete are asked about once more.
+#[test]
+fn what_a_closed_workspace_left_is_deleted_by_its_folder() {
+    let (api, web) = ("C:/trees/feature/api", "C:/trees/feature/web");
+    let set = vec![
+        repository("C:/code/api", &[(api, "feature")]),
+        repository("C:/code/web", &[(web, "feature")]),
+    ];
+    for (folder, repositories, worktrees) in [
+        ("C:/trees/猫", vec![cat_repository()], vec!["C:/trees/猫"]),
+        ("C:/trees/feature", set, vec![api, web]),
+    ] {
+        let mut before = addressed::test_support::fixture();
+        before.navigation.directories[0].path = path(folder);
+        let closed = addressed::test_support::captured(&before, 80);
+        let left = Removal::left(&closed, &repositories).unwrap();
+        // The person is in another Workspace by then.
+        let origin = origin(&canonical(1, 1));
+        let mut launcher = Launcher::default();
+        assert!(launcher.ask_deletion(closed, left));
+        let answer = |launcher: &mut Launcher| {
+            for worktree in &worktrees {
+                let worktree = path(worktree);
+                let (_, workspace, asked) = launcher.removal_facts_wanted().unwrap();
+                assert_eq!((workspace, asked), (None, Some(worktree.clone())));
+                let facts = Some((CLEAN, Some(feature(true))));
+                assert!(launcher.settle_removal_facts(None, Some(&worktree), facts, true));
+            }
+        };
+        let deletion = WorktreeBranchDeletion {
+            branch: branch("feature"),
+            tip: tip(),
+        };
+        let together = worktrees.len() > 1;
+        let members = worktrees.iter().filter(|_| together);
+        let asked = |force| WorktreeIntent::Delete {
+            path: path(folder),
+            force,
+            trust_repository: false,
+            delete_branch: (!together).then(|| deletion.clone()),
+            members: members
+                .clone()
+                .map(|worktree| WorktreeSetRemoval {
+                    path: path(worktree),
+                    delete_branch: Some(deletion.clone()),
+                })
+                .collect(),
+        };
+
+        answer(&mut launcher);
+        let plan = confirm(&mut launcher, &origin).unwrap();
+        assert_admitted(&plan);
+        assert_eq!(plan.intent, asked(false));
+        let refused = failed(WorktreeOperationFailure::Git {
+            stage: WorktreeGitStage::DirtyCheck,
+            error: WorktreeGitError::Dirty,
+            status: None,
+            diagnostics: Vec::new(),
+        });
+        assert!(launcher.start_settled(&plan.operation_id, Ok(refused)));
+        assert!(launcher.ask_again_for_changes());
+        assert_eq!(launcher.deletion_ended(), None, "asked again");
+        answer(&mut launcher);
+        let plan = confirm(&mut launcher, &origin).unwrap();
+        assert_eq!(plan.intent, asked(true));
+        assert_eq!(launcher.deletion_ended(), None, "it runs");
+        let deleted = WorktreeOperationStatus::Deleted {
+            path: path(folder),
+            branch: None,
+            members: Vec::new(),
+            folder_kept: false,
+        };
+        assert!(launcher.start_settled(&plan.operation_id, Ok(status(1, deleted))));
+        assert_eq!(launcher.deletion_ended(), Some(true));
+    }
 }
 
 /// A Server without `worktree-sets` removes a Workspace's own folder and nothing that lies in it.

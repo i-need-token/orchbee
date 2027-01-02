@@ -5,11 +5,13 @@
 use super::{
     ActionBuildError, ModalPresentation, WorkbenchClientUi, WorkbenchClientView, finish_action,
 };
+use crate::client_actions::ProjectFolder;
 use crate::client_view::ClientActionDisposition;
 use crate::workbench_client::mailbox::{
     CommandMailbox, MutationAdmissionError, MutationResult, RefreshSettlement, UiReply,
 };
 pub(crate) use crate::workbench_state::workspace_setup::WorkspaceCreationPreview;
+use crate::workbench_state::workspace_setup::quick::{QuickPlace, QuickWorkspaceRequest};
 pub(crate) use crate::workbench_state::workspace_setup::{
     LocationLabelTarget, SetupDraftView, SetupEdit, SetupStage, SetupStatus, SetupToken,
 };
@@ -17,7 +19,9 @@ use crate::workbench_state::workspace_setup::{
     SetupIntent, SetupOperation, SetupResult, SetupWorkerEvidence,
 };
 use crate::workbench_state::{CarrierFailure, OperationDeadlines};
-use orchbee_workbench_protocol::{MAXIMUM_DIRECTORY_PATH_BYTES, MAXIMUM_LABEL_LENGTH};
+use orchbee_workbench_protocol::{
+    MAXIMUM_DIRECTORY_PATH_BYTES, MAXIMUM_LABEL_LENGTH, WorkbenchProjectId,
+};
 use std::sync::Arc;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct SetupInputContext {
@@ -180,6 +184,12 @@ impl WorkbenchClientUi {
             .is_some_and(|state| state.take_project_quick_terminal_entry())
     }
 
+    /// The Project the person just made without a Workspace, until the sidebar's row for its first
+    /// one has the keyboard.
+    pub(in crate::workbench_client) fn created_project(&self) -> Option<&WorkbenchProjectId> {
+        self.state.as_ref()?.created_project()
+    }
+
     pub(super) fn request_project_rename(
         &mut self,
         request: Box<crate::workbench_state::workspace_setup::ProjectRenameRequest>,
@@ -196,9 +206,37 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client) fn request_quick_workspace(&mut self) -> bool {
         self.request_quick_workspace_for(None)
     }
+    /// Where a Workspace starts that has no other to start from: this computer's home folder, where
+    /// that is known.
+    pub(super) fn home_place(&self) -> Option<QuickPlace> {
+        let path = crate::typed_folder::home_folder(&self.host.home_environment)?;
+        Some(QuickPlace::Folder(ProjectFolder {
+            path,
+            machine: None,
+        }))
+    }
+
+    /// The first Workspace of `project`, which has none.
+    pub(super) fn request_first_workspace(&mut self, project: &WorkbenchProjectId) -> bool {
+        let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
+            return false;
+        };
+        let request = self.state.as_ref().and_then(|state| {
+            let mut projects = state.cache().projects().iter();
+            let project = projects.find(|known| known.project_id == *project)?;
+            QuickWorkspaceRequest::capture(
+                state,
+                Some(project),
+                self.home_place(),
+                deadlines.total(),
+            )
+        });
+        request.is_some() && self.request_quick_workspace_for(request)
+    }
+
     pub(super) fn request_quick_workspace_for(
         &mut self,
-        request: Option<crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest>,
+        request: Option<QuickWorkspaceRequest>,
     ) -> bool {
         // Quick creation submits its prepared defaults; only the explicit
         // at-directory request opens the directory review.
@@ -207,7 +245,7 @@ impl WorkbenchClientUi {
 
     pub(super) fn request_quick_workspace_with_review(
         &mut self,
-        request: Option<crate::workbench_state::workspace_setup::quick::QuickWorkspaceRequest>,
+        request: Option<QuickWorkspaceRequest>,
         review_directory: bool,
     ) -> bool {
         if !self.admit_capability(crate::tui_capabilities::Capability::DirectoryInput) {
@@ -219,6 +257,13 @@ impl WorkbenchClientUi {
         let Some(deadlines) = OperationDeadlines::from_sample(self.clock.now()) else {
             return false;
         };
+        let request = request.or_else(|| {
+            let state = self.state.as_ref()?;
+            let place = self
+                .home_place()
+                .filter(|_| state.active_workspace().is_none())?;
+            QuickWorkspaceRequest::capture(state, None, Some(place), deadlines.total())
+        });
         let (Some(mailbox), Some(state)) = (self.mailbox.as_ref(), self.state.as_mut()) else {
             return false;
         };

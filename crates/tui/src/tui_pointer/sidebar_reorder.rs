@@ -466,6 +466,15 @@ fn entries(
                     entry.block = entry.block.union(rect);
                 }
             }
+            // Where a Project's first Workspace would stand, a dragged one enters that Project.
+            (SidebarTarget::FirstWorkspace { .. }, _) if open == Some(Open::Project) => {
+                if let Some(entry) = entries.last_mut() {
+                    entry.block = entry.block.union(rect);
+                    if !projects {
+                        entry.rows = entry.block;
+                    }
+                }
+            }
             _ => open = None,
         }
     }

@@ -793,7 +793,7 @@ impl AgentBoard {
                     }
                     place => place.clone(),
                 };
-                // The New Worktree form opens over the picker, which keeps its query, cursor and
+                // The New Branch form opens over the picker, which keeps its query, cursor and
                 // place for the form's cancellation; the form's submission closes it.
                 if place != StartPlace::NewWorktree {
                     self.close();

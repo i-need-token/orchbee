@@ -561,32 +561,39 @@ Ready guard. Released pointer capture disables Release pointer capture. Unknown 
 owners; the menu does not infer Git support, worker reachability or an operation
 outcome from read-only machine observations.
 
-The rows that start work are the same four, in this order and with these words, wherever they stand:
+The rows that start work have one order and these words wherever they stand, without a line of
+explanation:
 
-- **New Branch with Its Own Files (Worktree)…** opens the
+- **New Workspace** creates a Workspace at once and asks nothing.
+- **New Project…** asks for a name and [makes an empty Project](native-workspace-setup.md#an-empty-project).
+- **New Branch (Worktree)…** opens the
   [New Branch form](native-worktrees.md#interaction-and-scope).
 - **Open Existing Branch ▸** lists the branches there are, and choosing one acts without a form.
-- **Another Workspace in the Same Folder** creates a Workspace at once.
 - **Open Folder…** runs the existing setup workflow for a folder the person names.
 
-The sidebar's New workspace row, a Project's `+` and the global menu hold all four, and a Project's
-menu holds them above its own rows. A Workspace's menu leaves out Open Folder… and ends the group with
-**Add a Repository…** where its worktrees share one folder and one branch, so that another
-repository's can join them. The two rows about branches are listed only where Git is known for their
-source, and are never disabled for the lack of it.
+The sidebar's New Workspace row and the global menu hold all five, the first two as a group of their
+own. A Project's `+` leaves out New Project…, and its menu holds the same rows above its own. A
+Workspace's menu leaves out Open Folder… as well and ends the group with **Add a Repository…** where
+its worktrees share one folder and one branch, so that another repository's can join them. The two
+rows about branches are listed only where Git is known for their source, and are never disabled for
+the lack of it. In a Workspace's own menu that is the folder its row shows: one that stands outside
+Git has neither, also where others of its Project stand in a repository, whose branches the
+Project's menu and the New Workspace row keep. While no Workspace is open, the New Workspace row, the
+global menu and the content area hold New Workspace and New Project… alone.
 
 Each row starts from one Workspace, its source: the Workspace whose menu it is in; for the New
-workspace row, the global menu and the keys the current one; for a Project the current Workspace
+Workspace row, the global menu and the keys the current one; for a Project the current Workspace
 where it is in that Project, else the Project's first in canonical order, never a Workspace outside
-it. The new Workspace joins the source's Project. Another Workspace in the Same Folder is what
-`Ctrl+b Shift+N` does where the current Workspace is the source, in the folder and on the machine of
-its focused Panel; from any other source it takes that Workspace's current directory and machine. A
+it. A new Workspace joins the source's Project; an opened folder joins one only where that Project's
+menu asked for it. New Workspace is what `Ctrl+b Shift+N` does where the current Workspace is the
+source, in the folder and on the machine of its focused Panel, and the row shows that key where it
+does the same; from any other source it takes that Workspace's current directory and machine. A
 Project whose Workspaces stand in several directories has it as a submenu: one row per directory
 spelling on each machine, in sidebar order, each named by its folder name, or by its full path where
 folder names on one machine repeat, and followed by its machine's [mark](machines.md#machine-marks)
-where that is not this computer. A Project without a Workspace has Open Folder… alone. Without any
-Workspace the New workspace row and the global menu hold Open Folder… and, where this computer's home
-folder is known, **New Workspace in Your Home Folder**.
+where that is not this computer. Where there is no source, New Workspace starts in this computer's
+home folder: in a Project without a Workspace, whose menu and `+` hold it and Open Folder…, and
+while none is open.
 
 Project menus add Rename Project and a separated Ungroup, shown as Rename and Ungroup. Both
 target the drawn Project without entering a child. Ungroup removes only
@@ -619,8 +626,8 @@ Workspace. Those whose files are on disk while no Workspace has them lead the li
 Disk, and the others follow under Other Branches; without the first group there is no heading. A row
 names its branch, or the path of a checkout that is on none, and ends with its state, already open or
 the remote that alone has the branch, and then with its repositories where more than one is in reach.
-Choosing a branch that is open goes to its Workspace, one that is on disk opens that checkout, and any
-other makes its worktrees. A query row leads a list of more than twelve rows. Where a repository has more
+Choosing a branch that is open goes to its Workspace and gives the keyboard to the terminal there, as
+making a Workspace does; one that is on disk opens that checkout, and any other makes its worktrees. A query row leads a list of more than twelve rows. Where a repository has more
 branches than it named, the last row says so, and a typed text also asks the Server, 200 ms after the
 last key, for the branches whose names hold it. Until there is an answer one disabled row reads
 Reading branches…; a failed read, a folder outside Git and an empty list leave one that says so.
@@ -671,10 +678,9 @@ stale, unavailable or unknown evidence never means idle and never escalates auto
 [Scoped Close](native-workspace-close.md) owns Workspace terminal disposal; Project Ungroup's warning
 instead explains preservation. Acting on a background target preserves the unrelated current session.
 
-The sidebar's New workspace row and the Projects' `+` use `MenuTarget::Create` for the global or
-exact-Project creation context. Their frame title is New Workspace, which names what every row does,
-as the new-Tab button's profile menu is titled New Tab; a Project entry never carries the Project's
-name, which would read as adding a Project. Successful asynchronous
+The sidebar's New Workspace row and the Projects' `+` use `MenuTarget::Create` for the global or
+exact-Project creation context. Their frame title is New, since each row says what it makes; a Project
+entry never carries the Project's name, which would read as adding a Project. Successful asynchronous
 composition mints a fresh menu token and requires a new complete draw; late replies cannot reopen
 cancelled menus or retarget another episode. The [shell layout](tui-shell-layout.md#quick-creation-controls)
 owns the entry geometry and direct Tab-strip create gesture.
@@ -687,7 +693,9 @@ rules: the Server decides whether closing asks first, as it does when terminals 
 Panel rows are Back to last focused panel, directional focus, split, move and resize, close, maximize,
 Find in terminal and copy mode; its Workspace rows are
 the rows that start work, Next and Previous Workspace, Rename, Open Ports & Processes, Open Usage
-and Change machine ▸ for the current Workspace, and Close Workspace; its other rows include
+and Change machine ▸ for the current Workspace, Close Workspace, and while the status line says that
+[a closed Workspace left its files](../../../docs/tui/overlays-and-status.md#notices), Reopen
+Closed Workspace and Delete the Closed Workspace's Files…; its other rows include
 the sidebar toggle, Focus sidebar, the two rows that show or hide the time and the Agent type in
 the list, Next and Previous Agent, and Detach. Each configured command
 follows as Run configured command · its name, running the same command its key runs. A row whose keyboard action has the same
@@ -731,8 +739,7 @@ clicked.
 
 Before any text, All lists the Agents that wait for the person, the most urgent first, then up to
 five results chosen since the Client started under Recent, leaving out the Workspace the person is
-in, then Start Agent, Another Workspace in the Same Folder and Settings under Suggested where Recent
-does not list them.
+in, then Start Agent, New Workspace and Settings under Suggested where Recent does not list them.
 Actions lists as the global menu does. Settings lists every setting under its category in the
 Settings window's order. Agents lists those that wait first, then the rest in their order;
 Workspaces lists the current one first, then those shown most recently, with the candidate on the
@@ -859,12 +866,12 @@ The [native navigator](native-context-selection.md#capturing-navigator)
 consumes menu shortcuts and pointer entries while it owns input. Close it before
 opening a menu; a menu may still open the navigator through its ordinary action.
 
-| Project context at opening                                   | Availability and effect                                                                                                                                          |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current Workspace belongs to the exact Project               | Existing actions retain their own prerequisites; confirmation offers one action without navigation                                                               |
-| An ungrouped Workspace, a different Project, or no Workspace | Rename and organization-only Ungroup target the exact Project; the rows that start work start from its first Workspace, and without one only Open Folder… stands |
-| Project or captured Workspace/Directory replaced             | Cancel before confirmation or handoff; never substitute another child                                                                                            |
-| Cancel                                                       | Preserve the native origin and caller-owned sidebar focus                                                                                                        |
+| Project context at opening                                   | Availability and effect                                                                                                                                                      |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current Workspace belongs to the exact Project               | Existing actions retain their own prerequisites; confirmation offers one action without navigation                                                                           |
+| An ungrouped Workspace, a different Project, or no Workspace | Rename and organization-only Ungroup target the exact Project; the rows that start work start from its first Workspace, and without one New Workspace and Open Folder… stand |
+| Project or captured Workspace/Directory replaced             | Cancel before confirmation or handoff; never substitute another child                                                                                                        |
+| Cancel                                                       | Preserve the native origin and caller-owned sidebar focus                                                                                                                    |
 
 ## Transitions and cancellation
 

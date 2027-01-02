@@ -102,6 +102,7 @@ pub use floating_boxes::render_floating_box_preview;
 mod held_restore;
 mod host_replacement;
 mod left_terminals;
+mod left_worktrees;
 mod machine_login;
 pub(crate) mod machine_marks;
 mod machine_move;
@@ -116,6 +117,7 @@ use panel_page::PanelPage;
 use terminal_cells::Caret;
 mod link_box;
 mod navigator;
+mod no_workspace;
 mod one_time_hint;
 mod page_parts;
 mod pane_graphics;
@@ -415,10 +417,10 @@ pub fn render_terminal_shell_with_resize<'a>(
             ),
         )
         .collect();
+    let status_held = status_held(view, workbench_client.as_ref(), capture_owner);
+    let status_states = status_held || terminal_speaks(view, workbench_client.as_ref());
     // Host image placements would show through a box, so boxes cover them as any overlay does.
-    let graphics_uncovered = position_uncovered
-        && picture_surfaces.is_empty()
-        && !status_overlay_visible(view, workbench_client.as_ref(), capture_owner);
+    let graphics_uncovered = position_uncovered && picture_surfaces.is_empty() && !status_states;
     if !graphics_uncovered && let Some(native) = workbench_client.as_ref() {
         native.cover_graphics();
     }
@@ -1150,8 +1152,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     );
     // The status floats over the last row and covers only the cells it paints; nothing shows at
     // rest.
-    let status_speaks =
-        status_overlay_visible(view, workbench_client.as_ref(), capture_owner) || notice.is_some();
+    let status_speaks = status_states || notice.is_some();
     let status_visible = status_speaks
         || zoomed
         || hidden_panels.is_some()
@@ -1159,15 +1160,25 @@ pub fn render_terminal_shell_with_resize<'a>(
         || tier == ViewportTier::TooSmall;
     let chip_area = status_chip_area(&areas);
     let caret_cell = pane_cursor.map(|caret| caret.position);
-    // A line that stands at rest never covers a placed image, which would end at its edge.
-    let line_row = (!status_speaks
-        && tier != ViewportTier::TooSmall
+    // A line that a person can act on never covers a placed image, which would end at its edge.
+    let free_row = (tier != ViewportTier::TooSmall
         && *resize == crate::tui_layout::ResizeProjection::Canonical
         && !workbench_client
             .as_ref()
             .is_some_and(|native| graphics_draws.iter().any(|draw| native.drew_image(draw)))
         && !view.sessions.stopped())
     .then_some(chip_area);
+    // What a closed Workspace left is offered for a short while, so it stands before all that stays
+    // for longer, and behind only what was just done or asked.
+    let left_worktrees = workbench_client
+        .as_ref()
+        .filter(|_| !status_held && !overlay_refused && login_deferred(view, locale).is_none())
+        .and_then(|native| native.left_worktrees())
+        .zip(free_row)
+        .and_then(|(name, row)| {
+            left_worktrees::render(frame, row, caret_cell, name, locale, theme, hits)
+        });
+    let line_row = free_row.filter(|_| !status_speaks && left_worktrees.is_none());
     // What becomes of an Agent at its usage limit stands before the marks that only say where the
     // person is.
     let quota_resume = workbench_client
@@ -1177,6 +1188,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         .and_then(|(line, row)| {
             quota_resume::render(frame, row, caret_cell, line, locale, theme, hits)
         });
+    let offered_line = left_worktrees.or(quota_resume);
     let copy_status = capture_owner == Some(CaptureOwner::Copy)
         && workbench_client
             .as_ref()
@@ -1195,7 +1207,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         || copy_status
         || menu_status
         || settings_status
-        || quota_resume.is_some();
+        || offered_line.is_some();
     let painted = if status_visible && !status_replaced {
         render_status(
             frame,
@@ -1229,7 +1241,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     // Covered cells never forward a click to the terminal beneath the status. A tooltip keeps clear
     // of the picture-in-picture boxes too, and a caret beneath one hides.
     let mut status_surfaces = picture_surfaces;
-    if let Some(surface) = painted.surface.or(quota_resume) {
+    if let Some(surface) = painted.surface.or(offered_line) {
         hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
         status_surfaces.push(surface);
     }
@@ -1342,7 +1354,8 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_agent_board(board_draw)
         .with_copy_crop(copy_crop)
         .with_hidden_caret(hidden_caret)
-        .with_hint_room(hint_room);
+        .with_hint_room(hint_room)
+        .with_left_worktrees(left_worktrees.is_some());
     let receipt = receipt.with_worktree(worktree, worktree_box_cut);
     let receipt = receipt.with_attention(match workbench_client.as_ref() {
         Some(native)
@@ -2067,6 +2080,18 @@ fn paint_companions(
         .collect()
 }
 
+/// The part of the panel beside a covering sidebar.
+fn uncovered_panel(areas: &ShellAreas) -> Rect {
+    let panel = areas.panel;
+    let x = areas
+        .sidebar
+        .filter(|sidebar| sidebar.covers())
+        .map_or(panel.x, |sidebar| {
+            panel.x.max(sidebar.area.right().min(panel.right()))
+        });
+    Rect::new(x, panel.y, panel.right().saturating_sub(x), panel.height)
+}
+
 #[expect(clippy::too_many_arguments)]
 fn render_native_workbench(
     frame: &mut Frame<'_>,
@@ -2093,23 +2118,9 @@ fn render_native_workbench(
         workspace_creation::render(frame, areas, preview, locale, theme);
         return;
     }
-    // A stopped Session's page stands in for its Tabs and terminals, beside a covering sidebar.
+    // A stopped Session's page stands in for its Tabs and terminals.
     if client_view.sessions.stopped() {
-        let panel = match areas.sidebar {
-            Some(sidebar) if sidebar.covers() => {
-                let x = areas
-                    .panel
-                    .x
-                    .max(sidebar.area.right().min(areas.panel.right()));
-                Rect::new(
-                    x,
-                    areas.panel.y,
-                    areas.panel.right().saturating_sub(x),
-                    areas.panel.height,
-                )
-            }
-            _ => areas.panel,
-        };
+        let panel = uncovered_panel(areas);
         sessions::render_stopped(frame, panel, client_view, locale, theme, hits);
         return;
     }
@@ -2286,6 +2297,8 @@ fn render_native_workbench(
         && native.phase() == DisplayPhase::Empty
         && native.retirement().is_none()
     {
+        let area = native_terminal_area(uncovered_panel(areas), pane_frame);
+        no_workspace::render(frame, area, client_view, locale, theme, hits);
         return;
     }
 
@@ -3914,7 +3927,9 @@ fn hidden_panels(
     })
 }
 
-fn status_overlay_visible(
+/// Whether an input owner has the status line, or something that was just done or that stopped every
+/// terminal.
+fn status_held(
     view: &ClientView,
     workbench_client: Option<&WorkbenchClientView<'_>>,
     capture_owner: Option<CaptureOwner>,
@@ -3933,30 +3948,10 @@ fn status_overlay_visible(
         || workbench_client
             .filter(|_| !view.sessions.stopped())
             .is_some_and(|native| {
-                // The first live frame is already visible while its draw acknowledgement
-                // settles. Do not flash a connection-only footer for that handoff.
-                let connecting_frame = matches!(
-                    native.phase(),
-                    DisplayPhase::Starting | DisplayPhase::Switching
-                ) && native.projection_status()
-                    == ClientProjectionStatus::FrameAvailable;
-                // A pane closing after a normal Shell exit, or a Tab closing unreported, raises no
-                // automatic connection, view-only or exit cue while Server removes it.
-                let automatic = !native.normal_exit_closing()
-                    && !native.close_quiet_on_selected()
-                    && ((native.phase() != DisplayPhase::Ready
-                        && !connecting_frame
-                        && !native.rests_on_page())
-                        || native
-                            .focus_panel_id()
-                            .and_then(|panel| native.terminal_end(panel))
-                            .is_some()
-                        || native.controller() == Some(DisplayController::ReadOnly));
                 // While the Server replaces its Worker, or once it gave up, or while the focused
                 // terminal's machine serves none of its terminals, the status says so.
-                let visible = automatic
-                    || native.terminal_runtime()
-                        != orchbee_workbench_protocol::TerminalRuntimeState::Serving
+                let visible = native.terminal_runtime()
+                    != orchbee_workbench_protocol::TerminalRuntimeState::Serving
                     || native.machine_runtime().is_some()
                     || native.notice().is_some()
                     || native.takeover_status().is_some()
@@ -3966,6 +3961,31 @@ fn status_overlay_visible(
                     || native.close_set_status().is_some();
                 visible || native.duplicate_progress().is_some() || native.worktree_told_aside()
             })
+}
+
+/// Whether the focused terminal's own state has something to say: that it connects, has ended or is
+/// view only.
+fn terminal_speaks(view: &ClientView, workbench_client: Option<&WorkbenchClientView<'_>>) -> bool {
+    let Some(native) = workbench_client.filter(|_| !view.sessions.stopped()) else {
+        return false;
+    };
+    // The first live frame is already visible while its draw acknowledgement settles. Do not flash
+    // a connection-only footer for that handoff.
+    let connecting_frame = matches!(
+        native.phase(),
+        DisplayPhase::Starting | DisplayPhase::Switching
+    ) && native.projection_status()
+        == ClientProjectionStatus::FrameAvailable;
+    // A pane closing after a normal Shell exit, or a Tab closing unreported, raises no automatic
+    // connection, view-only or exit cue while Server removes it.
+    !native.normal_exit_closing()
+        && !native.close_quiet_on_selected()
+        && ((native.phase() != DisplayPhase::Ready && !connecting_frame && !native.rests_on_page())
+            || native
+                .focus_panel_id()
+                .and_then(|panel| native.terminal_end(panel))
+                .is_some()
+            || native.controller() == Some(DisplayController::ReadOnly))
 }
 
 /// The tone of a Settings › Machines outcome on the dialog's status line.

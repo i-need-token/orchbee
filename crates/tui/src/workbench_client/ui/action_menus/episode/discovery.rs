@@ -4,7 +4,7 @@
 use crate::workbench_state::worktree_launch::Survey;
 use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
 use orchbee_client_exchange::time::Instant;
-use orchbee_workbench_protocol::WorktreeReference;
+use orchbee_workbench_protocol::{WorktreeReference, stands_in_repository};
 use std::time::Duration;
 
 /// How long after the last key a typed text is asked about.
@@ -100,13 +100,25 @@ impl Discovery {
         }
     }
 
-    /// Whether the rows about branches stand: a repository is known to be in reach.
+    /// Whether a repository is known to be in reach, of the Workspace or of others of its Project.
     pub(in crate::workbench_client::ui::action_menus) fn git_known(&self) -> bool {
         match self.shown() {
             Some(Answer::Found(_)) => true,
             Some(Answer::NotGit) => false,
             None | Some(Answer::Failed) => self.known_git,
         }
+    }
+
+    /// Whether the folder that the Workspace's row shows is known to stand in a repository.
+    pub(in crate::workbench_client::ui::action_menus) fn stands_in_git(&self) -> bool {
+        self.git_known()
+            && (self.known_git
+                || self
+                    .recognized()
+                    .zip(self.source.stands_in())
+                    .is_some_and(|(survey, here)| {
+                        stands_in_repository(survey.repositories(), here)
+                    }))
     }
 
     /// The survey read for this very source, and not one from before its first terminal moved.

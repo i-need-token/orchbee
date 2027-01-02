@@ -1347,6 +1347,26 @@ impl WorkbenchClientState {
             .then_some(neighbour)
     }
 
+    /// The retained close of this Client once it completed: its request, the Workspace that it
+    /// closed, or none for a Project's, and the projection that it was asked on.
+    pub(crate) fn completed_close(
+        &self,
+    ) -> Option<(
+        &WorkbenchRequestId,
+        Option<&WorkbenchWorkspaceId>,
+        &ClientContextTabs,
+    )> {
+        let evidence = self.workspace_close.evidence.as_ref()?;
+        let operation = &evidence.operation;
+        evidence.result.is_closed().then(|| {
+            (
+                &operation.request_id,
+                operation.target.workspace_id(),
+                &operation.baseline,
+            )
+        })
+    }
+
     /// Identifies the visible Closed notice so its one-shot lifetime survives repaint and landing.
     pub(crate) fn closed_workspace_close_notice(&self) -> Option<u64> {
         self.workspace_close_status()

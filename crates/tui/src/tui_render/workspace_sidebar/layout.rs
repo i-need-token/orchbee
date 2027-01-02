@@ -19,8 +19,9 @@ pub(super) enum RowKind {
     /// A Project or Recents heading: the navigation cell at the list edge, then the label, and the
     /// disclosure after it.
     Group,
-    /// A Workspace: the navigation cell at the list edge, then the disclosure in the heading
-    /// label's column, a blank cell, and the name.
+    /// A Workspace, or the row in the place of an empty Project's first one: the navigation cell at
+    /// the list edge, then the disclosure in the heading label's column, a blank cell, and the
+    /// name.
     Owner,
     /// An Agent, one level in: the vertical guide under the Workspace's disclosure, then the state
     /// in the Workspace name's column, navigation and the title.
@@ -33,7 +34,7 @@ impl RowKind {
         match target {
             SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => Self::Agent,
             SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => Self::Group,
-            SidebarTarget::Context { .. } => Self::Owner,
+            SidebarTarget::Context { .. } | SidebarTarget::FirstWorkspace { .. } => Self::Owner,
         }
     }
 }

@@ -140,6 +140,7 @@ pub(super) fn render(
         // Preparation runs without a dialog; the form opens once it is ready.
         SetupStage::PreparingWorkspace => (Rect::default(), ModalPresentation::NotPresented),
         SetupStage::WorkspaceProjectName
+        | SetupStage::NewProject
         | SetupStage::TabGroupName
         | SetupStage::ProjectRename
         | SetupStage::WorkspaceRename => render_form(frame, locale, draft, status, theme, hits),
@@ -205,8 +206,8 @@ fn place_caret(frame: &mut Frame<'_>, row: Rect, column: usize, theme: &Theme) {
     frame.set_cursor_position((value.x.saturating_add(column), value.y));
 }
 
-/// The one-field forms: renames, a Tab group name, a Workspace directory, and the name of a new
-/// Project for the Workspace being moved. A title that names the value omits the label.
+/// The one-field forms: renames, a Tab group name, and the name of a new Project, which starts
+/// empty or with the Workspace being moved. A title that names the value omits the label.
 fn render_form(
     frame: &mut Frame<'_>,
     locale: Locale,
@@ -241,7 +242,10 @@ fn render_form(
         lead.push(DialogRow::Blank);
     }
     // A new Project's title does not name the value, so its field keeps the label.
-    if stage == SetupStage::WorkspaceProjectName {
+    if matches!(
+        stage,
+        SetupStage::WorkspaceProjectName | SetupStage::NewProject
+    ) {
         lead.push(DialogRow::Label(
             locale.quick_workspace_name().into(),
             false,
@@ -485,7 +489,8 @@ fn render_projects<'a>(
     (layout.area, ModalPresentation::Presented(picker.token))
 }
 
-/// The New Workspace form: a name, a directory, and the recent folders under the directory.
+/// The New Workspace form: a name, a directory, and the recent folders under the directory. Its
+/// first line names the Project that asked for the Workspace, where one did.
 fn render_quick(
     frame: &mut Frame<'_>,
     locale: Locale,
@@ -493,19 +498,21 @@ fn render_quick(
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> (Rect, ModalPresentation<SetupToken>) {
-    const NAME: usize = 3;
-    const DIRECTORY: usize = 7;
-    const HEADING: usize = 9;
-    const CHOICES: usize = 10;
     let class = DialogClass::Medium;
-    let project = draft.project_label().unwrap_or(locale.setup_ungrouped());
     let directory_active = draft.stage() == SetupStage::QuickDirectory;
     let errors = draft.shown_field_errors();
     let count = draft.directory_choices().len();
     // The directory's empty help row separates the field from its list; an error takes its place.
-    let mut rows = vec![
-        DialogRow::Context(locale.setup_project_context(project).into()),
-        DialogRow::Blank,
+    let mut rows = Vec::new();
+    if let Some(project) = draft.project_label() {
+        rows.push(DialogRow::Context(
+            locale.setup_project_context(project).into(),
+        ));
+        rows.push(DialogRow::Blank);
+    }
+    let [name_place, directory_place, heading_place, choices_place] =
+        [1, 5, 7, 8].map(|place| rows.len() + place);
+    rows.extend([
         DialogRow::Label(locale.quick_workspace_name().into(), !directory_active),
         DialogRow::Field {
             minimum: NAME_FIELD_WIDTH,
@@ -517,7 +524,7 @@ fn render_quick(
             minimum: class.path_width(),
         },
         help_row(locale, errors[1], draft.touched(true), None),
-    ];
+    ]);
     if count > 0 {
         rows.push(DialogRow::Heading(locale.quick_workspace_recent().into()));
         rows.push(DialogRow::List {
@@ -543,7 +550,9 @@ fn render_quick(
     let Some(layout) = dialog_layout(frame.area(), &dialog, theme) else {
         return (Rect::default(), ModalPresentation::NotPresented);
     };
-    let (Some(name_row), Some(directory_row)) = (layout.row(NAME), layout.row(DIRECTORY)) else {
+    let (Some(name_row), Some(directory_row)) =
+        (layout.row(name_place), layout.row(directory_place))
+    else {
         return (Rect::default(), ModalPresentation::NotPresented);
     };
     let width = usize::from(field_value_area(name_row, theme).width);
@@ -554,7 +563,7 @@ fn render_quick(
         return (Rect::default(), ModalPresentation::NotPresented);
     };
     // The list keeps the selected folder in view; rows that do not fit scroll with it.
-    let list = layout.row(CHOICES);
+    let list = layout.row(choices_place);
     let capacity = list.map_or(0, |list| usize::from(list.height));
     let start = draft
         .selected_directory()
@@ -633,7 +642,7 @@ fn render_quick(
         InteractionAvailability::Enabled,
     );
     // A clipped list shows which folders are in view, as `2-4/8`, at the heading's end.
-    if let Some(heading) = layout.row(HEADING)
+    if let Some(heading) = layout.row(heading_place)
         && capacity < count
     {
         let range = format!("{}-{}/{count}", start + 1, start + folders.len());

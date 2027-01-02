@@ -268,7 +268,8 @@ fn execute(
     );
     let snapshot = opened
         .then(|| snapshot(client, after, job.deadline, clock, wake))
-        .flatten();
+        .flatten()
+        .map(Box::new);
     Reply::Operation {
         operation,
         exchange,

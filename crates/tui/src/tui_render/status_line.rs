@@ -77,7 +77,6 @@ enum StatusAction {
     Exit,
     CreateTab,
     StartAgent,
-    CreateWorkspace,
     Refresh,
     CheckAgain,
     TakeControl,
@@ -1601,10 +1600,6 @@ fn action_hint(
             PrefixAction::Client(ClientAction::StartAgent),
             copy.start_agent,
         ),
-        StatusAction::CreateWorkspace => (
-            PrefixAction::Client(ClientAction::CreateTab),
-            copy.create_workspace,
-        ),
         StatusAction::Refresh => (PrefixAction::NavigatorToggle, copy.refresh),
         StatusAction::CheckAgain => (PrefixAction::NavigatorToggle, copy.check_again),
         StatusAction::TakeControl => (
@@ -1719,14 +1714,13 @@ fn native_phase_actions(native: &WorkbenchClientView<'_>) -> Vec<StatusAction> {
         return vec![StatusAction::Exit];
     }
     match native.phase() {
+        // Without a Workspace the content area shows the ways to start, with their key.
         DisplayPhase::Empty
-            if native.workspace_directory_path().is_some()
+            if native.no_current_workspace()
+                || native.workspace_directory_path().is_some()
                 || native.workspace_directory_unconfigured() =>
         {
             Vec::new()
-        }
-        DisplayPhase::Empty if native.no_current_workspace() => {
-            vec![StatusAction::CreateWorkspace]
         }
         DisplayPhase::Empty => vec![StatusAction::CreateTab, StatusAction::StartAgent],
         DisplayPhase::Ready if native.active_position().is_none() => {

@@ -535,6 +535,17 @@ impl<H: ClientHost> WorkbenchClient<H> {
                 if native.take_project_quick_terminal_entry() {
                     configuration_changed |= view.complete_project_quick_entry();
                 }
+                if native
+                    .created_project()
+                    .is_some_and(|project| view.enter_created_project(project))
+                {
+                    native.cancel_project_quick_terminal_entry();
+                    configuration_changed = true;
+                }
+                if native.take_workspace_entered() {
+                    view.dismiss_focus_modes();
+                    configuration_changed = true;
+                }
                 view.settle_copy_mode(native.copy_mode_active());
                 view.settle_find_bar(native.find_bar_active());
                 if let Some(hint) = native.take_opened_hint_page() {

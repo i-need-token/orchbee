@@ -252,8 +252,10 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
 - The title names the task in a few words: `Rename Project`, `New Workspace`,
   `Move Workspace to Project`. A confirmation title is a question that names the action and the kind
   of object: `Close Workspace?`, `Remove Worktree?`. A title may carry a count, as in
-  `Close 3 Tabs?`, or the machine something goes to, as in `Move Workspace to MacBook?`, but never
-  the object's own name or a path.
+  `Close 3 Tabs?`, or the machine something goes to, as in `Move Workspace to MacBook?`, but never a
+  path. It carries the name of a Workspace, Project, or repository only where no target line can: for
+  one that is closed already, as in `Delete the Files of “checkout”?`, or the one that a form adds
+  to, as in `Add a Repository to checkout`.
 - The target line names the exact object in `text-primary`: the Workspace name, the Tab label, or
   the checkout path. Names truncate at the end and paths in the middle.
 - A context line names what the task acts within when neither the title nor a field shows it, as
@@ -305,13 +307,14 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
   `Esc close  │  Enter choose  │  ↑↓ select`.
 - Unmodified `Enter` takes the focused button's action and `Esc` cancels. A confirmation interprets
   no other key, and its decision packet is captured as described in
-  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). Three confirmations may also hold one
-  box: a Worktree removal's deletes the checkout's branch, a Workspace move's, ticked at first,
-  takes along its idle terminals and web pages, and that of a Tab, Panel or Tab set close turns
-  such questions off. There `Tab` moves through the box and the buttons, `←` and `→` between the
-  buttons, and `Space` or `Enter` on the box or a click on it turns it over.
-- A form may offer one box below a field's value, in the row its error takes, as the New Worktree
-  form does below Base to keep the typed base for the repository. `Tab` reaches it after its field,
+  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). Three confirmations may also hold a
+  box: that of a worktree removal deletes the checkout's branch, and each worktree that goes has its
+  own; a Workspace move's, ticked at first, takes along its idle terminals and web pages; and that
+  of a Tab, Panel or Tab set close turns such questions off. There `Tab` moves through the boxes and
+  the buttons, `↑` and `↓` through the worktrees where there are several, `←` and `→` between the
+  buttons, and `Space` or `Enter` on a box or a click on it turns it over.
+- A form may offer one box below a field's value, in the row its error takes, as the New Branch form
+  does below a base to keep the typed one for its repository. `Tab` reaches it after its field,
   `Space` or a click turns it over, and `Enter` submits as from any field. A window too low for the
   box shows the form without it.
 - A confirmed decision that must wait for work holding its resource keeps the confirmation open
@@ -365,20 +368,20 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
   starts on its own line and wraps to at most two lines at the dialog's width; rewrite a sentence
   that needs more.
 - zh-CN uses full-width punctuation (`，。：？`), one space between CJK text and Latin words or
-  digits, glossary nouns such as `工作区`, `项目`, `标签页`, `面板`, `工作树`, and `客户端`, and
-  Latin key names such as `Esc` and `Enter`. Copy in one locale contains no words from the other,
-  except key names, commands, paths, and user data.
+  digits, glossary nouns such as `工作区`, `项目`, `标签页`, `面板`, and `客户端`, and Latin key
+  names such as `Esc` and `Enter`. Copy in one locale contains no words from the other, except key
+  names, commands, paths, user data, and the glossary noun `worktree`.
 
 ## Status line
 
 The status line is a floating one-row chip on the host's last row, end-aligned one cell in from
 the right edge of the content beside any docked side panel. It is shown for an input owner,
-meaningful notice, recovery, persistent state, explicit mode such as released pointer capture, a
-usage limit, or a one-time hint. Content reaches the last row: the status reserves no row, opening
-and closing it never changes terminal geometry, and closing restores the covered cells. The chip
-occludes only its own painted cells, including pointer input and the terminal cursor beneath them;
-the rest of the row remains live content. While visible it stays above other overlays. Its segments,
-from start to end:
+meaningful notice, recovery, persistent state, explicit mode such as released pointer capture, files
+that a closed Workspace left, a usage limit, or a one-time hint. Content reaches the last row: the
+status reserves no row, opening and closing it never changes terminal geometry, and closing restores
+the covered cells. The chip occludes only its own painted cells, including pointer input and the
+terminal cursor beneath them; the rest of the row remains live content. While visible it stays above
+other overlays. Its segments, from start to end:
 
 | Segment         | Contract                                                                                              |
 | --------------- | ----------------------------------------------------------------------------------------------------- |
@@ -389,8 +392,9 @@ from start to end:
 
 - The input indicator is mandatory whenever any owner other than passthrough holds the keyboard.
   It is the last segment to be dropped.
-- Ordinary passthrough floats nothing at rest but a usage limit or a one-time hint. Prefix hints
-  appear only once the person presses the prefix and leave when the prefix ends.
+- Ordinary passthrough floats nothing at rest but files that a closed Workspace left, a usage limit,
+  or a one-time hint. Prefix hints appear only once the person presses the prefix and leave when the
+  prefix ends.
 - In prefix mode, the current effective cancel binding comes first, followed by effective hints for
   help, side-panel focus when a side panel exists, the action menu when available, tab creation,
   splits, and detach. Width drops trailing hints as whole records.
@@ -408,12 +412,13 @@ from start to end:
 
 ## Notices
 
-| Kind          | Lifetime                                                                        | Presentation                                              |
-| ------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Transient     | A documented duration, then removed by a scheduled redraw                       | `text-secondary`                                          |
-| Persistent    | Until the next key event that changes state or an explicit dismissal            | `status-*` role matching its meaning                      |
-| Usage limit   | While the focused terminal's Agent stands at it, or until it is closed          | `text-primary` with one action and `[x]` after its marker |
-| One-time hint | The day it first shows, or until it is followed or closed; never again after it | `text-primary` with one action and `[x]` after its marker |
+| Kind          | Lifetime                                                                          | Presentation                                               |
+| ------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Transient     | A documented duration, then removed by a scheduled redraw                         | `text-secondary`                                           |
+| Persistent    | Until the next key event that changes state or an explicit dismissal              | `status-*` role matching its meaning                       |
+| Files left    | 12 s in front of the person, or until answered, closed, or the folder opens again | `text-primary` with two actions and `[x]` after its marker |
+| Usage limit   | While the focused terminal's Agent stands at it, or until it is closed            | `text-primary` with one action and `[x]` after its marker  |
+| One-time hint | The day it first shows, or until it is followed or closed; never again after it   | `text-primary` with one action and `[x]` after its marker  |
 
 - At most one notice is visible. A newer notice replaces an older one; a persistent error is not
   replaced by a transient notice.
@@ -424,6 +429,13 @@ from start to end:
   locale. A notice whose complete text can exceed it owns a shorter form, written in parallel in
   every locale, that keeps the outcome and drops the advice.
 - Notices never block input and never move layout.
+- Files left says, once the person closed a Workspace, that its worktrees are still on disk, and
+  offers to reopen it or to delete them. It yields to every notice and input mode and to an image,
+  and because it is short-lived it stands before the focused terminal's own state, a usage limit, and
+  a one-time hint. Its time runs only while it is painted in a focused window and starts anew when it
+  returns. It leaves at once when another Workspace closes or anything opens the folder. It keeps
+  clear of the input caret, and a row with no room for its shortest form shows nothing of it; the
+  action menu holds both actions as well. `[x]` closes it, as does Esc after the prefix.
 - A usage limit says when the Agent goes on by itself and what is sent then, or asks whether it
   should. It yields to every notice, input mode and image, stands in place of context detail, and
   keeps clear of the input caret. While something will be sent it has no `[x]`, only the action that
@@ -540,5 +552,7 @@ tooltip with these differences:
 ## Empty states
 
 - A content region with nothing to show paints one localized statement of why and the binding that
-  creates or loads content. It never paints an unlabeled blank area.
+  creates or loads content. Where a person can only start something there, the actions that start it
+  stand in place of the statement, each with its binding where it has one. The region never paints
+  an unlabeled blank area.
 - An empty state uses `text-secondary` and never a status role.

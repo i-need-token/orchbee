@@ -183,9 +183,9 @@ impl<'a> SetupDraftView<'a> {
         let text = self.draft.editor.text();
         let directory_stage = self.draft.stage == SetupStage::QuickDirectory;
         let mut errors = match self.draft.stage {
-            SetupStage::WorkspaceProjectName | SetupStage::ProjectRename => {
-                [name(text, WorkbenchLabel::parse(text).is_ok()), None]
-            }
+            SetupStage::WorkspaceProjectName
+            | SetupStage::NewProject
+            | SetupStage::ProjectRename => [name(text, WorkbenchLabel::parse(text).is_ok()), None],
             SetupStage::WorkspaceRename => [
                 name(text, WorkbenchLabel::parse_workspace(text).is_ok()),
                 None,
@@ -343,6 +343,13 @@ impl WorkbenchClientState {
         let mut organization = None;
         let mut tab_configuration = None;
         let (stage, editor) = match intent {
+            SetupIntent::NewProject => {
+                project = None;
+                (
+                    SetupStage::NewProject,
+                    LineEditor::new(String::new(), LengthLimit::Scalars(MAXIMUM_LABEL_LENGTH)),
+                )
+            }
             SetupIntent::Organize(request) => {
                 if !request.matches(self) {
                     return None;

@@ -224,14 +224,14 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // removal that a program holds up names neither the file nor the program.
     (WORKTREE_PROGRESS, &[]),
     // The Server reads it itself: without it, its settings name no repository's own values, and the
-    // New Worktree form shows those for every repository.
+    // New Branch form shows those for every repository.
     (WORKTREE_REPOSITORIES, &[]),
     // What starts and removes worktrees reads it itself through `serves_worktree_sets`: without it,
     // the TUI knows one repository at a time, lists the checkouts on disk as the branches to open,
     // and offers no second repository.
     (WORKTREE_SETS, &[]),
     // The Server reads it itself: without it, its configuration names the sealed folder, if any,
-    // under which the New Worktree form places a checkout itself; the form shows no location and
+    // under which the New Branch form places a checkout itself; the form shows no location and
     // Settings no Worktree location row.
     (WORKTREES_PATH, &[]),
 ];

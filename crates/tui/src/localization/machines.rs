@@ -72,7 +72,7 @@ impl Locale {
     ) -> &'static str {
         use SidebarActionLabel as SidebarCommand;
         match (self, action.into()) {
-            (Self::EnUs, SidebarCommand::NewWorkspace) => "New workspace",
+            (Self::EnUs, SidebarCommand::NewWorkspace) => "New Workspace",
             (Self::ZhCn, SidebarCommand::NewWorkspace) => "新建工作区",
             (Self::EnUs, SidebarCommand::Search) => "Search",
             (Self::ZhCn, SidebarCommand::Search) => "搜索",

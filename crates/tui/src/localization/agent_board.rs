@@ -82,7 +82,7 @@ pub(crate) struct AgentPickerText {
     pub(crate) new_tab: &'static str,
     pub(crate) split_right: &'static str,
     pub(crate) split_down: &'static str,
-    /// The place whose start first opens the New Worktree form.
+    /// The place whose start first opens the New Branch form.
     pub(crate) new_worktree: &'static str,
     pub(crate) recent: &'static str,
     pub(crate) installed: &'static str,

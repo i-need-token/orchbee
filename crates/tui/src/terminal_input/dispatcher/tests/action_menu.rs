@@ -402,6 +402,7 @@ fn sidebar_keyboard_and_row_menu_share_drawn_identity_and_cancel_returns_to_navi
                         crate::machine_picker::SidebarTarget::Context { target, .. } =>
                             MenuTarget::Workspace(target.location),
                         crate::machine_picker::SidebarTarget::Recents { .. }
+                        | crate::machine_picker::SidebarTarget::FirstWorkspace { .. }
                         | crate::machine_picker::SidebarTarget::Agent { .. }
                         | crate::machine_picker::SidebarTarget::MainTerminal { .. } =>
                             unreachable!(),

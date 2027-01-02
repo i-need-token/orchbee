@@ -25,6 +25,12 @@ pub enum SidebarTarget {
         machine: Choice,
         session_id: SessionId,
     },
+    /// What stands under the heading of a Project without a Workspace: it makes the first one there.
+    FirstWorkspace {
+        machine: Choice,
+        session_id: SessionId,
+        project_id: WorkbenchProjectId,
+    },
     Context {
         machine: Choice,
         target: ClientContextTarget,
@@ -44,6 +50,7 @@ impl SidebarTarget {
         match self {
             Self::Project { machine, .. }
             | Self::Recents { machine, .. }
+            | Self::FirstWorkspace { machine, .. }
             | Self::Context { machine, .. }
             | Self::Agent { machine, .. }
             | Self::MainTerminal { machine, .. } => machine,
@@ -51,7 +58,9 @@ impl SidebarTarget {
     }
     pub(crate) fn session_id(&self) -> &SessionId {
         match self {
-            Self::Project { session_id, .. } | Self::Recents { session_id, .. } => session_id,
+            Self::Project { session_id, .. }
+            | Self::Recents { session_id, .. }
+            | Self::FirstWorkspace { session_id, .. } => session_id,
             Self::Context { target, .. }
             | Self::MainTerminal {
                 context: target, ..
@@ -92,7 +101,7 @@ impl SidebarTarget {
 
     pub(crate) fn selection(&self) -> Option<Selection> {
         match self {
-            Self::Project { .. } | Self::Recents { .. } => None,
+            Self::Project { .. } | Self::Recents { .. } | Self::FirstWorkspace { .. } => None,
             Self::Context { machine, target } => Some(Selection {
                 machine: machine.clone(),
                 context: Some(target.clone().into()),
@@ -289,6 +298,7 @@ impl SidebarSource {
             },
             SidebarTarget::Project { .. }
             | SidebarTarget::Recents { .. }
+            | SidebarTarget::FirstWorkspace { .. }
             | SidebarTarget::Agent { .. }
             | SidebarTarget::MainTerminal { .. } => true,
         })
@@ -397,6 +407,8 @@ pub(crate) enum SidebarActivation {
     ToggleContext(SidebarTarget),
     ToggleMain(SidebarTarget),
     Activate(Selection),
+    /// Makes the first Workspace of a Project without one.
+    FirstWorkspace(WorkbenchProjectId),
     CloseWorkspace(orchbee_workbench_protocol::WorkbenchWorkspaceId),
 }
 
@@ -410,6 +422,11 @@ pub(crate) enum SidebarRow<'a> {
     Recents {
         machine: &'a Choice,
         session_id: &'a SessionId,
+    },
+    FirstWorkspace {
+        machine: &'a Choice,
+        session_id: &'a SessionId,
+        project_id: &'a WorkbenchProjectId,
     },
     Context {
         row: &'a Row,
@@ -461,6 +478,15 @@ impl<'a> SidebarRow<'a> {
             } => SidebarTarget::Recents {
                 machine: (*machine).clone(),
                 session_id: (*session_id).clone(),
+            },
+            Self::FirstWorkspace {
+                machine,
+                session_id,
+                project_id,
+            } => SidebarTarget::FirstWorkspace {
+                machine: (*machine).clone(),
+                session_id: (*session_id).clone(),
+                project_id: (*project_id).clone(),
             },
             Self::Context { row, .. } => row
                 .sidebar_target()
@@ -541,10 +567,15 @@ pub(crate) fn sidebar_binding_label(command: SidebarCommand, glyphs: KeyLabels) 
 pub(crate) enum SidebarIntent {
     None,
     NewWorkspace,
+    /// The first Workspace of a Project without one.
+    FirstWorkspace(WorkbenchProjectId),
     Search,
     Activate(Selection),
     OpenMenu(SidebarTarget),
-    Reorder { target: SidebarTarget, up: bool },
+    Reorder {
+        target: SidebarTarget,
+        up: bool,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -772,10 +803,19 @@ impl Picker {
                 project_id,
                 label,
             });
-            if expanded && let Some(rows) = children.get(project_id.as_str()) {
+            if !expanded {
+                continue;
+            }
+            if let Some(rows) = children.get(project_id.as_str()) {
                 for row in rows {
                     append_context(navigation, held, &agent_children, &mut entries, row);
                 }
+            } else if folds && self.makes_workspaces && self.acts_on(machine, session_id) {
+                entries.push(SidebarRow::FirstWorkspace {
+                    machine,
+                    session_id,
+                    project_id,
+                });
             }
         }
         // Workspaces outside any Project come last, under one heading for every machine.
@@ -858,22 +898,36 @@ impl Picker {
             })
     }
 
+    /// The sidebar of a host that has `capabilities`.
+    pub(crate) fn on_host(capabilities: crate::tui_capabilities::Capabilities) -> Self {
+        Self {
+            makes_workspaces: capabilities
+                .supports(crate::tui_capabilities::Capability::DirectoryInput),
+            ..Self::default()
+        }
+    }
+
+    /// Whether this Client acts on the Session's rows: it is the one on screen. With no Workspace
+    /// open there is no current Context, yet the attached Client still owns its empty Projects.
+    fn acts_on(&self, machine: &Choice, session: &SessionId) -> bool {
+        machine == &self.current
+            && self
+                .current_context
+                .as_ref()
+                .map(|context| &context.session_id)
+                .or_else(|| {
+                    self.native_navigation
+                        .as_ref()
+                        .filter(|(machine, _)| machine == &self.current)
+                        .map(|(_, navigation)| &navigation.snapshot.session_id)
+                })
+                == Some(session)
+    }
+
     /// Captures only the live semantics that can change a Sidebar target's release result.
     /// Renderers call this once per candidate frame and clone its `Arc` into painted targets.
     pub(crate) fn sidebar_source(&self) -> SidebarSource {
         let admitted = self.available && self.spaces.visible() && !self.open;
-        // With no Workspace open there is no current Context, yet the attached Client still owns
-        // its Session's empty Projects.
-        let menu_session = self
-            .current_context
-            .as_ref()
-            .map(|context| &context.session_id)
-            .or_else(|| {
-                self.native_navigation
-                    .as_ref()
-                    .filter(|(machine, _)| machine == &self.current)
-                    .map(|(_, navigation)| &navigation.snapshot.session_id)
-            });
         let rows = self
             .sidebar_navigation_rows()
             .into_iter()
@@ -885,12 +939,12 @@ impl Picker {
                         | SidebarTarget::Context { .. }
                         | SidebarTarget::Agent { .. }
                         | SidebarTarget::MainTerminal { .. }
-                ) && target.machine() == &self.current
-                    && menu_session == Some(target.session_id());
+                ) && self.acts_on(target.machine(), target.session_id());
                 SidebarCatalogRow {
                     parent: self.sidebar_parent(&target),
                     disclosure: match row {
                         SidebarRow::Project { .. } | SidebarRow::Recents { .. } => true,
+                        SidebarRow::FirstWorkspace { .. } => false,
                         SidebarRow::Context { has_agents, .. } => {
                             has_agents && self.reorder_held.as_ref() != Some(&target)
                         }
@@ -979,7 +1033,11 @@ impl Picker {
                 },
                 SidebarPart::Close,
             ) => Some(SidebarActivation::CloseWorkspace(workspace_id.clone())),
-            (_, SidebarPart::Menu | SidebarPart::Create | SidebarPart::Close) => None,
+            (SidebarTarget::FirstWorkspace { project_id, .. }, SidebarPart::Primary) => {
+                Some(SidebarActivation::FirstWorkspace(project_id.clone()))
+            }
+            (SidebarTarget::FirstWorkspace { .. }, SidebarPart::Disclosure)
+            | (_, SidebarPart::Menu | SidebarPart::Create | SidebarPart::Close) => None,
             (
                 SidebarTarget::Project { .. } | SidebarTarget::Recents { .. },
                 SidebarPart::Primary,
@@ -1179,6 +1237,10 @@ impl Picker {
                 self.merged_project_target(project_id).as_ref() == Some(target)
             }
             SidebarTarget::Recents { .. } => self.merged_recents_target().as_ref() == Some(target),
+            SidebarTarget::FirstWorkspace { .. } => self
+                .sidebar_navigation_rows()
+                .iter()
+                .any(|row| row.target() == *target),
             SidebarTarget::MainTerminal {
                 context, machine, ..
             } => self
@@ -1273,6 +1335,9 @@ impl Picker {
                     None => self.merged_recents_target(),
                 }
             }
+            SidebarTarget::FirstWorkspace { project_id, .. } => {
+                self.merged_project_target(project_id)
+            }
             SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => None,
         }
     }
@@ -1338,6 +1403,21 @@ impl Picker {
     pub(crate) fn leave_sidebar_navigation(&mut self) {
         self.navigation.active = false;
         self.spaces.scroll = None;
+    }
+    /// Gives the keyboard to the row that makes the first Workspace of `project`; false while the
+    /// sidebar lists no such row.
+    pub(crate) fn enter_first_workspace(&mut self, project: &WorkbenchProjectId) -> bool {
+        if !self.available || self.open {
+            return false;
+        }
+        let Some(position) = self.sidebar_navigation_rows().iter().position(|row| {
+            matches!(row, SidebarRow::FirstWorkspace { project_id, .. } if *project_id == project)
+        }) else {
+            return false;
+        };
+        self.navigation.active = true;
+        self.focus_sidebar_position(position);
+        true
     }
     fn focus_sidebar_position(&mut self, index: usize) {
         let targets = self.sidebar_navigation_rows();
@@ -1512,9 +1592,12 @@ impl Picker {
         };
         match command {
             SidebarCommand::MoveUp | SidebarCommand::MoveDown => {
-                // Recents is a fixed trailing heading, never a reorder source.
+                // Recents is a fixed trailing heading, and a Project's first Workspace is none yet.
                 if key.kind == KeyKind::Press
-                    && !matches!(focus.target, SidebarTarget::Recents { .. })
+                    && !matches!(
+                        focus.target,
+                        SidebarTarget::Recents { .. } | SidebarTarget::FirstWorkspace { .. }
+                    )
                 {
                     return SidebarIntent::Reorder {
                         target: focus.target,
@@ -1572,7 +1655,7 @@ impl Picker {
                         _ => {}
                     }
                 }
-                SidebarTarget::Context { .. } => {}
+                SidebarTarget::Context { .. } | SidebarTarget::FirstWorkspace { .. } => {}
             },
             SidebarCommand::Collapse => match &focus.target {
                 SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => {
@@ -1591,7 +1674,7 @@ impl Picker {
                     self.toggle_sidebar_context_agents(&focus.target);
                     self.spaces.reveal();
                 }
-                SidebarTarget::Context { .. } => {
+                SidebarTarget::Context { .. } | SidebarTarget::FirstWorkspace { .. } => {
                     if let Some(parent) = self.sidebar_parent(&focus.target)
                         && let Some(position) = targets.iter().position(|target| target == &parent)
                     {
@@ -1608,6 +1691,13 @@ impl Picker {
             SidebarCommand::Activate => match &focus.target {
                 SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => {
                     self.toggle_sidebar_group(&focus.target);
+                }
+                SidebarTarget::FirstWorkspace { project_id, .. } => {
+                    if key.kind == KeyKind::Press && self.sidebar_target_exists(&focus.target) {
+                        // The row goes with the Workspace it makes, where the next visit starts.
+                        self.navigation.focus = None;
+                        return SidebarIntent::FirstWorkspace(project_id.clone());
+                    }
                 }
                 target if self.sidebar_target_exists(target) => {
                     if let Some(selection) = target.selection() {

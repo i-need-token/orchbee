@@ -16,6 +16,8 @@ pub(crate) enum WorktreeSubject {
     Added { workspace: String },
     /// The worktrees a Workspace closes with.
     Removed { worktrees: usize },
+    /// The files that the closed Workspace of this name left.
+    Deleted { workspace: String },
 }
 
 /// A presentation reason, independent of transport diagnostic text.
@@ -53,7 +55,10 @@ pub enum WorktreeWork {
     Creating,
     /// Some of its files are on disk already.
     Opening,
+    /// A Workspace closes with them.
     Removing,
+    /// No Workspace has them.
+    Deleting,
 }
 
 /// Why a name or a base cannot be submitted.
@@ -197,6 +202,12 @@ impl Locale {
             (Self::EnUs, WorktreeSubject::Removed { worktrees: 0 | 1 }) => "Remove Worktree".into(),
             (Self::EnUs, WorktreeSubject::Removed { .. }) => "Remove Worktrees".into(),
             (Self::ZhCn, WorktreeSubject::Removed { .. }) => "移除 worktree".into(),
+            (Self::EnUs, WorktreeSubject::Deleted { workspace }) => {
+                format!("Delete the Files of “{workspace}”").into()
+            }
+            (Self::ZhCn, WorktreeSubject::Deleted { workspace }) => {
+                format!("删除“{workspace}”的文件").into()
+            }
         }
     }
     pub(crate) fn worktree_name_label(self) -> &'static str {
@@ -358,6 +369,7 @@ impl Locale {
                 WorktreeWork::Creating => self.pick("Creating worktree…", "正在创建 worktree…"),
                 WorktreeWork::Opening => self.pick("Opening worktree…", "正在打开 worktree…"),
                 WorktreeWork::Removing => self.pick("Removing worktree…", "正在移除 worktree…"),
+                WorktreeWork::Deleting => self.pick("Deleting worktree…", "正在删除 worktree…"),
             },
             (Self::EnUs, N::Failed | N::SourceChanged) => "Couldn't finish the worktree action.",
             (Self::ZhCn, N::Failed | N::SourceChanged) => "没能完成 worktree 操作。",

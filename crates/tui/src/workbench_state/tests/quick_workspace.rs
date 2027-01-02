@@ -7,7 +7,7 @@ use crate::workbench_state::workspace_setup::quick::{
 use crate::workbench_state::workspace_setup::{SetupOperation, SetupStatus, SetupWorkerEvidence};
 use orchbee_workbench_protocol::{
     Directory, Project, WorkbenchAction, WorkbenchDirectoryId, WorkbenchDirectoryPath,
-    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProjectId,
+    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProjectId, WorkspacePlacement,
 };
 
 #[test]
@@ -262,6 +262,50 @@ fn targeted_plan(state: &mut WorkbenchClientState) -> SetupOperation {
             OperationDeadlines::from_sample(Instant::now()).unwrap(),
         )
         .unwrap()
+}
+
+/// An opened folder is what else a person works on, and no part of the Project they are in: it joins
+/// a Project only where that one's menu asked for it.
+#[test]
+fn an_opened_folder_joins_only_the_project_that_asked_for_it() {
+    let (state, snapshot, target, _) = targeted_source();
+    let location = state.cache().location().clone();
+    assert!(state.cache().project_id().is_some());
+    for asked in [false, true] {
+        let mut state =
+            ready_with_cache(project_native_context_tabs(&snapshot, &location).unwrap());
+        let deadline = Instant::now() + OPERATION_TOTAL;
+        let request = asked.then(|| {
+            QuickWorkspaceRequest::capture(&state, Some(&target), None, deadline).unwrap()
+        });
+        let preparation = state
+            .begin_quick_preparation_with_review(
+                11,
+                OperationDeadlines::from_sample(Instant::now()).unwrap(),
+                request,
+                true,
+            )
+            .unwrap();
+        settle_preparation_read(&mut state, &preparation, &snapshot);
+        state.finish_quick_preparation(
+            &preparation,
+            Some(WorkbenchDirectoryPath::parse("C:/work/shop").unwrap()),
+            Locale::EnUs,
+            Vec::new(),
+        );
+        let operation = targeted_plan(&mut state);
+        let WorkbenchAction::WorkspaceLaunch { placement, .. } = operation.command.action else {
+            panic!("not a Workspace launch");
+        };
+        let expected = if asked {
+            WorkspacePlacement::Project {
+                project_id: target.project_id.clone(),
+            }
+        } else {
+            WorkspacePlacement::Ungrouped {}
+        };
+        assert_eq!(placement, expected, "asked: {asked}");
+    }
 }
 
 /// New Workspace beside a Workspace on another machine runs on that machine, in a folder of that

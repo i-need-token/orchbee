@@ -143,7 +143,7 @@ pub(super) struct Refused {
 pub(super) enum Submission {
     /// Goes to the Workspace that has the branch.
     Enter(WorkbenchWorkspaceId),
-    Start(WorktreeIntent, WorktreeWork),
+    Start(Box<WorktreeIntent>, WorktreeWork),
 }
 
 #[derive(Clone, Debug)]
@@ -840,14 +840,17 @@ impl Form {
         if let Some(row) = self.on_disk() {
             return Some(match &row.opens {
                 Opens::Workspace(workspace) => Submission::Enter(workspace.clone()),
-                _ => Submission::Start(self.survey.opening(&row, geometry)?, WorktreeWork::Opening),
+                _ => Submission::Start(
+                    Box::new(self.survey.opening(&row, geometry)?),
+                    WorktreeWork::Opening,
+                ),
             });
         }
         if let Some((_, checkout)) = self.elsewhere() {
             return Some(match checkout.workspaces.first() {
                 Some(there) => Submission::Enter(there.workspace_id.clone()),
                 None => Submission::Start(
-                    self.survey.open(&checkout.path, geometry),
+                    Box::new(self.survey.open(&checkout.path, geometry)),
                     WorktreeWork::Opening,
                 ),
             });
@@ -877,7 +880,7 @@ impl Form {
                 .iter()
                 .any(|place| self.checkout(*place).is_some());
         Some(Submission::Start(
-            self.survey.create(making, together, geometry)?,
+            Box::new(self.survey.create(making, together, geometry)?),
             if joins {
                 WorktreeWork::Opening
             } else {

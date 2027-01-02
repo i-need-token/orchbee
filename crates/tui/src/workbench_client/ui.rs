@@ -85,6 +85,7 @@ mod close_reconciliation;
 mod control_takeover;
 mod history_positions;
 mod history_restore;
+mod left_worktrees;
 mod membership;
 mod navigator;
 mod panel;
@@ -372,6 +373,8 @@ pub struct WorkbenchClientView<'a> {
     /// The report label of the Agent whose open offer the status line states.
     confirmation_offer: Option<&'a str>,
     quota_resume: Option<QuotaResumeLine<'a>>,
+    /// The name of the closed Workspace whose worktrees the status line offers.
+    left_worktrees: Option<&'a str>,
     completion_reminder: Option<&'a super::completion_reminders::Reminder>,
     menu: Option<&'a action_menus::MenuEpisode>,
     state: Option<ClientStateView<'a>>,
@@ -686,6 +689,11 @@ impl<'a> WorkbenchClientView<'a> {
     /// What the status line says about the usage limit that the focused terminal's Agent stopped at.
     pub(crate) const fn quota_resume(&self) -> Option<QuotaResumeLine<'a>> {
         self.quota_resume
+    }
+    /// The name of the closed Workspace whose worktrees the status line offers to open again or to
+    /// delete.
+    pub(crate) const fn left_worktrees(&self) -> Option<&'a str> {
+        self.left_worktrees
     }
     /// A shell-local projection never changes the cache or canonical layout inspection.
     pub fn set_resize_projection(&mut self, resize: &'a crate::tui_layout::ResizeProjection) {
@@ -1748,6 +1756,7 @@ impl<'a> WorkbenchClientView<'a> {
             held_restore: None,
             confirmation_offer: None,
             quota_resume: None,
+            left_worktrees: None,
             completion_reminder: None,
             state: None,
             close_question: None,
@@ -1809,6 +1818,7 @@ impl<'a> WorkbenchClientView<'a> {
             held_restore: None,
             confirmation_offer: None,
             quota_resume: None,
+            left_worktrees: None,
             completion_reminder: None,
             state: Some(state.view()),
             close_question: None,
@@ -1958,6 +1968,7 @@ pub struct WorkbenchClientUi {
     rejoin_focus: Option<rejoin_focus::RejoinFocus>,
     agent_confirmations: agent_confirmations::AgentConfirmations,
     quota_resumes: quota_resumes::QuotaResumes,
+    left_worktrees: left_worktrees::LeftWorktrees,
     completion_acknowledgements: agent_completion::CompletionAcknowledgements,
     machine_release: machine_release::MachineRelease,
     /// The Server's resume facts this Client already decided to show or not.
@@ -2028,6 +2039,9 @@ pub struct WorkbenchClientUi {
     link_opening: crate::link_opening::LinkOpening,
     /// The hint whose page the person opened, until composition hands it to the view.
     opened_hint_page: Option<crate::one_time_hint::OneTimeHint>,
+    /// Work that a person started went to its Workspace, until composition has the view give the
+    /// keyboard to the terminal there.
+    workspace_entered: bool,
     link_boxes: link_box::LinkBoxes,
     page_commands: page_commands::PageCommands,
     processes: processes_page::ProcessesPages,
@@ -2166,6 +2180,7 @@ impl WorkbenchClientUi {
             .chain(self.usage.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.quota_resumes.wake())
+            .chain(self.left_worktrees.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
@@ -2267,6 +2282,7 @@ impl WorkbenchClientUi {
             rejoin_focus: None,
             agent_confirmations: agent_confirmations::AgentConfirmations::default(),
             quota_resumes: quota_resumes::QuotaResumes::default(),
+            left_worktrees: left_worktrees::LeftWorktrees::default(),
             completion_acknowledgements: agent_completion::CompletionAcknowledgements::default(),
             machine_release: machine_release::MachineRelease::default(),
             agent_not_resumed: agent_not_resumed::AgentNotResumedNotices::default(),
@@ -2289,6 +2305,7 @@ impl WorkbenchClientUi {
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             link_opening: crate::link_opening::LinkOpening::default(),
             opened_hint_page: None,
+            workspace_entered: false,
             link_boxes: link_box::LinkBoxes::default(),
             page_commands: page_commands::PageCommands::default(),
             processes: processes_page::ProcessesPages::default(),
@@ -2445,6 +2462,7 @@ impl WorkbenchClientUi {
             held_restore: Some(&self.held_restore),
             confirmation_offer: self.confirmation_offer(),
             quota_resume: self.quota_resume_line(),
+            left_worktrees: self.left_worktrees_line(),
             completion_reminder: self
                 .retirement
                 .is_none()
@@ -4011,10 +4029,9 @@ impl WorkbenchClientUi {
         command: impl Into<super::InputAction>,
     ) -> ClientActionDisposition {
         let (action, captured) = command.into().into_parts();
-        // The prefix's own way out closes one thing on the status line: a notice, else the line
-        // about a usage limit beneath it.
-        let closes_quota_line =
-            action == ClientAction::DismissPrefix && self.view().notice().is_none();
+        // The prefix's own way out closes one thing on the status line: a notice, else the offer of
+        // what a closed Workspace left, else the line about a usage limit beneath them.
+        let closes_line = action == ClientAction::DismissPrefix && self.view().notice().is_none();
         if !self.admit_client_action(&action) {
             return ClientActionDisposition::KeepNavigator;
         }
@@ -4073,6 +4090,7 @@ impl WorkbenchClientUi {
                 self.choose_quota_resume(choice);
                 ClientActionDisposition::KeepNavigator
             }
+            ClientAction::LeftWorktrees(answer) => self.answer_left_worktrees(answer),
             ClientAction::OpenMachines => self.request_machine_settings(),
             // The input dispatcher opens the machine picker, which it owns.
             ClientAction::BrowseMachines
@@ -4099,6 +4117,13 @@ impl WorkbenchClientUi {
                     ClientActionDisposition::KeepNavigator
                 }
             }
+            ClientAction::RequestFirstWorkspace(project) => {
+                if self.request_first_workspace(&project) {
+                    ClientActionDisposition::LayoutChanged
+                } else {
+                    ClientActionDisposition::KeepNavigator
+                }
+            }
 
             ClientAction::RequestProjectCloseAll(project) => {
                 let project =
@@ -4109,9 +4134,12 @@ impl WorkbenchClientUi {
                         self.request_project_close_all(project)
                     })
             }
-            ClientAction::RequestWorkspaceRename | ClientAction::RequestProjectRename => {
+            ClientAction::RequestWorkspaceRename
+            | ClientAction::RequestProjectRename
+            | ClientAction::RequestProjectCreate => {
                 use crate::workbench_state::workspace_setup::SetupIntent;
                 let intent = match action {
+                    ClientAction::RequestProjectCreate => SetupIntent::NewProject,
                     ClientAction::RequestWorkspaceRename => {
                         SetupIntent::RenameLocation(LocationLabelTarget::Workspace)
                     }
@@ -4207,7 +4235,7 @@ impl WorkbenchClientUi {
                 ClientActionDisposition::KeepNavigator
             }
             ClientAction::DismissPrefix => {
-                if closes_quota_line {
+                if closes_line && !self.left_worktrees.end() {
                     self.dismiss_quota_resume();
                 }
                 self.clear_notice();

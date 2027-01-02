@@ -18,11 +18,21 @@ pub(super) enum ProjectQuickEntry {
         generation: u64,
         key: super::super::PaneKey,
     },
+    /// A Project was made without a Workspace: its row in the sidebar takes the keyboard.
+    Created(WorkbenchProjectId),
 }
 
 impl WorkbenchClientState {
     pub(crate) fn cancel_project_quick_entry(&mut self) {
         self.setup.project_quick_entry = None;
+    }
+
+    /// The Project the person just made, until its row has the keyboard or they turned elsewhere.
+    pub(crate) fn created_project(&self) -> Option<&WorkbenchProjectId> {
+        match &self.setup.project_quick_entry {
+            Some(ProjectQuickEntry::Created(project)) => Some(project),
+            _ => None,
+        }
     }
 
     pub(crate) fn take_project_quick_terminal_entry(&mut self) -> bool {
@@ -85,6 +95,8 @@ pub(crate) struct QuickWorkspaceTarget {
     /// The Project the new Workspace joins; none for one in no Project.
     project: Option<Project>,
     place: Option<QuickPlace>,
+    /// The name it takes; none for one made from its folder.
+    name: Option<String>,
     source: ClientContextTabs,
     desired: Option<super::super::PaneKey>,
     focus: Option<super::super::PaneRef>,
@@ -95,7 +107,7 @@ impl QuickWorkspaceTarget {
         self.place.as_ref()
     }
 
-    fn project_id(&self) -> Option<&WorkbenchProjectId> {
+    pub(crate) fn project_id(&self) -> Option<&WorkbenchProjectId> {
         self.project.as_ref().map(|project| &project.project_id)
     }
 
@@ -121,6 +133,7 @@ impl QuickWorkspaceRequest {
         let target = QuickWorkspaceTarget {
             project: project.cloned(),
             place,
+            name: None,
             source: state.cache().clone(),
             desired: state.desired().cloned(),
             focus: state.focus_pane_ref(),
@@ -129,6 +142,12 @@ impl QuickWorkspaceRequest {
             target: Box::new(target),
             deadline,
         })
+    }
+
+    /// The same Workspace under `name`, where a person gave it one.
+    pub(crate) fn named(mut self, name: Option<String>) -> Self {
+        self.target.name = name;
+        self
     }
 
     pub(crate) fn deadline(&self) -> Instant {
@@ -576,10 +595,26 @@ impl WorkbenchClientState {
                 cwd,
                 locale,
             ),
+            // An opened folder is what else a person works on, and no part of the Project they are
+            // in unless that Project's menu asked for it.
+            None if preparation.review_directory => QuickWorkspaceFields::with_project(
+                &self.cache,
+                QuickProject::Ungrouped,
+                cwd,
+                locale,
+            ),
             None => QuickWorkspaceFields::new(&self.cache, cwd, locale),
         };
         fields.folders.set_environment(environment);
         fields.machine = preparation.machine.clone();
+        if let Some(name) = preparation
+            .target
+            .as_ref()
+            .and_then(|target| target.name.clone())
+        {
+            fields.name = LineEditor::new(name, LengthLimit::Scalars(512));
+            fields.automatic_name = false;
+        }
         // Current directory first, then recent selections, then other known Workspaces.
         // Choices are frozen with the draft and bounded independently of navigation size.
         let locations = self.navigation_memory.recent_locations().chain(

@@ -172,11 +172,16 @@ impl InteractionTarget {
                 super::GlobalChromeAction::QuotaResume(choice) => {
                     HitTarget::QuotaResumeButton(*choice)
                 }
+                super::GlobalChromeAction::LeftWorktrees(answer) => {
+                    HitTarget::LeftWorktreesButton(*answer)
+                }
                 super::GlobalChromeAction::SidebarRowEnd(part) => {
                     HitTarget::SidebarRowEndButton(*part)
                 }
                 super::GlobalChromeAction::Sessions => HitTarget::SessionsButton,
                 super::GlobalChromeAction::StartSession => HitTarget::SessionStartButton,
+                super::GlobalChromeAction::NewWorkspace => HitTarget::NewWorkspaceButton,
+                super::GlobalChromeAction::NewProject => HitTarget::NewProjectButton,
                 super::GlobalChromeAction::OpenTabList => HitTarget::TabListButton,
                 super::GlobalChromeAction::CloseTabList => HitTarget::TabListCloseButton,
             },
@@ -210,12 +215,12 @@ impl InteractionTarget {
                 use crate::machine_picker::{SidebarPart, SidebarTarget};
                 match target.part() {
                     SidebarPart::Primary => match target.target() {
-                        SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => {
-                            HitTarget::MachineGroupRow {
-                                target: target.target().clone(),
-                                window: target.window(),
-                            }
-                        }
+                        SidebarTarget::Project { .. }
+                        | SidebarTarget::Recents { .. }
+                        | SidebarTarget::FirstWorkspace { .. } => HitTarget::MachineGroupRow {
+                            target: target.target().clone(),
+                            window: target.window(),
+                        },
                         SidebarTarget::Context { .. } => HitTarget::MachineWorkspaceRow {
                             selected: target
                                 .selection()

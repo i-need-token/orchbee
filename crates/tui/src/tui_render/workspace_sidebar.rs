@@ -11,6 +11,7 @@ use super::{
 };
 use crate::terminal_text::{line_display_width, sanitize_terminal_text};
 use crate::{
+    action_menu::MenuAction,
     client_view::ClientAction,
     machine_overview::display_label,
     machine_picker::{Row, SidebarPart, SidebarRow, SidebarSource, SidebarTarget, folder_name},
@@ -527,6 +528,7 @@ fn label(row: &SidebarRow<'_>, locale: Locale) -> String {
             }
         }
         SidebarRow::Recents { .. } => locale.machine_picker_text("sidebar-recents"),
+        SidebarRow::FirstWorkspace { .. } => MenuAction::QuickWorkspace.title(locale),
         SidebarRow::Context { row, .. } => {
             row.workspace_label().unwrap_or(locale.shell().no_workspace)
         }
@@ -647,7 +649,9 @@ fn auxiliary_actions(source: &SidebarSource, target: &SidebarTarget) -> layout::
 /// Workspace grows by its `status` lines.
 fn entry_height(view: &ClientView, row: &SidebarRow<'_>, status: u16) -> u16 {
     match row {
-        SidebarRow::Project { .. } | SidebarRow::Recents { .. } => 1,
+        SidebarRow::Project { .. }
+        | SidebarRow::Recents { .. }
+        | SidebarRow::FirstWorkspace { .. } => 1,
         SidebarRow::Context { .. } => configured_height(view) + status,
         SidebarRow::Agent { .. } | SidebarRow::MainTerminal { .. } => 1 + status,
     }
@@ -700,8 +704,26 @@ fn creation_target_matches(
                     })
                     && !view.machines.sidebar_group_expanded(&target)
             }
-            SidebarTarget::Agent { .. } | SidebarTarget::MainTerminal { .. } => false,
+            SidebarTarget::FirstWorkspace { .. }
+            | SidebarTarget::Agent { .. }
+            | SidebarTarget::MainTerminal { .. } => false,
         }
+}
+
+/// The sidebar's rows for one frame. A Workspace on its way into a Project without one takes the
+/// place of the row that offers to make it.
+pub(super) fn painted_rows<'a>(
+    view: &'a ClientView,
+    creation: Option<crate::workbench_state::workspace_setup::WorkspaceCreationPreview<'_>>,
+) -> Vec<SidebarRow<'a>> {
+    let mut rows = view.machines.sidebar_navigation_rows();
+    if let Some(destination) = creation.and_then(|preview| preview.project_id) {
+        rows.retain(|row| {
+            !matches!(row, SidebarRow::FirstWorkspace { project_id, .. }
+                if *project_id == destination)
+        });
+    }
+    rows
 }
 
 fn creation_insertion(
@@ -1091,7 +1113,9 @@ fn current_row(view: &ClientView, row: &SidebarRow<'_>) -> bool {
         SidebarRow::Agent { .. } | SidebarRow::MainTerminal { .. } => {
             view.machines.sidebar_current_terminal(&row.target())
         }
-        SidebarRow::Project { .. } | SidebarRow::Recents { .. } => false,
+        SidebarRow::Project { .. }
+        | SidebarRow::Recents { .. }
+        | SidebarRow::FirstWorkspace { .. } => false,
     }
 }
 
@@ -1178,6 +1202,16 @@ fn group_heading(name: &str, width: usize, theme: &Theme) -> Line<'static> {
         truncate_display(name, width, theme.glyphs.ellipsis),
         theme.style(Role::TextMuted),
     ))
+}
+
+/// The row in the place of an empty Project's Workspaces: what it makes, in `role`, which the pointer
+/// raises to primary.
+fn first_workspace_line(name: String, role: Role, theme: &Theme) -> ProjectedSidebarLines {
+    ProjectedSidebarLines {
+        raise_name: Some((0, theme.style(Role::TextPrimary))),
+        ..ProjectedSidebarLines::new(vec![Line::styled(name.clone(), theme.style(role))])
+            .with_names(vec![(0, name)])
+    }
 }
 
 /// A Project or Recents heading's label; a heading groups every machine's Workspaces.
@@ -1492,7 +1526,8 @@ pub(super) fn render(
             } => Some(view.machines.sidebar_context_agents_expanded(&target)),
             SidebarRow::Context {
                 has_agents: false, ..
-            } => None,
+            }
+            | SidebarRow::FirstWorkspace { .. } => None,
             SidebarRow::Agent { .. } | SidebarRow::MainTerminal { .. } => {
                 view.machines.sidebar_main_expanded(&target)
             }
@@ -1506,6 +1541,7 @@ pub(super) fn render(
             SidebarRow::Context { row: context, .. } => OtherMachine::of(view, context),
             SidebarRow::Project { .. }
             | SidebarRow::Recents { .. }
+            | SidebarRow::FirstWorkspace { .. }
             | SidebarRow::Agent { .. }
             | SidebarRow::MainTerminal { .. } => None,
         };
@@ -1519,6 +1555,15 @@ pub(super) fn render(
                 ProjectedSidebarLines::new(vec![group_heading(&label, text_width, theme)])
                     .with_names(vec![(0, sanitize_terminal_text(&label).into_owned())])
             }
+            SidebarRow::FirstWorkspace { .. } => first_workspace_line(
+                label(row, locale),
+                if focused {
+                    Role::TextPrimary
+                } else {
+                    Role::TextMuted
+                },
+                theme,
+            ),
             SidebarRow::Context { row: context, .. } => lines(
                 view,
                 context,
@@ -1768,6 +1813,7 @@ pub(super) fn render(
             SidebarRow::Agent { .. } if carded => PointerPresentation::Hovered,
             SidebarRow::Agent { .. }
             | SidebarRow::MainTerminal { .. }
+            | SidebarRow::FirstWorkspace { .. }
             | SidebarRow::Context { .. } => row_paint_pointer,
         };
         // Pointer presence anywhere on a foldable row, the glyph included, lights its disclosure
@@ -1913,6 +1959,21 @@ pub(super) fn render(
                 disclosure_role,
                 interaction,
                 theme,
+            );
+        } else if matches!(row, SidebarRow::FirstWorkspace { .. }) {
+            let role = if revealed {
+                Role::TextPrimary
+            } else {
+                Role::TextMuted
+            };
+            frame.render_widget(
+                Paragraph::new("+").style(theme.content_on_surface(
+                    Role::SurfaceChrome,
+                    interaction,
+                    Some(role),
+                    theme.style(role),
+                )),
+                tracks.first_line(tracks.disclosure),
             );
         }
 
@@ -2087,9 +2148,7 @@ pub(super) fn render(
                 rect,
                 &target,
                 TooltipContent::Action {
-                    label: crate::action_menu::MenuAction::CloseWorkspace
-                        .title(locale)
-                        .to_owned(),
+                    label: MenuAction::CloseWorkspace.title(locale).to_owned(),
                     key: current_row(view, row)
                         .then(|| {
                             tooltip::action_key(view, ClientAction::RequestWorkspaceClose, theme)

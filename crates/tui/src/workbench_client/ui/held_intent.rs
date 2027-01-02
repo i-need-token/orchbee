@@ -29,7 +29,8 @@ use crate::workbench_state::workspace_close::{WorkspaceCloseToken, WorkspaceDele
 use crate::workbench_state::{MAXIMUM_CLOSE_RECORDS, PanelRequestKind, WorkbenchClientState};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
-    WorkbenchPanelId, WorkbenchTabId, WorkbenchTabMoveDirection, WorkbenchWorkspaceId,
+    WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchProjectId, WorkbenchTabId,
+    WorkbenchTabMoveDirection, WorkbenchWorkspaceId,
 };
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -42,6 +43,15 @@ const HOLD: Duration = Duration::from_secs(5);
 /// Tab moves held together. A longer run is no longer something a person follows press by press,
 /// so the next press is refused as busy.
 const MAXIMUM_HELD_TAB_MOVES: usize = 32;
+
+/// What a Workspace takes over from the closed one whose folder it opens.
+#[derive(Clone, Debug)]
+pub(super) struct Reopened {
+    pub(super) folder: WorkbenchDirectoryPath,
+    pub(super) project: Option<WorkbenchProjectId>,
+    /// The name that a person gave it; an automatic one is made anew.
+    pub(super) name: Option<String>,
+}
 
 /// An invocation whose effect waits for the refresh slot, or a confirmed close for the slot its
 /// submission needs.
@@ -61,6 +71,8 @@ pub(super) enum HeldIntent {
     Worktree(Option<&'static str>),
     /// The list of the branches that exist already was requested.
     Branches,
+    /// The folder of a closed Workspace was to open as a Workspace again.
+    ReopenWorkspace(Box<Reopened>),
     /// The next or previous Context was requested. Terminal input waits with it.
     Context { next: bool },
     /// A Tab or Panel action of the current Workspace, resolved against the landed projection.
@@ -417,6 +429,14 @@ impl WorkbenchClientUi {
         })
     }
 
+    /// Whether the folder of a closed Workspace waits to open again.
+    pub(super) fn reopening_held(&self) -> bool {
+        self.held_intents
+            .held
+            .as_ref()
+            .is_some_and(|held| matches!(held.intent, HeldIntent::ReopenWorkspace(_)))
+    }
+
     /// Runs a Tab or Panel action, or holds it while a background read or the user's own landing
     /// switch takes the refresh slot that its admission needs.
     pub(super) fn structure_action(&mut self, action: StructureAction) -> ClientActionDisposition {
@@ -634,6 +654,11 @@ impl WorkbenchClientUi {
                     }
                     HeldIntent::Branches => {
                         let _disposition = self.request_branches();
+                        changed = true;
+                    }
+                    HeldIntent::ReopenWorkspace(again) => {
+                        let disposition = self.reopen_workspace(*again);
+                        self.held_intents.layout_replayed |= disposition.changes_layout();
                         changed = true;
                     }
                     HeldIntent::Context { next } => {

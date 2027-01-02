@@ -44,6 +44,7 @@
 			"workbench.processes-page.open",
 			"workbench.project.close-all",
 			"workbench.project.dissolve",
+			"workbench.project.new",
 			"workbench.project.rename",
 			"workbench.repository.star",
 			"workbench.search.open",
@@ -66,7 +67,8 @@
 			"workbench.workspace.create",
 			"workbench.workspace.create-project",
 			"workbench.workspace.delete",
-			"workbench.workspace.set-project"
+			"workbench.workspace.set-project",
+			"workbench.worktree.delete-left"
 		],
 		"tabs": [
 			"tabs.group.create",

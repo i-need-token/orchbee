@@ -28,4 +28,4 @@ Scope validation checks Workspace/context/Tab/Panel/primary presentation identit
 
 Completion still requires first-frame readiness. Cancellation stops waiting, not Server work already accepted. Both locales report the known Workspace ID or unknown request ID before startup returns failure; `orchbee workspace list` inspects retained state. There is no new startup-specific wire, checkpoint or preference format, and no automatic replay of pending or unknown launch.
 
-Closing the last Workspace in a live Client is deliberate removal, not first entry. It shows the no-Workspace creation entry without recreating a Workspace or terminal. Windows New workspace and the empty state's Create Tab shortcut use the existing explicit Workspace creation owner. Desktop has a separate initialization owner.
+Closing the last Workspace in a live Client is deliberate removal, not first entry. It shows the no-Workspace creation entry without recreating a Workspace or terminal. New Workspace there and the Create Tab key use the existing explicit Workspace creation owner. Desktop has a separate initialization owner.

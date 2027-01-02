@@ -58,7 +58,7 @@ pub struct Discovery {
 pub struct Plan {
     pub operation_id: WorkbenchRequestId,
     pub origin: Origin,
-    /// The Workspace that the work starts from, or that closes.
+    /// The Workspace that the work starts from, or that closes, or that left what is deleted.
     pub addressed: AddressedWorktreeSource,
     pub intent: WorktreeIntent,
     pub(crate) subject: WorktreeSubject,
@@ -69,8 +69,12 @@ pub struct Plan {
 }
 impl Plan {
     /// Whether `fresh` still holds what the person confirmed: a Workspace that closes as the
-    /// question named it, and otherwise the one that the work starts from.
+    /// question named it, and otherwise the one that the work starts from. What a closed Workspace
+    /// left stands for itself; the Server looks at it before it deletes anything.
     pub fn still_stands(&self, fresh: &Snapshot) -> bool {
+        if matches!(self.intent, WorktreeIntent::Delete { .. }) {
+            return true;
+        }
         let Some(current) = AddressedWorktreeSource::capture(fresh, self.addressed.workspace_id())
         else {
             return false;
@@ -195,7 +199,7 @@ enum Recovery {
 pub(crate) enum Confirmed {
     /// Go to the Workspace that has the branch already; nothing is made.
     Enter(WorkbenchWorkspaceId),
-    Start(Plan),
+    Start(Box<Plan>),
 }
 pub(crate) struct Launcher {
     phase: Phase,
@@ -894,7 +898,7 @@ impl Launcher {
                         self.dismiss();
                         return Some(Confirmed::Enter(workspace));
                     }
-                    Some(Submission::Start(intent, work)) => (intent, work),
+                    Some(Submission::Start(intent, work)) => (*intent, work),
                     None => {
                         self.notice = WorktreeNotice::InvalidInput;
                         return None;
@@ -943,7 +947,7 @@ impl Launcher {
             }
             self.submitted = Some(form);
         }
-        Some(Confirmed::Start(plan))
+        Some(Confirmed::Start(Box::new(plan)))
     }
     /// Opens the worktree that has the branch a create just asked for, which its result offers.
     pub(crate) fn open_checked_out(
@@ -1119,7 +1123,7 @@ impl Launcher {
                             // the Workspace directory's, such as a Client's launch directory.
                             self.notice = if op.plan.removal.as_ref().is_some_and(|target| {
                                 same_directory_spelling(target.path.as_str(), path.as_str())
-                                    && &target.workspace_id == workspace_id
+                                    && target.workspace_id.as_ref() == Some(workspace_id)
                             }) {
                                 WorktreeNotice::Removed
                             } else {

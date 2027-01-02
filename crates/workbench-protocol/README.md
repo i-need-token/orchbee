@@ -355,8 +355,8 @@ execution ownership remain unchanged.
 `Navigation::workspace_current_path` names where a Workspace stands: its `terminalDirectory`
 while present, else its primary Directory's path. `Navigation::project_folders` lists those
 paths for a Project's members in display order, one per `same_directory_spelling` on each machine,
-each with its primary Directory's Worker and machine; both Clients' Project New Workspace menus show
-them as Folders.
+each with its primary Directory's Worker and machine; both Clients list them where a Project of
+several folders starts another Workspace.
 
 ## Configured command invocation
 

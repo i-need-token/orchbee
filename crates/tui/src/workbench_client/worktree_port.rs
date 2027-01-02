@@ -44,7 +44,7 @@ pub enum Reply {
         operation: WorkbenchRequestId,
         exchange: Exchange,
         result: Result<WorkbenchWorktreeOutcome, bool>,
-        snapshot: Option<Snapshot>,
+        snapshot: Option<Box<Snapshot>>,
     },
 }
 

@@ -16,7 +16,10 @@ pub(crate) fn for_action(action: &ClientAction) -> Option<Capability> {
         ClientAction::RequestQuickWorkspace
         | ClientAction::RequestWorkspaceCreate
         | ClientAction::RequestWorkspaceAtDirectory
-        | ClientAction::RequestProjectQuickWorkspace => Some(Capability::DirectoryInput),
+        | ClientAction::RequestProjectQuickWorkspace
+        | ClientAction::RequestFirstWorkspace(_)
+        // A new Project is empty, and its Workspaces need a folder.
+        | ClientAction::RequestProjectCreate => Some(Capability::DirectoryInput),
         ClientAction::RequestWorktreeCreate | ClientAction::RequestWorktreeOpen => {
             Some(Capability::Worktrees)
         }

@@ -1248,3 +1248,8 @@ fn empty_create_tab_shell_tick_installs_and_enters_its_exact_workspace_unless_ne
 fn shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them() {
     super::ui::test_support::workspace_setup::shell_control_tick_lands_all_launch_entries_unless_newer_focus_revokes_them(composed);
 }
+
+#[test]
+fn the_keyboard_goes_to_a_new_projects_only_row_and_to_the_terminal_of_an_entered_workspace() {
+    super::ui::test_support::workspace_setup::the_keyboard_goes_to_a_new_projects_only_row_and_to_the_terminal_of_an_entered_workspace(composed);
+}

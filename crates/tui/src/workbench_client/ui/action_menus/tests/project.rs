@@ -586,8 +586,8 @@ fn project_quick_menu_rejects_noncurrent_target_replacement_even_after_taking_th
     }
 }
 
-/// Where nothing says that a repository is there, a Project's menu names no branch, and a Project
-/// without a Workspace has no folder to start another one in. Opening it changes nothing.
+/// Where nothing says that a repository is there, a Project's menu names no branch, as in a Project
+/// without a Workspace. Opening it changes nothing.
 #[test]
 fn a_project_menu_starts_only_what_is_known_to_be_there() {
     for (source, target, empty) in [
@@ -617,10 +617,8 @@ fn a_project_menu_starts_only_what_is_known_to_be_there() {
         let origin = Origin::capture(ui.state.as_ref());
         let cursors = mailbox.cursors();
         assert!(open(&mut ui, &snapshot.navigation.projects[target]));
-        let same_folder = (!empty).then_some(MenuAction::QuickWorkspace);
-        let expected: Vec<_> = same_folder
+        let expected: Vec<_> = [MenuAction::QuickWorkspace, MenuAction::WorkspaceAtDirectory]
             .into_iter()
-            .chain([MenuAction::WorkspaceAtDirectory])
             .chain(crate::action_menu::PROJECT_ACTIONS.iter().cloned())
             .collect();
         assert_eq!(ui.view().action_menu().unwrap().actions, expected);

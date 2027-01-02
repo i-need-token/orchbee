@@ -88,7 +88,7 @@ pub(crate) fn confirm(launcher: &mut Launcher, origin: &Origin) -> Option<Plan> 
     let token = launcher.token().unwrap();
     launcher.draw(Some(token));
     match launcher.confirm(token, request(90), origin)? {
-        Confirmed::Start(plan) => Some(plan),
+        Confirmed::Start(plan) => Some(*plan),
         Confirmed::Enter(workspace) => panic!("nothing starts, it goes to {workspace:?}"),
     }
 }

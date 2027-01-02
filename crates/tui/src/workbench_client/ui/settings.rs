@@ -382,7 +382,7 @@ impl WorkbenchClientUi {
         self.ensure_settings_lane();
         self.send_waiting_settings();
     }
-    /// The New Worktree form's box, once its worktree exists: saves the repository's own default
+    /// The New Branch form's box, once its worktree exists: saves the repository's own default
     /// without the page. A refusal shows on the status line, as a page's does, and so does a list
     /// that can no longer be changed, for which there is no `change`.
     pub(super) fn keep_worktree_default(&mut self, change: Option<SettingChange>) {

@@ -88,7 +88,7 @@ pub enum MenuTarget {
         level: Box<Self>,
         listed: Vec<&'static str>,
     },
-    /// Another Workspace in the Same Folder ▸ of a Project that stands in several folders.
+    /// New Workspace ▸ of a Project that stands in several folders.
     WorkspaceFolders(orchbee_workbench_protocol::WorkbenchProjectId),
     /// What one row of a Ports & Processes page offers.
     ProcessesRow(DrawnProcessesRow),
@@ -253,13 +253,13 @@ pub(crate) const TAB_ACTIONS: &[MenuAction] = &[
     MenuAction::CloseSelectedTabs,
     MenuAction::CloseOtherTabs,
 ];
-/// The rows that start work from this Workspace lead, those about branches only where it is known
-/// to stand in a repository. Add a Repository… and, under Close, Close and Remove Worktree… join
-/// once Git says that the Workspace has worktrees of its own.
+/// The rows that start work from this Workspace lead, those about branches only where the folder
+/// its row shows is known to stand in a repository. Add a Repository… and, under Close, Close and
+/// Remove Worktree… join once Git says that the Workspace has worktrees of its own.
 pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
+    MenuAction::QuickWorkspace,
     MenuAction::NewWorktree,
     MenuAction::OpenWorktree,
-    MenuAction::QuickWorkspace,
     MenuAction::AddRepository,
     MenuAction::WorkspaceProjects,
     MenuAction::ChangeMachine,
@@ -270,11 +270,13 @@ pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
     MenuAction::RemoveWorktree,
 ];
 /// The rows that start work, in the one order every menu lists them. Those about branches stand
-/// only where the Workspace they start from is known to stand in a repository.
+/// only where the Workspace they start from is known to stand in a repository, and a Project's
+/// menu makes no Project.
 pub(crate) const START_ACTIONS: &[MenuAction] = &[
+    MenuAction::QuickWorkspace,
+    MenuAction::NewProject,
     MenuAction::NewWorktree,
     MenuAction::OpenWorktree,
-    MenuAction::QuickWorkspace,
     MenuAction::WorkspaceAtDirectory,
 ];
 /// What a Project's menu holds below the rows that start work.
@@ -367,9 +369,10 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::MergeFloatingArea,
     MenuAction::DockFloatingArea,
     MenuAction::CloseFloatingArea,
+    MenuAction::NewWorkspace,
+    MenuAction::NewProject,
     MenuAction::NewWorktree,
     MenuAction::OpenWorktree,
-    MenuAction::NewWorkspace,
     MenuAction::WorkspaceAtDirectory,
     MenuAction::NextWorkspace,
     MenuAction::PreviousWorkspace,
@@ -378,6 +381,8 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::OpenUsage,
     MenuAction::ChangeMachine,
     MenuAction::CloseWorkspace,
+    MenuAction::ReopenLeftWorktrees,
+    MenuAction::DeleteLeftWorktrees,
     MenuAction::Detach,
     MenuAction::Settings,
     MenuAction::Update,
@@ -825,16 +830,19 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::DockFloatingArea
         | MenuAction::CloseFloatingArea => GlobalMenuGroup::Area,
         MenuAction::NewWorkspace
-        | MenuAction::WorkspaceAtDirectory
+        | MenuAction::NewProject
         | MenuAction::NewWorktree
         | MenuAction::OpenWorktree
+        | MenuAction::WorkspaceAtDirectory
         | MenuAction::NextWorkspace
         | MenuAction::PreviousWorkspace
         | MenuAction::RenameWorkspace
         | MenuAction::OpenProcesses
         | MenuAction::OpenUsage
         | MenuAction::ChangeMachine
-        | MenuAction::CloseWorkspace => GlobalMenuGroup::Workspace,
+        | MenuAction::CloseWorkspace
+        | MenuAction::ReopenLeftWorktrees
+        | MenuAction::DeleteLeftWorktrees => GlobalMenuGroup::Workspace,
         MenuAction::Detach => GlobalMenuGroup::Client,
         _ => GlobalMenuGroup::Other,
     }
@@ -924,10 +932,10 @@ const fn start_row(action: &MenuAction) -> bool {
     matches!(
         action,
         MenuAction::WorkspaceAgents
-            | MenuAction::NewWorktree
-            | MenuAction::OpenWorktree
             | MenuAction::QuickWorkspace
             | MenuAction::WorkspaceFolders
+            | MenuAction::NewWorktree
+            | MenuAction::OpenWorktree
             | MenuAction::WorkspaceAtDirectory
             | MenuAction::AddRepository
     )
@@ -959,6 +967,9 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
             || matches!(action, MenuAction::DeleteWorkspace);
     }
     match action {
+        // New Workspace and New Project… ask nothing of Git; the ways into a branch or a folder
+        // follow as their own group.
+        _ if matches!(previous, MenuAction::NewProject) => true,
         // The rows of a Ports & Processes page group their actions as the GUI's menus do.
         MenuAction::ProcessesAct(act) => {
             !matches!(previous, MenuAction::ProcessesAct(other) if other.group() == act.group())

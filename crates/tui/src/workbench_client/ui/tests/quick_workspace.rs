@@ -1,6 +1,9 @@
 pub(in crate::workbench_client::ui) use super::super::test_support::quick_workspace::empty_ui;
 use super::super::test_support::quick_workspace::{no_workspace, rendered_area, rendered_rows};
-use super::super::tests::workspace_setup::{finish_preparation, finish_preparation_with_directory};
+use super::super::test_support::workspace_setup::finish_project;
+use super::super::tests::workspace_setup::{
+    finish_preparation, finish_preparation_with_directory, ready,
+};
 use super::super::*;
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_state::workspace_setup::{SetupEdit, SetupStage};
@@ -27,6 +30,32 @@ fn ordinary_workspace_entry_launches_the_prepared_directory_without_a_review() {
         if options.cwd.as_ref().unwrap().as_str() == expected)
     );
     assert!(mailbox.try_recv().unwrap().is_none());
+}
+
+/// A Project made by its name alone has no Workspace to start beside, and the one in front belongs to
+/// other work: its first one starts in this computer's home folder.
+#[test]
+fn the_first_workspace_of_a_new_project_starts_in_the_home_folder() {
+    use crate::workbench_state::workspace_setup::quick::QuickPlace;
+    let (mut ui, mailbox, clock, mut snapshot) = ready(false);
+    ui.host.home_environment = vec![("USERPROFILE".into(), r"C:\Users\ada".into())];
+    ui.apply_client_action(ClientAction::RequestProjectCreate);
+    let project_id = finish_project(&mut ui, &mailbox, &clock, &mut snapshot);
+
+    ui.apply_client_action(ClientAction::RequestFirstWorkspace(project_id.clone()));
+    let lease = mailbox.try_recv().unwrap().unwrap();
+    let QueuedCommand::Refresh(marker) = lease.record() else {
+        panic!("read-only preparation")
+    };
+    let target = marker.quick_preparation().unwrap().target.as_ref().unwrap();
+    assert_eq!(target.project_id(), Some(&project_id));
+    let Some(QuickPlace::Folder(home)) = target.place() else {
+        panic!("a folder, not the Workspace in front")
+    };
+    assert_eq!(
+        (home.path.as_str(), &home.machine),
+        (r"C:\Users\ada", &None)
+    );
 }
 
 #[test]
@@ -175,7 +204,7 @@ fn empty_compatibility_create_tab_uses_workspace_launch_and_cancel_never_resurre
 }
 
 #[test]
-fn no_workspace_screen_keeps_content_blank_and_creation_controls_available_across_size_tiers() {
+fn no_workspace_screen_holds_the_two_ways_to_start_and_nothing_else_across_size_tiers() {
     use crate::{
         client_view::ClientView,
         localization::Locale,
@@ -238,6 +267,9 @@ fn no_workspace_screen_keeps_content_blank_and_creation_controls_available_acros
                             assert_eq!(has_target(target), areas.sidebar.is_some());
                         }
                     }
+                    for target in [HitTarget::NewWorkspaceButton, HitTarget::NewProjectButton] {
+                        assert_eq!(has_target(target), presentable, "{text}");
+                    }
                     if presentable {
                         for y in areas.panel.y..areas.status.y {
                             for x in areas.panel.x..areas.panel.right() {
@@ -246,7 +278,10 @@ fn no_workspace_screen_keeps_content_blank_and_creation_controls_available_acros
                                     .is_some_and(|sidebar| sidebar.area.contains((x, y).into()))
                                     || matches!(
                                         hits.hit_target_at(x, y),
-                                        Some(HitTarget::MenuButton)
+                                        Some(
+                                            HitTarget::NewWorkspaceButton
+                                                | HitTarget::NewProjectButton
+                                        )
                                     )
                                 {
                                     continue;
@@ -349,32 +384,17 @@ fn effective_create_binding_invokes_workspace_or_canonical_tab_with_guidance_onl
                 areas.status.y.saturating_sub(areas.panel.y),
             );
             let main_text = rendered_area(buffer, main);
-            let status_text = rendered_area(buffer, areas.status);
-            let label = if canonical {
-                crate::action_menu::MenuAction::NewTab
-                    .title(locale)
-                    .to_owned()
-            } else {
-                locale.status().create_workspace.to_owned()
-            };
             assert_eq!(
                 main_text.contains(&format!(
-                    "{} {label}",
-                    crate::terminal_events::keys::host_label("Ctrl+a n")
+                    "{} {}",
+                    crate::terminal_events::keys::host_label("Ctrl+a n"),
+                    crate::action_menu::MenuAction::NewTab.title(locale)
                 )),
                 canonical,
                 "{text}"
             );
             if !canonical {
                 assert!(!text.contains(locale.status().create_tab), "{text}");
-                assert!(main_text.trim().is_empty(), "{main_text}");
-                assert!(
-                    status_text.contains(&format!(
-                        "{} {label}",
-                        crate::terminal_events::keys::host_label("Ctrl+a n")
-                    )),
-                    "the fixed status hint still advertises the effective creation binding"
-                );
             }
             assert!(
                 !text.contains(&crate::terminal_events::keys::host_label("Ctrl+b c")),

@@ -34,6 +34,8 @@ impl SetupToken {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum SetupIntent {
+    /// A new Project, which starts without a Workspace.
+    NewProject,
     Organize(Box<WorkspaceOrganizationRequest>),
     TabGroupName(Box<orchbee_workbench_protocol::TabConfiguration>),
     RenameLocation(LocationLabelTarget),
@@ -328,6 +330,11 @@ impl WorkbenchClientState {
                     label: WorkbenchLabel::parse(draft.editor.text()).ok()?,
                 }
             }
+            // The Server names the Project, as every Server can.
+            SetupStage::NewProject => WorkbenchAction::ProjectCreate {
+                label: WorkbenchLabel::parse(draft.editor.text()).ok()?,
+                project_id: None,
+            },
             SetupStage::TabGroupName => {
                 let mut operation = draft.tab_configuration.clone()?;
                 match &mut operation {
@@ -430,24 +437,21 @@ impl WorkbenchClientState {
         })
     }
     pub(crate) fn begin_setup(&mut self, operation: SetupOperation) {
-        {
-            self.setup.project_quick_entry = operation
-                .quick
-                .as_ref()
-                .filter(|_| {
-                    matches!(
-                        operation.command.action,
-                        WorkbenchAction::WorkspaceLaunch { .. }
-                    ) && (matches!(
-                        self.setup.project_quick_entry,
-                        Some(quick::ProjectQuickEntry::Preparing(token))
-                            if self.setup.draft.as_ref().is_some_and(|draft| draft.token == token)
-                    ) || self.setup.draft.as_ref().is_some_and(|draft| {
-                        draft.quick.is_some() && draft.continuation.is_none() && draft.shown
-                    }))
+        let enters = match operation.command.action {
+            WorkbenchAction::ProjectCreate { .. } => true,
+            WorkbenchAction::WorkspaceLaunch { .. } if operation.quick.is_some() => {
+                matches!(
+                    self.setup.project_quick_entry,
+                    Some(quick::ProjectQuickEntry::Preparing(token))
+                        if self.setup.draft.as_ref().is_some_and(|draft| draft.token == token)
+                ) || self.setup.draft.as_ref().is_some_and(|draft| {
+                    draft.quick.is_some() && draft.continuation.is_none() && draft.shown
                 })
-                .map(|_| quick::ProjectQuickEntry::Submitted(operation.generation));
-        }
+            }
+            _ => false,
+        };
+        self.setup.project_quick_entry =
+            enters.then_some(quick::ProjectQuickEntry::Submitted(operation.generation));
         self.remember_current_navigation();
         self.setup.submitted = self
             .setup
@@ -739,13 +743,18 @@ impl WorkbenchClientState {
             Some(quick::ProjectQuickEntry::Submitted(generation))
                 if generation == known.operation.generation
         ) {
-            self.setup.project_quick_entry =
-                self.desired
+            self.setup.project_quick_entry = match &known.commit {
+                WorkbenchSetupCommit::ProjectCreated { project_id, .. } => {
+                    Some(quick::ProjectQuickEntry::Created(project_id.clone()))
+                }
+                _ => self
+                    .desired
                     .clone()
                     .map(|key| quick::ProjectQuickEntry::Entering {
                         generation: known.operation.generation,
                         key,
-                    });
+                    }),
+            };
         }
         self.setup.known = None;
         self.setup.deadlines = None;

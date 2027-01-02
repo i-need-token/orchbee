@@ -1,11 +1,11 @@
 //! The mobile list spaced for touch: every fixed action keeps one line of content and owns the
-//! blank line under it, New workspace and the toggle also own the window's first line, and the
+//! blank line under it, New Workspace and the toggle also own the window's first line, and the
 //! toggle and Help take their touch size.
 //!
-//! Lines from the top: blank, New workspace and the toggle, blank, Search, blank, blank, then the
+//! Lines from the top: blank, New Workspace and the toggle, blank, Search, blank, blank, then the
 //! list; Settings, Update while it shows, and Help take the line above the last, which their
 //! targets share. A build that offers the Session switcher gives its control and the toggle the
-//! first touch row, and New workspace, Search and the list each start two lines lower.
+//! first touch row, and New Workspace, Search and the list each start two lines lower.
 
 use super::super::environment_marker;
 use super::super::sidebar_chrome::{self, TRAILING_GAP, TouchRow};
@@ -373,7 +373,7 @@ pub(super) fn render(
         inner.width,
         settings_line.saturating_sub(list_top),
     );
-    let rows = view.machines.sidebar_navigation_rows();
+    let rows = super::super::workspace_sidebar::painted_rows(view, creation);
     super::super::workspace_sidebar::render(
         frame,
         area,

@@ -512,7 +512,7 @@ fn terminal_tab_cycles_the_place_and_enter_starts_a_split() {
     assert_eq!(operation.agent_start(), Some("codex"));
 }
 
-/// Enter on New Worktree opens the New Worktree form over the picker for the picked Agent and
+/// Enter on New Worktree opens the New Branch form over the picker for the picked Agent and
 /// starts nothing yet; Esc in the form returns to the picker with its query, cursor and place.
 #[test]
 fn terminal_enter_on_new_worktree_opens_the_form_and_esc_restores_the_picker() {

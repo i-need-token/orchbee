@@ -7,7 +7,9 @@
 // module-layer: values
 
 use crate::existing_branch::{BranchesNote, ExistingBranch};
-use crate::localization::{BackendAction, PanelDirection, SearchKind, SearchVerb, Words};
+use crate::localization::{
+    BackendAction, LeftWorktreesAnswer, PanelDirection, SearchKind, SearchVerb, Words,
+};
 use crate::one_time_hint::OneTimeHint;
 use orchbee_workbench_protocol::QuotaResumeChoice;
 
@@ -46,6 +48,8 @@ pub enum ClientAction {
     OpenHintPage(OneTimeHint),
     /// A person's word about the usage limit that the focused terminal's Agent stopped at.
     QuotaResume(QuotaResumeChoice),
+    /// What becomes of the worktrees that the Workspace closed last left on disk.
+    LeftWorktrees(LeftWorktreesAnswer),
     ConfiguredCommand(String),
     EnterCopyMode,
     /// Opens the Find bar over the focused Panel.
@@ -60,6 +64,10 @@ pub enum ClientAction {
     RequestQuickWorkspace,
     RequestWorkspaceAtDirectory,
     RequestProjectQuickWorkspace,
+    /// A new Workspace of this Project, which has none.
+    RequestFirstWorkspace(orchbee_workbench_protocol::WorkbenchProjectId),
+    /// Asks for the name of a new Project, which starts without a Workspace.
+    RequestProjectCreate,
     RequestWorktreeCreate,
     RequestWorktreeOpen,
     RequestWorkspaceClose,
@@ -144,9 +152,11 @@ impl ClientAction {
     pub(crate) fn backend_action(&self) -> Option<BackendAction> {
         match self {
             Self::OpenActionMenu | Self::OpenSearch | Self::FocusBusinessSidebar => None,
-            Self::OpenSettings | Self::Update | Self::OpenHintPage(_) | Self::QuotaResume(_) => {
-                None
-            }
+            Self::OpenSettings
+            | Self::Update
+            | Self::OpenHintPage(_)
+            | Self::QuotaResume(_)
+            | Self::LeftWorktrees(_) => None,
             Self::EnterCopyMode
             | Self::FindInTerminal
             | Self::CopySelection
@@ -163,7 +173,8 @@ impl ClientAction {
             Self::RequestWorkspaceCreate => Some(BackendAction::CreateWorkspace),
             Self::RequestQuickWorkspace
             | Self::RequestWorkspaceAtDirectory
-            | Self::RequestProjectQuickWorkspace => Some(BackendAction::QuickCreateWorkspace),
+            | Self::RequestProjectQuickWorkspace
+            | Self::RequestFirstWorkspace(_) => Some(BackendAction::QuickCreateWorkspace),
             Self::RequestWorktreeCreate => Some(BackendAction::CreateWorktree),
             Self::RequestWorktreeOpen => Some(BackendAction::OpenWorktree),
             Self::RequestWorkspaceClose => Some(BackendAction::CloseWorkspace),
@@ -175,6 +186,7 @@ impl ClientAction {
             Self::RequestWorkspaceCloseAt(_)
             | Self::RequestSidebarWorkspaceDelete
             | Self::RequestWorkspaceOrganization
+            | Self::RequestProjectCreate
             | Self::RequestProjectCloseAll(_) => None,
             Self::RequestRenameTab => Some(BackendAction::RenameTab),
             Self::RequestRenamePanel => None,
@@ -370,12 +382,13 @@ pub enum MenuAction {
     CloseGroup,
     /// The global menu's Close Tab: the current Tab through the same close request as its key.
     CloseTab,
-    /// Another Workspace where the one that the menu's work starts from stands.
+    /// A new Workspace beside the one that the menu's work starts from, or in the person's home
+    /// folder while there is none.
     QuickWorkspace,
+    /// A new Project by the name the person gives it, without a Workspace.
+    NewProject,
     /// A new Workspace in a folder the person names.
     WorkspaceAtDirectory,
-    /// A new Workspace in the person's home folder, while there is none to start from.
-    WorkspaceAtHome,
     RenameWorkspace,
     RenameProject,
     WorkspaceProjects,
@@ -459,6 +472,11 @@ pub enum MenuAction {
     QuotaResume {
         resume: bool,
     },
+    /// Opens what the Workspace closed last left on disk as a Workspace again. Shown only while the
+    /// status line offers it, as is the next.
+    ReopenLeftWorktrees,
+    /// Deletes it, once a question about it is answered.
+    DeleteLeftWorktrees,
     ReleasePointer,
     Detach,
     NextTab,
@@ -681,6 +699,7 @@ impl MenuAction {
             Self::LastPanel => ClientAction::FocusLastPanel,
             Self::QuickWorkspace => ClientAction::RequestQuickWorkspace,
             Self::WorkspaceAtDirectory => ClientAction::RequestWorkspaceAtDirectory,
+            Self::NewProject => ClientAction::RequestProjectCreate,
             Self::RenameWorkspace => ClientAction::RequestWorkspaceRename,
             Self::RenameProject => ClientAction::RequestProjectRename,
             Self::CloseProjectWorkspaces => ClientAction::RequestProjectCloseAll(None),
@@ -696,6 +715,8 @@ impl MenuAction {
             } else {
                 QuotaResumeChoice::Decline
             }),
+            Self::ReopenLeftWorktrees => ClientAction::LeftWorktrees(LeftWorktreesAnswer::Reopen),
+            Self::DeleteLeftWorktrees => ClientAction::LeftWorktrees(LeftWorktreesAnswer::Delete),
             Self::OpenSearch => ClientAction::OpenSearch,
             Self::Machines => ClientAction::OpenMachines,
             Self::BrowseMachines => ClientAction::BrowseMachines,
@@ -726,7 +747,6 @@ impl MenuAction {
             Self::Key(_) | Self::Search(_) => return None,
             Self::WorkspaceProjects
             | Self::WorkspaceFolders
-            | Self::WorkspaceAtHome
             // The menu's owner moves the Workspace its entry names, and opens Settings › Machines.
             | Self::ChangeMachine
             | Self::MoveToMachine(_)

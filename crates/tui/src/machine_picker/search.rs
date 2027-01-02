@@ -155,6 +155,7 @@ impl Picker {
                 }
                 SidebarRow::Project { .. }
                 | SidebarRow::Recents { .. }
+                | SidebarRow::FirstWorkspace { .. }
                 | SidebarRow::MainTerminal { .. } => {}
             }
         }
@@ -226,6 +227,7 @@ impl Picker {
             SidebarRow::Agent { .. } => &row.target() == target,
             SidebarRow::Project { .. }
             | SidebarRow::Recents { .. }
+            | SidebarRow::FirstWorkspace { .. }
             | SidebarRow::MainTerminal { .. } => false,
         });
         let Some(selection) = target.selection().filter(|_| reachable) else {

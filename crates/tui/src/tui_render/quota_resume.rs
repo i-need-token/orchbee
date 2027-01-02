@@ -26,10 +26,13 @@ pub(super) fn render(
     let sends = choice == QuotaResumeChoice::Decline;
     let whole = ActionLine {
         words: &words,
-        action: Some((
-            locale.quota_resume_action(line.resume.state),
-            GlobalChromeAction::QuotaResume(choice),
-        )),
+        actions: [
+            Some((
+                locale.quota_resume_action(line.resume.state),
+                GlobalChromeAction::QuotaResume(choice),
+            )),
+            None,
+        ],
         close: (!sends).then_some(GlobalChromeAction::QuotaResume(QuotaResumeChoice::Hide)),
     };
     let painted = action_line::render(frame, row, caret, &whole, theme, hits);
@@ -41,7 +44,7 @@ pub(super) fn render(
     words.push(&lead);
     let told = ActionLine {
         words: &words,
-        action: None,
+        actions: [None; 2],
         close: None,
     };
     action_line::render(frame, row, caret, &told, theme, hits)

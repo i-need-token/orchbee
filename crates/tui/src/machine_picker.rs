@@ -304,6 +304,8 @@ pub struct Picker {
     /// An open Search lists the sidebar's Agents and Workspaces, so it reads them as a visible
     /// sidebar does.
     search_reads: bool,
+    /// The host opens folders, so the sidebar offers to make a Workspace.
+    makes_workspaces: bool,
     current_member: Option<ClientMemberTarget>,
     pending_navigation: Option<Navigation>,
     selected: usize,
@@ -380,6 +382,7 @@ impl Default for Picker {
             reorder_held: None,
             held_switch: None,
             search_reads: false,
+            makes_workspaces: true,
             current_member: None,
             pending_navigation: None,
             selected: 0,

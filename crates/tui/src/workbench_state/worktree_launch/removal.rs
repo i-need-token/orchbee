@@ -1,5 +1,5 @@
-//! The question before a Workspace closes with its worktrees, and explicit generation-fenced
-//! recovery; the Server owns deletion.
+//! The question before a Workspace closes with its worktrees, or before those that a closed one left
+//! are deleted, and explicit generation-fenced recovery; the Server owns deletion.
 use super::addressed::AddressedWorktreeSource;
 use super::survey::Survey;
 use super::{
@@ -9,19 +9,20 @@ use super::{
 use crate::confirmation_control::ConfirmationControl;
 use crate::localization::WorktreeDiscarded;
 use orchbee_workbench_protocol::{
-    MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, SessionId, Snapshot, WorkbenchDirectoryPath,
-    WorkbenchRequestId, WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorktreeBranchDeletion,
-    WorktreeBranchOutcome, WorktreeGitError, WorktreeIntent, WorktreeOperationFailure,
-    WorktreeOperationStatus, WorktreeProgress, WorktreeReference, WorktreeRemovalBranch,
-    WorktreeSetRemoval, WorktreeUncommittedFiles, WorktreeWorkspaceDisposition,
-    same_directory_spelling,
+    MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, SessionId, Snapshot, SurveyedRepository,
+    WorkbenchDirectoryPath, WorkbenchRequestId, WorkbenchWorkspaceId, WorkbenchWorktreeOutcome,
+    WorkspaceWorktrees, WorktreeBranchDeletion, WorktreeBranchOutcome, WorktreeGitError,
+    WorktreeIntent, WorktreeOperationFailure, WorktreeOperationStatus, WorktreeProgress,
+    WorktreeReference, WorktreeRemovalBranch, WorktreeSetRemoval, WorktreeUncommittedFiles,
+    WorktreeWorkspaceDisposition, same_directory_spelling, workspace_worktrees,
 };
 
 /// The worktrees a Workspace closes with, and the terminals that end with it, as the question names
-/// them before destructive submission.
+/// them before destructive submission; or those that a Workspace left when it closed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Removal {
-    pub(crate) workspace_id: WorkbenchWorkspaceId,
+    /// The Workspace that closes first; none where it closed before.
+    pub(crate) workspace_id: Option<WorkbenchWorkspaceId>,
     /// The Workspace's own folder: its only worktree, or the one that holds them.
     pub(crate) path: WorkbenchDirectoryPath,
     pub(crate) label: String,
@@ -45,29 +46,46 @@ impl Removal {
     /// What the addressed Workspace may remove as it closes; `None` where its own folder is no
     /// worktree and holds none.
     pub(crate) fn capture(survey: &Survey) -> Option<Self> {
-        let found = survey.worktrees()?;
         let addressed = &survey.addressed;
-        let worktrees = found
-            .members
-            .iter()
-            .map(|(repository, checkout)| {
-                let repository = survey.repositories().get(*repository)?;
-                let checkout = repository.checkouts.get(*checkout)?;
-                Some(RemovedWorktree {
-                    repository: repository.name.clone(),
-                    path: checkout.path.clone(),
-                    branch: checkout.branch.clone(),
-                })
-            })
-            .collect::<Option<_>>()?;
+        let (worktrees, together) = named(survey.repositories(), &survey.worktrees()?, false)?;
         Some(Self {
-            workspace_id: addressed.workspace_id().clone(),
+            workspace_id: Some(addressed.workspace_id().clone()),
             path: addressed.own_directory()?.clone(),
             label: addressed.label().to_owned(),
             terminals: addressed.terminal_count(),
             worktrees,
-            together: found.together,
+            together,
         })
+    }
+
+    /// What the Workspace left that closed as `addressed` names it, by the repositories that its own
+    /// folder holds since; `None` where that is no worktree and holds none, or a Workspace has one
+    /// of them.
+    pub(crate) fn left(
+        addressed: &AddressedWorktreeSource,
+        repositories: &[SurveyedRepository],
+    ) -> Option<Self> {
+        let path = addressed.own_directory()?;
+        let found = workspace_worktrees(repositories, path)?;
+        let (worktrees, together) = named(repositories, &found, true)?;
+        Some(Self {
+            workspace_id: None,
+            path: path.clone(),
+            label: addressed.label().to_owned(),
+            terminals: 0,
+            worktrees,
+            together,
+        })
+    }
+
+    /// Whether a Workspace closes with them.
+    pub(crate) const fn closes(&self) -> bool {
+        self.workspace_id.is_some()
+    }
+
+    /// Whether more than one worktree goes.
+    pub(crate) fn several(&self) -> bool {
+        self.worktrees.len() > 1
     }
 
     /// The folder that the question names: the only worktree's, or the one that holds several.
@@ -80,10 +98,33 @@ impl Removal {
 
     /// Whether the Workspace as `addressed` reads it now ends just what the question named.
     pub(super) fn stands_for(&self, addressed: &AddressedWorktreeSource) -> bool {
-        *addressed.workspace_id() == self.workspace_id
+        self.workspace_id.as_ref() == Some(addressed.workspace_id())
             && addressed.own_directory() == Some(&self.path)
             && addressed.terminal_count() == self.terminals
     }
+}
+
+/// The worktrees `found` in `repositories`, as the question names them, and whether they lie in one
+/// folder; `None` where they must be `free` and a Workspace has one.
+fn named(
+    repositories: &[SurveyedRepository],
+    found: &WorkspaceWorktrees,
+    free: bool,
+) -> Option<(Vec<RemovedWorktree>, bool)> {
+    let worktrees = found
+        .members
+        .iter()
+        .map(|(repository, checkout)| {
+            let repository = repositories.get(*repository)?;
+            let checkout = repository.checkouts.get(*checkout)?;
+            (!free || checkout.workspaces.is_empty()).then(|| RemovedWorktree {
+                repository: repository.name.clone(),
+                path: checkout.path.clone(),
+                branch: checkout.branch.clone(),
+            })
+        })
+        .collect::<Option<_>>()?;
+    Some((worktrees, found.together))
 }
 
 /// What the Session said removing the checkout would discard.
@@ -369,8 +410,14 @@ impl Question {
     }
 
     fn subject(&self) -> WorktreeSubject {
-        WorktreeSubject::Removed {
-            worktrees: self.removal.worktrees.len(),
+        if self.removal.closes() {
+            WorktreeSubject::Removed {
+                worktrees: self.removal.worktrees.len(),
+            }
+        } else {
+            WorktreeSubject::Deleted {
+                workspace: self.removal.label.clone(),
+            }
         }
     }
 
@@ -397,38 +444,58 @@ impl Question {
     }
 
     pub(super) fn plan(&self, operation_id: WorkbenchRequestId, origin: Origin) -> Plan {
-        let answers = &self.decision.answers;
-        let together = self.removal.together;
+        let Self {
+            removal, decision, ..
+        } = self;
+        let force = decision.force();
+        let (delete_branch, members) = if removal.together {
+            let members = removal.worktrees.iter().zip(&decision.answers);
+            (
+                None,
+                members
+                    .map(|(worktree, answer)| WorktreeSetRemoval {
+                        path: worktree.path.clone(),
+                        delete_branch: answer.deletion(),
+                    })
+                    .collect(),
+            )
+        } else {
+            (
+                decision.answers.first().and_then(Answer::deletion),
+                Vec::new(),
+            )
+        };
+        let (intent, work) = match &removal.workspace_id {
+            Some(workspace_id) => (
+                WorktreeIntent::Remove {
+                    workspace_id: workspace_id.clone(),
+                    force,
+                    trust_repository: false,
+                    delete_branch,
+                    members,
+                    leave_confirmed: false,
+                },
+                WorktreeWork::Removing,
+            ),
+            None => (
+                WorktreeIntent::Delete {
+                    path: removal.path.clone(),
+                    force,
+                    trust_repository: false,
+                    delete_branch,
+                    members,
+                },
+                WorktreeWork::Deleting,
+            ),
+        };
         Plan {
             operation_id,
             origin,
             addressed: self.addressed.clone(),
-            intent: WorktreeIntent::Remove {
-                workspace_id: self.removal.workspace_id.clone(),
-                force: self.decision.force(),
-                trust_repository: false,
-                delete_branch: answers
-                    .first()
-                    .filter(|_| !together)
-                    .and_then(Answer::deletion),
-                members: if together {
-                    self.removal
-                        .worktrees
-                        .iter()
-                        .zip(answers)
-                        .map(|(worktree, answer)| WorktreeSetRemoval {
-                            path: worktree.path.clone(),
-                            delete_branch: answer.deletion(),
-                        })
-                        .collect()
-                } else {
-                    Vec::new()
-                },
-                leave_confirmed: false,
-            },
+            intent,
             subject: self.subject(),
-            work: WorktreeWork::Removing,
-            removal: Some(self.removal.clone()),
+            work,
+            removal: Some(removal.clone()),
             new_defaults: Vec::new(),
         }
     }
@@ -459,8 +526,10 @@ pub(crate) struct RemovalPart<'a> {
     pub(crate) kept: Option<Option<&'a str>>,
 }
 
+/// Only a removal goes on where it stopped, as its Workspace may be closed by then. Of a stopped
+/// deletion the folder is read again, and what is left is asked about anew.
 fn resumable(op: &Operation) -> bool {
-    op.plan.removal.is_some()
+    op.plan.removal.as_ref().is_some_and(Removal::closes)
         && op.attempt < MAXIMUM_WORKTREE_OPERATION_ATTEMPTS
         && matches!(&op.outcome, Some(WorkbenchWorktreeOutcome::Available {
             attempt, status, ..
@@ -485,14 +554,46 @@ impl Launcher {
         self.begin(question.subject(), Phase::Question(Box::new(question)))
     }
 
+    /// Opens the question over what the Workspace `left` that closed as `addressed` names it.
+    pub(crate) fn ask_deletion(
+        &mut self,
+        addressed: AddressedWorktreeSource,
+        left: Removal,
+    ) -> bool {
+        if !self.takes_new() {
+            return false;
+        }
+        let question = Question::ask(addressed, left);
+        self.begin(question.subject(), Phase::Question(Box::new(question)))
+    }
+
+    /// Whether what a closed Workspace left is gone, once the question about it is answered and its
+    /// deletion settled; `None` until then. One that nobody hears of any more is settled too.
+    pub(crate) fn deletion_ended(&self) -> Option<bool> {
+        let deletes = |removal: Option<&Removal>| removal.is_some_and(|removal| !removal.closes());
+        match &self.phase {
+            Phase::Question(question) if deletes(Some(&question.removal)) => None,
+            Phase::Starting(starting) if deletes(starting.plan.removal.as_ref()) => None,
+            Phase::Observing(op)
+                if deletes(op.plan.removal.as_ref()) && self.notice != WorktreeNotice::Unknown =>
+            {
+                None
+            }
+            Phase::Result(op) if deletes(op.plan.removal.as_ref()) => {
+                Some(self.notice == WorktreeNotice::Removed)
+            }
+            _ => Some(false),
+        }
+    }
+
     /// The next worktree of the open question that Git was not asked about yet, while it is asked
-    /// about none: its Session, its Workspace, and its path where the Workspace's folder holds
-    /// several.
+    /// about none: its Session, the Workspace that closes with it, and its path where that alone
+    /// does not name it.
     pub(crate) fn removal_facts_wanted(
         &self,
     ) -> Option<(
         SessionId,
-        WorkbenchWorkspaceId,
+        Option<WorkbenchWorkspaceId>,
         Option<WorkbenchDirectoryPath>,
     )> {
         let Phase::Question(question) = &self.phase else {
@@ -512,9 +613,7 @@ impl Launcher {
         Some((
             question.addressed.cache.session_id().clone(),
             removal.workspace_id.clone(),
-            removal
-                .together
-                .then(|| removal.worktrees[place].path.clone()),
+            (removal.together || !removal.closes()).then(|| removal.worktrees[place].path.clone()),
         ))
     }
 
@@ -539,13 +638,13 @@ impl Launcher {
         true
     }
 
-    /// What Git said removing a worktree would discard, or `None` when it said nothing; `worktree`
-    /// is its path where the Workspace's folder holds several. Facts that came `promptly`, before
-    /// the person could act on the reading dialog, still place the keys once the last of them is
-    /// there: on Remove only when nothing uncommitted would be lost. Later facts never move them.
+    /// What Git said removing a worktree would discard, or `None` when it said nothing; `workspace`
+    /// and `worktree` name it as [`Self::removal_facts_wanted`] did. Facts that came `promptly`,
+    /// before the person could act on the reading dialog, still place the keys once the last of them
+    /// is there: on Remove only when nothing uncommitted would be lost. Later facts never move them.
     pub(crate) fn settle_removal_facts(
         &mut self,
-        workspace: &WorkbenchWorkspaceId,
+        workspace: Option<&WorkbenchWorkspaceId>,
         worktree: Option<&WorkbenchDirectoryPath>,
         facts: Option<(WorktreeUncommittedFiles, Option<WorktreeRemovalBranch>)>,
         promptly: bool,
@@ -563,7 +662,7 @@ impl Launcher {
         };
         let decision = &mut question.decision;
         let Some(answer) = place
-            .filter(|_| removal.workspace_id == *workspace)
+            .filter(|_| removal.workspace_id.as_ref() == workspace)
             .and_then(|place| decision.answers.get_mut(place))
             .filter(|answer| matches!(answer.facts, RemovalFacts::Unasked | RemovalFacts::Reading))
         else {
@@ -597,36 +696,36 @@ impl Launcher {
         let Phase::Result(op) = &self.phase else {
             return false;
         };
-        let WorktreeIntent::Remove {
-            force: false,
-            delete_branch,
-            members,
-            ..
-        } = &op.plan.intent
-        else {
+        let (Some(asked), Some(removal)) = (op.plan.intent.removal(), &op.plan.removal) else {
             return false;
         };
-        let refused = matches!(&op.outcome, Some(WorkbenchWorktreeOutcome::Available {
-            attempt, status, ..
-        }) if *attempt == op.attempt && matches!(status.as_ref(), WorktreeOperationStatus::Failed {
-            reason: WorktreeOperationFailure::Git { error: WorktreeGitError::Dirty, .. },
-            progress,
-            ..
-        } if matches!(progress.workspace, WorktreeWorkspaceDisposition::Open { .. })));
-        if !self.visible || !refused {
+        // A Workspace that closes with them must still be open.
+        let refused = op.failed().is_some_and(|(reason, progress)| {
+            matches!(
+                reason,
+                WorktreeOperationFailure::Git {
+                    error: WorktreeGitError::Dirty,
+                    ..
+                }
+            ) && (!removal.closes()
+                || matches!(
+                    progress.workspace,
+                    WorktreeWorkspaceDisposition::Open { .. }
+                ))
+        });
+        if !self.visible || asked.force || !refused {
             return false;
         }
-        let Some(removal) = op.plan.removal.clone() else {
-            return false;
-        };
         let deleted = if removal.together {
-            members
+            asked
+                .members
                 .iter()
                 .map(|member| member.delete_branch.is_some())
                 .collect()
         } else {
-            vec![delete_branch.is_some()]
+            vec![asked.delete_branch.is_some()]
         };
+        let removal = removal.clone();
         let mut question = Question::ask(op.plan.addressed.clone(), removal);
         question.decision = Decision::asked_again(deleted);
         self.put(question.subject(), Phase::Question(Box::new(question)))
@@ -642,7 +741,7 @@ impl Launcher {
             .plan
             .removal
             .as_ref()
-            .is_some_and(|removal| removal.together)
+            .is_some_and(|removal| removal.together && removal.closes())
             && self.notice == WorktreeNotice::Failed
             && !op.left_read;
         stopped.then_some(&op.plan.addressed)
@@ -680,27 +779,26 @@ impl Launcher {
     /// it kept where there is any.
     pub(crate) fn removed_branch(&self) -> Option<(&str, &WorktreeBranchOutcome)> {
         let op = self.operation()?;
-        let WorktreeIntent::Remove {
-            delete_branch,
-            members,
-            ..
-        } = &op.plan.intent
-        else {
-            return None;
-        };
+        let asked = op.plan.intent.removal()?;
         let Some(WorkbenchWorktreeOutcome::Available { status, .. }) = op.outcome.as_ref() else {
             return None;
         };
-        let WorktreeOperationStatus::Removed {
+        let (WorktreeOperationStatus::Removed {
             branch,
             members: removed,
             ..
-        } = status.as_ref()
+        }
+        | WorktreeOperationStatus::Deleted {
+            branch,
+            members: removed,
+            ..
+        }) = status.as_ref()
         else {
             return None;
         };
         let several = removed.iter().filter_map(|worktree| {
-            let asked = members
+            let asked = asked
+                .members
                 .iter()
                 .find(|member| {
                     same_directory_spelling(member.path.as_str(), worktree.path.as_str())
@@ -709,8 +807,8 @@ impl Launcher {
                 .as_ref()?;
             Some((asked.branch.as_str(), worktree.branch.as_ref()?))
         });
-        let mut outcomes: Vec<_> = delete_branch
-            .as_ref()
+        let mut outcomes: Vec<_> = asked
+            .delete_branch
             .zip(branch.as_ref())
             .map(|(deletion, outcome)| (deletion.branch.as_str(), outcome))
             .into_iter()
@@ -720,13 +818,6 @@ impl Launcher {
             .iter()
             .position(|(_, outcome)| !matches!(outcome, WorktreeBranchOutcome::Deleted {}));
         (!outcomes.is_empty()).then(|| outcomes.swap_remove(kept.unwrap_or(0)))
-    }
-
-    /// Whether the removal deletes more than one worktree.
-    pub(crate) fn removes_several(&self) -> bool {
-        self.operation()
-            .and_then(|op| op.plan.removal.as_ref())
-            .is_some_and(|removal| removal.worktrees.len() > 1)
     }
 
     /// The folder that a finished removal left behind, as something else is in it.
@@ -741,6 +832,11 @@ impl Launcher {
                 path,
                 folder_kept: true,
                 ..
+            }
+            | WorktreeOperationStatus::Deleted {
+                path,
+                folder_kept: true,
+                ..
             } => Some(path.as_str()),
             _ => None,
         }
@@ -748,7 +844,8 @@ impl Launcher {
 
     /// Close keeps these settled receipts so W, O or the sidebar can reopen their recovery.
     pub(crate) fn retains_removal(&self) -> bool {
-        matches!(&self.phase, Phase::Result(op) if op.plan.removal.is_some()
+        matches!(&self.phase, Phase::Result(op)
+            if op.plan.removal.as_ref().is_some_and(Removal::closes)
             && (self.notice == WorktreeNotice::Unknown
                 || (matches!(self.notice, WorktreeNotice::Failed | WorktreeNotice::NotSubmitted)
                     && resumable(op))))
@@ -756,13 +853,14 @@ impl Launcher {
 
     /// A settled removal receipt has no local recovery left once its Workspace is
     /// absent from the canonical snapshot, so it never blocks a new request.
-    pub(crate) fn forget_stale_removal(
-        &mut self,
-        snapshot: &orchbee_workbench_protocol::Snapshot,
-    ) -> bool {
-        if !matches!(&self.phase, Phase::Result(op) if op.plan.removal.as_ref().is_some_and(
-            |target| snapshot.navigation.workspace(&target.workspace_id).is_none()))
-        {
+    pub(crate) fn forget_stale_removal(&mut self, snapshot: &Snapshot) -> bool {
+        let gone = |removal: &Removal| {
+            removal
+                .workspace_id
+                .as_ref()
+                .is_none_or(|workspace| snapshot.navigation.workspace(workspace).is_none())
+        };
+        if !matches!(&self.phase, Phase::Result(op) if op.plan.removal.as_ref().is_some_and(gone)) {
             return false;
         }
         self.forget_terminal();
@@ -941,23 +1039,15 @@ impl<'a> WorktreeView<'a> {
         let Some(op) = self.launcher.operation() else {
             return Vec::new();
         };
-        let (
-            WorktreeIntent::Remove {
-                delete_branch,
-                members,
-                ..
-            },
-            Some(removal),
-        ) = (&op.plan.intent, &op.plan.removal)
-        else {
+        let (Some(asked), Some(removal)) = (op.plan.intent.removal(), &op.plan.removal) else {
             return Vec::new();
         };
         removal
             .worktrees
             .iter()
             .filter(|worktree| {
-                delete_branch.is_none()
-                    && !members.iter().any(|member| {
+                asked.delete_branch.is_none()
+                    && !asked.members.iter().any(|member| {
                         member.delete_branch.is_some()
                             && same_directory_spelling(member.path.as_str(), worktree.path.as_str())
                     })

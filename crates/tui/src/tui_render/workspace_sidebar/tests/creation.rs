@@ -128,7 +128,9 @@ fn admit_creation_current(view: &mut ClientView, target: &SidebarTarget) -> bool
         SidebarTarget::MainTerminal {
             context, member, ..
         } => (context.clone(), Some(member.as_ref().clone())),
-        SidebarTarget::Project { .. } | SidebarTarget::Recents { .. } => unreachable!(),
+        SidebarTarget::Project { .. }
+        | SidebarTarget::Recents { .. }
+        | SidebarTarget::FirstWorkspace { .. } => unreachable!(),
     };
     view.machines
         .observe_focus(Choice::Local, Some(context), member)

@@ -414,7 +414,7 @@ pub(super) fn render(
     inner.height -= action_rows;
     // Build the exact Workspace -> Agent projection once for this frame. The same
     // borrowed rows drive text, hit geometry, focus, and the unified scroll window.
-    let rows = view.machines.sidebar_navigation_rows();
+    let rows = super::workspace_sidebar::painted_rows(view, creation);
     let mut area = inner;
     if area.is_empty() {
         return;

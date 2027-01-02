@@ -1029,7 +1029,8 @@ fn reply_confirmation_required(
     );
 }
 
-fn reply_conditional(
+/// Answers the conditional close that waits in `mailbox` with `result`, and lands `snapshot`.
+pub(in crate::workbench_client::ui) fn reply_conditional(
     ui: &mut WorkbenchClientUi,
     mailbox: &CommandMailbox,
     clock: &TestClock,

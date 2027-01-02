@@ -78,7 +78,7 @@ pub(crate) enum StartPlace {
     SplitRight,
     /// A new Panel split below the focused Panel.
     SplitDown,
-    /// The first shell of a new worktree's Workspace, after the New Worktree form is submitted.
+    /// The first shell of a new worktree's Workspace, after the New Branch form is submitted.
     NewWorktree,
 }
 

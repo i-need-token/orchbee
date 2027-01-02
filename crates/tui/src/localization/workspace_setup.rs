@@ -5,7 +5,10 @@ use crate::localization::{LocationLabelStatus, LocationLabelTarget};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SetupStage {
     ChooseWorkspaceProject,
+    /// The name of a new Project for the Workspace being moved.
     WorkspaceProjectName,
+    /// The name of a new Project that starts without a Workspace.
+    NewProject,
     TabGroupName,
     PreparingWorkspace,
     QuickProject,
@@ -159,8 +162,10 @@ impl Locale {
         match (self, stage) {
             (Self::EnUs, SetupStage::ChooseWorkspaceProject) => "Move Workspace to Project",
             (Self::ZhCn, SetupStage::ChooseWorkspaceProject) => "将工作区移入项目",
-            (Self::EnUs, SetupStage::WorkspaceProjectName) => "New Project",
-            (Self::ZhCn, SetupStage::WorkspaceProjectName) => "新建项目",
+            (Self::EnUs, SetupStage::WorkspaceProjectName | SetupStage::NewProject) => {
+                "New Project"
+            }
+            (Self::ZhCn, SetupStage::WorkspaceProjectName | SetupStage::NewProject) => "新建项目",
             (Self::EnUs, SetupStage::TabGroupName) => "New Tab Group",
             (Self::ZhCn, SetupStage::TabGroupName) => "新建标签页分组",
             (

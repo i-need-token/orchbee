@@ -295,9 +295,9 @@ visible through the automatic publication probe, and explicit refresh remains av
 
 [Context selection](docs/native-context-selection.md) preserves each retained terminal while
 switching location. Workspace identity is independent of its optional Project. [Workspace
-setup](docs/native-workspace-setup.md) immediately creates an ungrouped Workspace and its first
-shell in the current directory of the focused Workspace's first terminal, else that Workspace's
-directory, or the launch directory when there is none; Choose directory for new Workspace… opens the
+setup](docs/native-workspace-setup.md) immediately creates a Workspace beside the focused one and its
+first shell in the current directory of that one's first terminal, else that Workspace's
+directory, or the home folder when there is none; Open Folder… opens the
 editable picker instead. Known partial results remain inspectable with `orchbee workspace list`;
 unknown outcomes never replay, and late completion cannot override a newer selection. [Worktree
 launch](docs/native-worktrees.md) adds a peer Workspace, reuses the source's current Project or

@@ -715,7 +715,7 @@ fn title(measured: &Measured<'_>, area: Rect, locale: Locale, theme: &Theme) -> 
                 .title(locale)
                 .to_owned()
         } else if matches!(menu.source, MenuTarget::Create(_)) {
-            // Every row of a `+` menu creates a Workspace; a Project's name would read as adding one.
+            // Each row of a `+` menu says what it makes; a Project's name would read as adding one.
             locale.start_work_title().to_owned()
         } else if menu.source.lists_branches() {
             // Opened by its key, the list names itself.

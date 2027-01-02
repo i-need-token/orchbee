@@ -258,7 +258,7 @@ impl ClientView {
             environment_marker: None,
             home_folder: None,
             user_preferences: None,
-            machines: crate::machine_picker::Picker::default(),
+            machines: crate::machine_picker::Picker::on_host(capabilities),
             bindings: std::sync::Arc::new(Bindings::default()),
             theme_name: None,
             theme: None,
@@ -679,6 +679,34 @@ impl ClientView {
         true
     }
 
+    /// Shows the sidebar where this window has it: beside the content, or over it in a narrow one.
+    fn show_sidebar(&mut self) {
+        match self.viewport {
+            ViewportClass::Wide => self.wide_sidebar_visible = true,
+            ViewportClass::Mobile | ViewportClass::Narrow => {
+                self.replace_overlay(Some(Overlay::BusinessSidebar));
+            }
+        }
+    }
+
+    /// Takes the keyboard to where the Project the person just made gets its first Workspace, in a
+    /// sidebar shown for it; false while the sidebar does not list that row.
+    pub(crate) fn enter_created_project(
+        &mut self,
+        project: &orchbee_workbench_protocol::WorkbenchProjectId,
+    ) -> bool {
+        if self.prefix_active
+            || self.copy_mode_active
+            || self.machines.captures()
+            || !self.machines.enter_first_workspace(project)
+        {
+            return false;
+        }
+        self.project_quick_entry_eligible = None;
+        self.show_sidebar();
+        true
+    }
+
     pub fn project_quick_entry_pending(&self) -> bool {
         self.project_quick_entry_eligible.is_some()
     }
@@ -1050,6 +1078,9 @@ impl ClientView {
                     | ClientAction::RequestWorkspaceAtDirectory
                     | ClientAction::RequestQuickWorkspace
                     | ClientAction::RequestProjectQuickWorkspace
+                    | ClientAction::RequestFirstWorkspace(_)
+                    | ClientAction::RequestProjectCreate
+                    | ClientAction::LeftWorktrees(crate::localization::LeftWorktreesAnswer::Reopen)
             ) {
                 // Creation takes keyboard intent from the sidebar. Preserve the
                 // visible overlay until the exact native Ready receipt returns;
@@ -1091,12 +1122,7 @@ impl ClientView {
                 let was_active = self.machines.sidebar_navigation_active();
                 self.dismiss_focus_modes();
                 if self.machines.available && !was_active {
-                    match self.viewport {
-                        ViewportClass::Wide => self.wide_sidebar_visible = true,
-                        ViewportClass::Mobile | ViewportClass::Narrow => {
-                            self.replace_overlay(Some(Overlay::BusinessSidebar));
-                        }
-                    }
+                    self.show_sidebar();
                     self.machines.enter_sidebar_navigation();
                 }
                 (action, ShellCommand::None)

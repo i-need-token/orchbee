@@ -593,7 +593,7 @@ fn compact_sidebar_visual_rows_and_mouse_bounds_match_the_painted_window() {
     let (rows, hits) = paint(&view, Locale::EnUs, &theme, 60, 12);
     let row_of = |text: &str| rows.iter().position(|row| row.contains(text)).unwrap();
     let search = row_of(" Search ");
-    assert!(row_of(" New workspace ") < search, "{rows:?}");
+    assert!(row_of(" New Workspace ") < search, "{rows:?}");
     // The heading over ungrouped Workspaces names the group without a member count.
     let heading = Locale::EnUs.machine_picker_text("sidebar-recents");
     let recents = row_of(heading);
@@ -872,7 +872,9 @@ fn a_scrolled_agent_list_keeps_its_workspace_row_pinned_above_it() {
         assert!(workspace, "{rows:?}");
         assert!(rows[usize::from(first)].contains("Workspace"), "{rows:?}");
         assert_eq!(
-            rows.iter().filter(|row| row.contains("Workspace")).count(),
+            rows.iter()
+                .filter(|row| row.contains("▾ Workspace"))
+                .count(),
             1,
             "{rows:?}"
         );

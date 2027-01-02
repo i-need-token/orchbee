@@ -2176,6 +2176,22 @@ impl InputDispatcher {
                             mode,
                         );
                     }
+                    crate::machine_picker::SidebarIntent::FirstWorkspace(project) => {
+                        self.sidebar_packet = true;
+                        self.keys.capture_pending();
+                        self.pointer.invalidate_map_with_port(port);
+                        let transition =
+                            view.decide_action(ClientAction::RequestFirstWorkspace(project));
+                        return self.apply_transition(
+                            view,
+                            port,
+                            now,
+                            transition,
+                            None,
+                            after_layout,
+                            mode,
+                        );
+                    }
                     // Search opens over the sidebar, which has the keys again once it closes.
                     crate::machine_picker::SidebarIntent::Search => {
                         if self.open_search(view, port) {
@@ -2415,6 +2431,9 @@ impl InputDispatcher {
                                             crate::tui_hit_map::GlobalChromeAction::QuotaResume(
                                                 choice,
                                             ) => Some(ClientAction::QuotaResume(choice)),
+                                            crate::tui_hit_map::GlobalChromeAction::LeftWorktrees(
+                                                answer,
+                                            ) => Some(ClientAction::LeftWorktrees(answer)),
                                             crate::tui_hit_map::GlobalChromeAction::SidebarRowEnd(
                                                 part,
                                             ) => Some(ClientAction::ToggleSidebarRowEnd(part)),
@@ -2424,6 +2443,12 @@ impl InputDispatcher {
                                             crate::tui_hit_map::GlobalChromeAction::StartSession => {
                                                 view.sessions.start();
                                                 None
+                                            }
+                                            crate::tui_hit_map::GlobalChromeAction::NewWorkspace => {
+                                                Some(ClientAction::RequestQuickWorkspace)
+                                            }
+                                            crate::tui_hit_map::GlobalChromeAction::NewProject => {
+                                                Some(ClientAction::RequestProjectCreate)
                                             }
                                             // The Tab list is the strip's own presentation; opening
                                             // or leaving it changes no Workbench state.
@@ -2509,14 +2534,22 @@ impl InputDispatcher {
 
                                     self.acknowledge_on_double_click(view, port, &drawn, now);
                                     let activation = view.machines.sidebar_activation(&drawn);
-                                    if let Some(SidebarActivation::CloseWorkspace(workspace)) =
-                                        activation
-                                    {
-                                        // The close owner opens its confirmation; this packet ends here.
+                                    let action = match &activation {
+                                        // The close owner opens its confirmation.
+                                        Some(SidebarActivation::CloseWorkspace(workspace)) => {
+                                            Some(ClientAction::RequestWorkspaceCloseAt(
+                                                workspace.clone(),
+                                            ))
+                                        }
+                                        Some(SidebarActivation::FirstWorkspace(project)) => Some(
+                                            ClientAction::RequestFirstWorkspace(project.clone()),
+                                        ),
+                                        _ => None,
+                                    };
+                                    if let Some(action) = action {
+                                        // This packet ends with the row it acted on.
                                         self.menu_packet = true;
-                                        let transition = view.decide_action(
-                                            ClientAction::RequestWorkspaceCloseAt(workspace),
-                                        );
+                                        let transition = view.decide_action(action);
                                         return self.apply_transition(
                                             view,
                                             port,
@@ -2551,7 +2584,11 @@ impl InputDispatcher {
                                             }
                                             closes
                                         }
-                                        Some(SidebarActivation::CloseWorkspace(_)) | None => false,
+                                        Some(
+                                            SidebarActivation::CloseWorkspace(_)
+                                            | SidebarActivation::FirstWorkspace(_),
+                                        )
+                                        | None => false,
                                     };
                                     if changed {
                                         self.reconcile(view, port, now);

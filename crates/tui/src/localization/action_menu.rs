@@ -354,11 +354,12 @@ impl Locale {
             (Self::ZhCn, MenuHeading::DivideBy) => "上色",
         })
     }
-    /// What a menu of the rows that start work is headed with, where it is no object's.
+    /// What a menu of the rows that start work is headed with, where it is no object's: each row
+    /// says what it makes.
     pub(crate) const fn start_work_title(self) -> &'static str {
         match self {
-            Self::EnUs => "New Workspace",
-            Self::ZhCn => "新建工作区",
+            Self::EnUs => "New",
+            Self::ZhCn => "新建",
         }
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.

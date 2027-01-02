@@ -8,11 +8,11 @@ revisions; the Client owns selection and input. This reference extends
 [context selection](native-context-selection.md) and the Server's
 [directory contract](../../orchbee-server/docs/workspace-terminal-directory.md).
 
-New Workspace, the empty state's Create Workspace, `Ctrl+b a` and `Ctrl+b Shift+N`
-immediately prepare and submit a Workspace with its first default shell. They open no directory or
-name form and require no confirmation. The default result is ungrouped. New Workspace from an exact
-Project row's menu or heading uses that Project, including empty and noncurrent Projects. Creating a Workspace never
-starts an AI provider automatically.
+New Workspace, in the menus that [start work](native-action-menus.md) and in the content area while
+no Workspace is open, and the keys `Ctrl+b a` and `Ctrl+b Shift+N` immediately prepare and submit a Workspace with its
+first default shell. They open no directory or name form and require no confirmation. The new Workspace joins the Project of the one it
+starts from, or none where that one is in none; a Project row's menu uses that Project, a noncurrent
+one too. Creating a Workspace never starts an AI provider automatically.
 
 Quick preparation leaves the sidebar and current Tab intact and immediately displays a pending
 sidebar item using the generated name and a current top Tab. The top Tab uses the localized automatic Tab 1
@@ -35,8 +35,9 @@ Preparation asks the Server once with the
 [current-directory read](../../orchbee-server/README.md#workspace-current-directory-reads), naming
 that Panel and Presentation when there is one; the Server samples that terminal and otherwise
 answers the Workspace's recorded directory. The Client attaches no Viewer of its own. When the Server refuses the read or no longer finds the Workspace, the
-directory is the focused Workspace's recorded directory in the captured snapshot. Without one,
-including an empty Session, it is the directory the Client was launched from. A failed exchange
+directory is the focused Workspace's recorded directory in the captured snapshot. Where there is no
+Workspace to start from, in an empty Session or a Project without one, it is this computer's home
+folder, or the directory the Client was launched from while no home folder is known. A failed exchange
 fails preparation like any other carrier failure. A missing or invalid directory refuses
 preparation; the Client does not invent one.
 The directory basename supplies the initial name,
@@ -45,17 +46,17 @@ captured snapshot, adding ` (2)`, ` (3)` and subsequent suffixes as needed. Trun
 for the suffix within the 512-Unicode-scalar label bound. An unedited generated name launches an
 automatic Workspace whose name later follows its first terminal; see [automatic Workspace names](native-location-labels.md#automatic-workspace-names).
 Explicit labels remain unchanged. Default
-and Project-targeted creation use this same preparation path. A folder chosen in a Project row
-menu's New Workspace submenu replaces the default directory.
+and Project-targeted creation use this same preparation path. A folder chosen in the list that a
+Project of several folders opens replaces the default directory.
 
 A folder names a place on one machine only, so the new Workspace runs on the
-[machine](machines.md) whose folder it opens in: for a folder chosen in that submenu, the machine of
+[machine](machines.md) whose folder it opens in: for a folder chosen in that list, the machine of
 the Workspace that stands there; otherwise the focused Workspace's machine, or this computer without
 one. Preparation names the focused Panel only while the terminal it shows runs on that machine;
 otherwise the Workspace's first terminal answers, which the Server counts only while it runs there.
 On another machine than this computer, a Server that lists `current-directory-home` also names
 that machine's home, and answers it in place of the folder where the machine's node serves and no
-longer finds that folder. The form that Choose directory for new Workspace… opens names a folder of
+longer finds that folder. The form that Open Folder… opens names a folder of
 the same machine, `~` there is the home that machine reports and nothing where it did not say, and
 its Recent choices are folders of that machine; a form that reopens for a refused folder keeps its
 machine and that home. A launch the Server refuses because a person disconnected that machine shows
@@ -182,9 +183,18 @@ closes the unsubmitted name draft. Quick Workspace work that already crossed its
 continues under its original operation identity when the surface is hidden; presentation never
 replays it.
 
+## An empty Project
+
+The New Project… of the menus that start work asks for a name alone, in that same editor under its own
+title, and submits `project.create` on an explicit, drawn Enter; an empty name is refused there. The
+Project then stands in the sidebar with one row in place of Workspaces, New Workspace, and the keyboard
+goes to that row, in a sidebar shown for it, unless the person turned to something else in the
+meantime. Every Project without a Workspace has the row, also one whose last Workspace left. It makes
+the Project's first Workspace, as the Project's own New Workspace does.
+
 ## Explicit directory and label editing
 
-The TUI creation menu and global action menu also offer **Choose directory for new Workspace…**.
+The menus that start work also offer **Open Folder…**, except a Workspace's own.
 This uses the same read-only preparation, then displays the prepared path and generated name in
 the existing two-field draft with directory focus. It submits nothing until an explicit, drawn
 Submit/Enter; Esc cancels without creating resources and displays no pending item before then.
@@ -192,8 +202,15 @@ Up/Down or a drawn directory row selects the prepared directory, recent workspac
 other known workspace directories on the new Workspace's machine, deduplicated by `same_directory_spelling` (on Windows ASCII
 case, either separator and a trailing separator; on macOS the exact spelling) and limited to eight choices. Recency belongs to
 the Client's existing volatile navigation memory; no filesystem scan or new history file is
-created. An automatic name follows path edits until the user edits the name. A Project creation
-menu retains its exact Project target. The edited directory and name belong only to this launch.
+created. An automatic name follows path edits until the user edits the name. The edited directory and
+name belong only to this launch.
+
+From a Project's own menus the Workspace joins that Project, which the form's first line names. From
+everywhere else it joins none, since people open a folder to add what else they work on, which has
+nothing to do with the Project they are in. The window goes to a Workspace that stands in the folder
+already, because it opens the folder at once; here the person has read the name and presses Create, so
+a new Workspace is made there too.
+
 One-click creation and its existing shortcuts continue to submit immediately.
 
 When the Server refuses the submitted directory, the draft reopens with every typed field and
@@ -233,8 +250,8 @@ The launch folder default is the operating system's spelling, as in
 [directory startup](native-directory-startup.md).
 
 The TUI offers no way to give an existing Workspace its first directory; `orchbee workspace
-set-directory` remains that route for an Empty, unconfigured Workspace, and Choose directory for new
-Workspace… covers the need in the TUI. For an Empty Workspace with a directory, the Empty-workbench
+set-directory` remains that route for an Empty, unconfigured Workspace, and Open Folder… covers the
+need in the TUI. For an Empty Workspace with a directory, the Empty-workbench
 guidance keeps the directory as a localized fact and renders the configured effective Create Tab
 chord through the shared key-hint component only while no capture owner is active. Its label is the
 action's shortcut-help title. Empty guidance appears only for a connected Client, so it never

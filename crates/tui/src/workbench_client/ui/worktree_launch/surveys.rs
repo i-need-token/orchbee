@@ -1,7 +1,7 @@
 //! Reads what is in reach of a Workspace for whoever waits for it: the form, a folder typed into
-//! it, a text typed into the list of branches, an open menu, and a removal that stopped partway.
-//! One read runs at a time, as a Server finds worktrees for one request at a time, and its answer
-//! goes to everyone who asked about the same.
+//! it, a text typed into the list of branches, an open menu, a removal that stopped partway, and the
+//! offer of what a closed Workspace left. One read runs at a time, as a Server finds worktrees for
+//! one request at a time, and its answer goes to everyone who asked about the same.
 use super::{Coordinator, WorkbenchClientUi, WorktreeNotice};
 use crate::session_capabilities::serves_worktree_sets;
 use crate::workbench_client::worktree_port::Action;
@@ -90,7 +90,7 @@ impl Coordinator {
             })
     }
 
-    fn serves_sets(&self) -> bool {
+    pub(in crate::workbench_client::ui) fn serves_sets(&self) -> bool {
         self.origin
             .as_ref()
             .is_some_and(|origin| serves_worktree_sets(origin.session_capabilities().as_ref()))
@@ -188,6 +188,14 @@ impl WorkbenchClientUi {
                 Some(Wanted {
                     source: self.worktrees.launcher.left_wanted()?.clone(),
                     place: Place::Around,
+                    like: None,
+                })
+            })
+            .or_else(|| {
+                let (source, folder) = self.left_folder_wanted()?;
+                Some(Wanted {
+                    source: source.clone(),
+                    place: Place::Folder(folder.clone()),
                     like: None,
                 })
             })
@@ -292,7 +300,8 @@ impl WorkbenchClientUi {
                 Found::Repositories { repositories, .. } => Some(repositories),
                 Found::Listed(_) | Found::Refused(_) => None,
             };
-            return self.worktrees.launcher.settle_folder(folder, found);
+            let offered = self.settle_left_folder(folder, found.as_deref());
+            return self.worktrees.launcher.settle_folder(folder, found) | offered;
         }
         let result = match found {
             Found::Repositories {

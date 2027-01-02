@@ -1,4 +1,4 @@
-//! Paints one line on the status row that a person can act on: what it says, its action and the
+//! Paints one line on the status row that a person can act on: what it says, its actions and the
 //! control that closes it, in the longest form that fits whole. The line keeps clear of the caret,
 //! so nothing the person types runs beneath it, and steps aside where no form fits.
 
@@ -26,16 +26,16 @@ use ratatui::{
 const EDGE: u16 = 1;
 /// Blank cells between what the line says and its first control.
 const ACTION_GAP: u16 = 2;
-/// Blank cells between the action and the close control.
-const CLOSE_GAP: u16 = 1;
+/// Blank cells between two controls.
+const CONTROL_GAP: u16 = 1;
 /// Cells from the caret to the line: the caret's own and one that stays blank.
 const CARET_GAP: u16 = 2;
 
 pub(super) struct ActionLine<'a> {
     /// What it says, longest first.
     pub(super) words: &'a [&'a str],
-    /// The action's label and what it does.
-    pub(super) action: Option<(&'a str, GlobalChromeAction)>,
+    /// Each action's label and what it does, from start to end.
+    pub(super) actions: [Option<(&'a str, GlobalChromeAction)>; 2],
     /// What the control that closes it does.
     pub(super) close: Option<GlobalChromeAction>,
 }
@@ -45,7 +45,7 @@ struct Place<'a> {
     surface: Rect,
     words: &'a str,
     said: Rect,
-    action: Option<Rect>,
+    actions: [Option<Rect>; 2],
     close: Option<Rect>,
 }
 
@@ -74,22 +74,24 @@ fn place<'a>(
     line: &ActionLine<'a>,
     theme: &Theme,
 ) -> Option<Place<'a>> {
-    let action = match line.action {
-        Some((label, _)) => {
+    let mut actions = [None; 2];
+    for (width, action) in actions.iter_mut().zip(line.actions) {
+        if let Some((label, _)) = action {
             let rest = action_spec(label, PointerPresentation::Rest);
-            Some(action_rect(bounds, row, rest, theme)?.width)
+            *width = Some(action_rect(bounds, row, rest, theme)?.width);
         }
-        None => None,
-    };
+    }
     let close = match line.close {
         Some(_) => Some(icon_action_rect(bounds, row)?.width),
         None => None,
     };
-    let controls = match (action, close) {
-        (Some(action), Some(close)) => ACTION_GAP + action + CLOSE_GAP + close,
-        (Some(control), None) | (None, Some(control)) => ACTION_GAP + control,
-        (None, None) => 0,
-    };
+    let controls = actions
+        .iter()
+        .chain([&close])
+        .flatten()
+        .map(|width| width + CONTROL_GAP)
+        .reduce(|all, next| all + next)
+        .map_or(0, |all| ACTION_GAP + all - CONTROL_GAP);
     let marker = u16::try_from(notice_marker_width(theme)).ok()?;
     let left = caret
         .filter(|caret| caret.y == row.y)
@@ -102,14 +104,21 @@ fn place<'a>(
             return None;
         }
         let surface = Rect::new(row.right() - width, row.y, width, 1);
-        let end = surface.right() - EDGE;
-        let close = close.map(|width| Rect::new(end - width, row.y, width, 1));
-        let end = close.map_or(end, |close| close.x - CLOSE_GAP);
+        // The controls stand at the line's end, so the last of them is placed first.
+        let mut end = surface.right() - EDGE;
+        let mut before = |width: u16| {
+            let control = Rect::new(end - width, row.y, width, 1);
+            end = control.x - CONTROL_GAP;
+            control
+        };
+        let close = close.map(&mut before);
+        let [first, second] = actions;
+        let second = second.map(&mut before);
         Some(Place {
             surface,
             words,
             said: Rect::new(surface.x + EDGE, row.y, said, 1),
-            action: action.map(|width| Rect::new(end - width, row.y, width, 1)),
+            actions: [first.map(before), second],
             close,
         })
     })
@@ -160,7 +169,12 @@ pub(super) fn render(
             interaction,
         ))
     };
-    if let Some(((label, action), rect)) = line.action.zip(place.action) {
+    for ((label, action), rect) in line
+        .actions
+        .into_iter()
+        .zip(place.actions)
+        .filter_map(|(action, rect)| action.zip(rect))
+    {
         let target = InteractionTarget::GlobalChrome(action);
         let spec = action_spec(label, pointer(hits, rect, &target));
         if render_action(frame, rect, spec, theme) == Some(rect) {

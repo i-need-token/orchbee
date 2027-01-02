@@ -14,7 +14,7 @@ use crate::workbench_client::worktree_port::{Action, Exchange, Job, Reply, Workt
 use crate::workbench_port::{ChangeWatch, PendingReply};
 use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
 use crate::workbench_state::worktree_launch::{
-    Confirmed, Launcher, Origin, Plan, Preparation, Survey,
+    Confirmed, Launcher, Origin, Plan, Preparation, Removal, Survey,
 };
 pub(crate) use crate::workbench_state::worktree_launch::{
     WorktreeEdit, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
@@ -96,13 +96,37 @@ impl Coordinator {
         survey: &Survey,
         now: Instant,
     ) -> bool {
+        self.open_question(snapshot, now, |launcher| {
+            launcher.ask_removal(snapshot, survey)
+        })
+    }
+
+    /// Asks before what the Workspace `left` is deleted that closed as `addressed` names it.
+    pub(super) fn ask_deletion(
+        &mut self,
+        snapshot: &Snapshot,
+        addressed: AddressedWorktreeSource,
+        left: Removal,
+        now: Instant,
+    ) -> bool {
+        self.open_question(snapshot, now, |launcher| {
+            launcher.ask_deletion(addressed, left)
+        })
+    }
+
+    fn open_question(
+        &mut self,
+        snapshot: &Snapshot,
+        now: Instant,
+        open: impl FnOnce(&mut Launcher) -> bool,
+    ) -> bool {
         if !self.follows_none(snapshot) {
             return false;
         }
         if !self.launcher.hidden_opened_result() && self.launcher.reopen() {
             return true;
         }
-        let opened = self.launcher.ask_removal(snapshot, survey);
+        let opened = open(&mut self.launcher);
         self.asked_at = Some(now);
         // The first frame already shows whether Git is being asked.
         self.ask_removal_facts(now);
@@ -139,7 +163,7 @@ impl Coordinator {
                     protocol_version: ProtocolVersion,
                     request_id: origin.request_id().ok()?,
                     session_id,
-                    workspace_id: Some(workspace_id.clone()),
+                    workspace_id: workspace_id.clone(),
                     checkout: checkout.clone(),
                 };
                 let deadline = now + FACTS_REPLY;
@@ -159,8 +183,12 @@ impl Coordinator {
             self.facts = Some(read);
             self.launcher.reading_removal_facts();
         } else {
-            self.launcher
-                .settle_removal_facts(&workspace_id, checkout.as_ref(), None, true);
+            self.launcher.settle_removal_facts(
+                workspace_id.as_ref(),
+                checkout.as_ref(),
+                None,
+                true,
+            );
         }
     }
 
@@ -204,13 +232,12 @@ impl Coordinator {
         let mut changed = false;
         if let Some(facts) = answered
             && let Some(read) = self.facts.take()
-            && let Some(workspace) = &read.sent.workspace_id
         {
             let promptly = self
                 .asked_at
                 .is_some_and(|at| now.saturating_duration_since(at) <= FACTS_PROMPT);
             changed |= self.launcher.settle_removal_facts(
-                workspace,
+                read.sent.workspace_id.as_ref(),
                 read.sent.checkout.as_ref(),
                 facts,
                 promptly,
@@ -332,12 +359,21 @@ impl<'a> WorkbenchClientView<'a> {
     /// branch it was asked to delete.
     pub(crate) fn worktree_removed(&self, locale: crate::localization::Locale) -> Option<String> {
         let launcher = self.worktree?;
+        let removal = launcher.operation()?.plan.removal.as_ref()?;
         if let Some(folder) = launcher.kept_folder() {
-            return Some(locale.worktree_folder_kept(folder).whole());
+            return Some(
+                locale
+                    .worktree_folder_kept(removal.closes(), folder)
+                    .whole(),
+            );
         }
         let (branch, outcome) = launcher.removed_branch()?;
         let branch = crate::terminal_text::sanitize_terminal_text(branch);
-        Some(locale.worktree_removed(launcher.removes_several(), Some((&branch, outcome))))
+        Some(locale.worktree_removed(
+            removal.closes(),
+            removal.several(),
+            Some((&branch, outcome)),
+        ))
     }
     pub(crate) fn worktree_failure(
         &self,
@@ -402,7 +438,7 @@ impl WorkbenchClientUi {
 
     /// Shows the operation that still holds the worktree surface to somebody who asks for another
     /// one; none where the surface is free.
-    fn worktree_surface_held(&mut self) -> Option<ClientActionDisposition> {
+    pub(super) fn worktree_surface_held(&mut self) -> Option<ClientActionDisposition> {
         if self.retirement_failure.is_some()
             || (self.modal_owns_input() && !self.worktrees.launcher.visible())
             || self.copy_mode_active()
@@ -694,7 +730,7 @@ impl WorkbenchClientUi {
             .launcher
             .set_client_directory(self.host.client_directory.clone());
         let plan = match self.worktrees.launcher.confirm(token, operation, &origin) {
-            Some(Confirmed::Start(plan)) => plan,
+            Some(Confirmed::Start(plan)) => *plan,
             Some(Confirmed::Enter(workspace)) => {
                 self.enter_workspace(&workspace);
                 return;
@@ -853,7 +889,7 @@ impl WorkbenchClientUi {
                         } else {
                             self.worktrees.read_at = None;
                             if self.worktrees.launcher.notice() == WorktreeNotice::Opened {
-                                self.begin_worktree_entry(snapshot);
+                                self.begin_worktree_entry(snapshot.as_deref());
                             }
                         }
                     }
@@ -871,6 +907,7 @@ impl WorkbenchClientUi {
             self.worktrees.read_at = None;
         }
         changed |= self.drive_sidebar_worktrees();
+        changed |= self.drive_left_worktrees();
         changed |= self.drive_surveys();
         if self.worktrees.launcher.pending()
             && self

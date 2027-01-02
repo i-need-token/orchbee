@@ -55,6 +55,8 @@ mod panel_contents;
 pub(crate) use panel_contents::{
     ContentCardLabel, ContentMoveLabel, DesktopButton, DesktopUnavailable,
 };
+mod left_worktrees;
+pub use left_worktrees::LeftWorktreesAnswer;
 mod link_box;
 pub(crate) use link_box::LinkBoxHint;
 mod presentation;

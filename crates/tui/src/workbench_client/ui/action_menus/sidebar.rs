@@ -11,7 +11,6 @@ use crate::action_menu::{MAXIMUM_BRANCH_ROWS, PROJECT_ACTIONS, START_ACTIONS, WO
 use crate::client_actions::ProjectFolder;
 use crate::existing_branch::{BranchesNote, Opens};
 use crate::tui_capabilities::Capability;
-use crate::typed_folder::home_folder;
 use crate::workbench_state::workspace_setup::quick::{QuickPlace, QuickWorkspaceRequest};
 use crate::workbench_state::worktree_launch::addressed::AddressedWorktreeSource;
 use crate::workbench_state::worktree_launch::{Removal, Survey, WorktreeNotice};
@@ -88,8 +87,6 @@ pub(super) struct Work<'a> {
     discovery: Option<&'a Discovery>,
     /// The folders that the menu's Project stands in, each on the machine of a Workspace there.
     folders: Vec<ProjectFolder>,
-    /// Whether this computer's home folder is known.
-    home: bool,
 }
 
 impl<'a> Work<'a> {
@@ -98,18 +95,20 @@ impl<'a> Work<'a> {
         source: Option<&WorkbenchWorkspaceId>,
         state: Option<&WorkbenchClientState>,
         discovery: Option<&'a Discovery>,
-        home: bool,
     ) -> Self {
         Self {
             sourced: source.is_some(),
             discovery: about(discovery, source),
             folders: folders(entry, state),
-            home,
         }
     }
 
     fn git(&self) -> bool {
         self.discovery.is_some_and(Discovery::git_known)
+    }
+
+    fn stands_in_git(&self) -> bool {
+        self.discovery.is_some_and(Discovery::stands_in_git)
     }
 
     fn survey(&self) -> Option<&Survey> {
@@ -122,7 +121,9 @@ impl<'a> Work<'a> {
             MenuTarget::Workspace(_) => base
                 .into_iter()
                 .filter(|action| match action {
-                    MenuAction::NewWorktree | MenuAction::OpenWorktree => self.git(),
+                    // Others of its Project may stand in a repository where this one does not:
+                    // their branches are the Project's menu's.
+                    MenuAction::NewWorktree | MenuAction::OpenWorktree => self.stands_in_git(),
                     MenuAction::AddRepository => self.survey().is_some_and(Survey::takes_another),
                     // It comes last, so its late arrival leaves every row above it in place.
                     MenuAction::RemoveWorktree => {
@@ -144,12 +145,16 @@ impl<'a> Work<'a> {
                 .cloned()
                 .map(MenuAction::WorkspaceInFolder)
                 .collect(),
-            // Without a Workspace there is no folder to start another one in.
+            // While nothing is open there are two ways to start, which ask for no place.
             MenuTarget::Global if !self.sourced => base
                 .into_iter()
-                .filter_map(|action| match action {
-                    MenuAction::NewWorkspace => self.home.then_some(MenuAction::WorkspaceAtHome),
-                    action => Some(action),
+                .filter(|action| {
+                    !matches!(
+                        action,
+                        MenuAction::NewWorktree
+                            | MenuAction::OpenWorktree
+                            | MenuAction::WorkspaceAtDirectory
+                    )
                 })
                 .collect(),
             _ => base,
@@ -158,17 +163,13 @@ impl<'a> Work<'a> {
 
     /// The rows that start work from the place in hand, or from a Project.
     fn start_rows(&self, project: bool) -> Vec<MenuAction> {
-        if !self.sourced {
-            let home = (self.home && !project).then_some(MenuAction::WorkspaceAtHome);
-            return [MenuAction::WorkspaceAtDirectory]
-                .into_iter()
-                .chain(home)
-                .collect();
-        }
         START_ACTIONS
             .iter()
             .filter_map(|action| match action {
+                MenuAction::NewProject if project => None,
                 MenuAction::NewWorktree | MenuAction::OpenWorktree if !self.git() => None,
+                // While nothing is open there are two ways to start, which ask for no place.
+                MenuAction::WorkspaceAtDirectory if !project && !self.sourced => None,
                 // A Project in several folders asks which of them it is.
                 MenuAction::QuickWorkspace if project && self.folders.len() > 1 => {
                     Some(MenuAction::WorkspaceFolders)
@@ -367,11 +368,6 @@ impl WorkbenchClientUi {
         self.menus.observe_sidebar_git(directory);
     }
 
-    /// This computer's home folder, where a Workspace starts that has no other to start from.
-    pub(super) fn home_folder(&self) -> Option<WorkbenchDirectoryPath> {
-        home_folder(&self.host.home_environment)
-    }
-
     pub(super) fn sidebar_worktree_source_current(&self) -> bool {
         self.menus.discovery().is_none_or(|discovery| {
             self.state.as_ref().is_some_and(|state| {
@@ -456,7 +452,6 @@ impl WorkbenchClientUi {
         };
         // The facts the menu opened with, read again, so no row leaves because Git answered.
         let facts = self.row_facts(intent.entry(), intent.target());
-        let home = self.home_folder().is_some();
         let state = self.state.as_ref();
         let (menu, intent, discovery) = self.menus.menu_with_facts();
         let (Some(intent), Some(view)) = (intent, menu.view()) else {
@@ -482,7 +477,7 @@ impl WorkbenchClientUi {
         };
         let mut changed = false;
         if let Some(base) = base {
-            let rows: Vec<_> = Work::of(intent.entry(), intent.work(), state, discovery, home)
+            let rows: Vec<_> = Work::of(intent.entry(), intent.work(), state, discovery)
                 .rows(intent.entry(), base)
                 .into_iter()
                 .filter(|action| {
@@ -576,16 +571,12 @@ impl WorkbenchClientUi {
         };
         let place = match action {
             MenuAction::WorkspaceInFolder(folder) => Some(QuickPlace::Folder(folder.clone())),
-            MenuAction::WorkspaceAtHome => Some(QuickPlace::Folder(ProjectFolder {
-                path: self.home_folder()?,
-                machine: None,
-            })),
-            // Beside the Workspace the person is in, the focused Panel says where.
-            _ => intent
-                .work()
-                .filter(|work| state.active_workspace() != Some(work))
-                .cloned()
-                .map(QuickPlace::Beside),
+            _ => match intent.work() {
+                // Beside the Workspace the person is in, the focused Panel says where.
+                Some(work) => (state.active_workspace() != Some(work))
+                    .then(|| QuickPlace::Beside(work.clone())),
+                None => self.home_place(),
+            },
         };
         QuickWorkspaceRequest::capture(state, project, place, intent.stage().deadline()?)
     }
@@ -598,14 +589,25 @@ impl WorkbenchClientUi {
         let Some(state) = self.state.as_ref() else {
             return false;
         };
-        if state.active_workspace() == Some(workspace) {
-            return true;
+        if state.active_workspace() != Some(workspace) {
+            let position = state.display_navigation().iter().position(|entry| {
+                matches!(&entry.location, ClientContextLocation::Workspace { workspace_id, .. }
+                    if workspace_id == workspace)
+            });
+            if position
+                .and_then(|position| self.select_context_at_generation(position))
+                .is_none()
+            {
+                return false;
+            }
         }
-        let position = state.display_navigation().iter().position(|entry| {
-            matches!(&entry.location, ClientContextLocation::Workspace { workspace_id, .. }
-                if workspace_id == workspace)
-        });
-        position.is_some_and(|position| self.select_context_at_generation(position).is_some())
+        self.workspace_entered = true;
+        true
+    }
+
+    /// Whether work that a person started went to its Workspace since the last call.
+    pub(in crate::workbench_client) const fn take_workspace_entered(&mut self) -> bool {
+        std::mem::replace(&mut self.workspace_entered, false)
     }
 
     /// Whether this host can make and open worktrees at all.
