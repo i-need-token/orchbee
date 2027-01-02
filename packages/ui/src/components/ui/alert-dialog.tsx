@@ -35,19 +35,34 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
 	);
 }
 
+/* Orchbee adaptation: Enter on a checkbox gives the answer whose button opened with the focus, as
+   Enter on that button does; the key turns no checkbox over. */
 function AlertDialogContent({
 	className,
+	initialFocus,
+	onKeyDown,
 	size = 'default',
 	...props
 }: AlertDialogPrimitive.Popup.Props & {
 	size?: 'default' | 'sm';
 }) {
+	const answerFromCheckbox: NonNullable<typeof onKeyDown> = (event) => {
+		onKeyDown?.(event);
+		if (event.key !== 'Enter' || event.defaultPrevented) return;
+		if (!(event.target instanceof Element)) return;
+		if (event.target.getAttribute('role') !== 'checkbox') return;
+		if (typeof initialFocus !== 'object') return;
+		event.preventDefault();
+		initialFocus.current?.click();
+	};
 	return (
 		<AlertDialogPortal>
 			<AlertDialogOverlay />
 			<AlertDialogPrimitive.Popup
 				data-slot='alert-dialog-content'
 				data-size={size}
+				initialFocus={initialFocus}
+				onKeyDown={answerFromCheckbox}
 				className={cn(
 					'group/alert-dialog-content fixed top-1/2 left-1/2 z-(--ob-ref-layer-modal) grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground shadow-(--ob-sys-shadow-dialog) duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-(--ob-ref-size-dialog) data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
 					className,
